@@ -1,0 +1,312 @@
+{% extends "base.html" %} {% block title %}Dashboard Manajer — {{
+current_user.full_name.split()[0] }}{% endblock %} {% block content %} {# ──
+Page header — sama persis dengan employee ── #}
+<div class="page-header">
+  <div class="container page-header-inner">
+    <div>
+      <p class="page-header-sub">
+        {{ greeting }}, {{ current_user.full_name.split()[0] }}
+      </p>
+      <p class="page-header-name">Dashboard Manajer</p>
+    </div>
+    <div class="page-header-right">
+      <span class="page-header-date-day">{{ today_label.split(',')[0] }}</span>
+      <span class="page-header-date-full">
+        {{ today_label.split(', ')[1] if ', ' in today_label else today_label }}
+      </span>
+    </div>
+  </div>
+</div>
+
+<div class="dash-body">
+  {# ════════════════════════════════════════════════════ BAGIAN 1 — Absensi
+  pribadi manajer (compact strip) Manajer tetap karyawan, harus absen juga.
+  Tampilan dikecilkan — tidak sedominan halaman karyawan
+  ════════════════════════════════════════════════════ #}
+  <div class="mgr-checkin-section">
+    <p class="mgr-checkin-section-label">Absensi saya hari ini</p>
+
+    <div class="mgr-checkin-strip">
+      {# GPS dot + teks #}
+      <div
+        class="mgr-gps-status gps-detecting"
+        id="gps-status"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="gps-status-dot"></span>
+        <span class="gps-status-text">Mendeteksi lokasi...</span>
+        <span class="gps-accuracy" id="gps-accuracy"></span>
+      </div>
+
+      {# Jam masuk / keluar / durasi #}
+      <div class="mgr-time-row">
+        <div class="mgr-time-item">
+          <span class="mgr-time-label">Masuk</span>
+          <span
+            class="mgr-time-value {{ 'mgr-time-set' if today_log and today_log.check_in_at }}"
+          >
+            {{ today_log.check_in_at | format_time if today_log and
+            today_log.check_in_at else '—' }}
+          </span>
+          {% if today_log and today_log.late_minutes and today_log.late_minutes
+          > 0 %}
+          <span class="late-badge">+{{ today_log.late_minutes }} mnt</span>
+          {% endif %}
+        </div>
+        <div class="mgr-time-sep"></div>
+        <div class="mgr-time-item">
+          <span class="mgr-time-label">Keluar</span>
+          <span
+            class="mgr-time-value {{ 'mgr-time-set' if today_log and today_log.check_out_at }}"
+          >
+            {{ today_log.check_out_at | format_time if today_log and
+            today_log.check_out_at else '—' }}
+          </span>
+        </div>
+        <div class="mgr-time-sep"></div>
+        <div class="mgr-time-item">
+          <span class="mgr-time-label">Durasi</span>
+          <span
+            class="mgr-time-value {{ 'mgr-time-set' if today_log and today_log.working_minutes }}"
+          >
+            {% if today_log and today_log.working_minutes %} {{
+            today_log.working_minutes // 60 }}j {{ today_log.working_minutes %
+            60 }}m {% else %}—{% endif %}
+          </span>
+        </div>
+      </div>
+
+      {# Tombol check-in/out — kecil, horizontal #} {% if today_log and
+      today_log.check_out_at %}
+      <button class="btn-mgr-checkin btn-mgr-done" disabled>
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        Selesai
+      </button>
+      {% elif today_log and today_log.check_in_at %}
+      <button
+        class="btn-mgr-checkin btn-mgr-out"
+        id="btn-main"
+        onclick="doCheckin('checkout')"
+        disabled
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+        Check-out
+      </button>
+      {% else %}
+      <button
+        class="btn-mgr-checkin btn-mgr-in"
+        id="btn-main"
+        onclick="doCheckin('checkin')"
+        disabled
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
+          <polyline points="10 17 15 12 10 7" />
+          <line x1="15" y1="12" x2="3" y2="12" />
+        </svg>
+        Check-in
+      </button>
+      {% endif %}
+    </div>
+    {# /mgr-checkin-strip #}
+    <p class="checkin-note" id="checkin-note"></p>
+  </div>
+  {# /mgr-checkin-section #} {#
+  ════════════════════════════════════════════════════ BAGIAN 2 — Overview tim
+  hari ini ════════════════════════════════════════════════════ #}
+  <div class="mgr-section-label">Tim hari ini</div>
+
+  <div class="mgr-stat-row">
+    <div class="mgr-stat-card">
+      <span class="mgr-stat-num">{{ team_stats.total }}</span>
+      <span class="mgr-stat-lbl">Total karyawan</span>
+    </div>
+    <div class="mgr-stat-card mgr-stat-success">
+      <span class="mgr-stat-num">{{ team_stats.present }}</span>
+      <span class="mgr-stat-lbl">Sudah hadir</span>
+    </div>
+    <div class="mgr-stat-card mgr-stat-warn">
+      <span class="mgr-stat-num">{{ team_stats.late }}</span>
+      <span class="mgr-stat-lbl">Terlambat</span>
+    </div>
+    <div class="mgr-stat-card mgr-stat-muted">
+      <span class="mgr-stat-num">{{ team_stats.absent }}</span>
+      <span class="mgr-stat-lbl">Belum absen</span>
+    </div>
+  </div>
+
+  {# ── Tabel kehadiran tim hari ini ── #}
+  <div class="mgr-table-card">
+    <div class="mgr-table-header">
+      <span class="mgr-table-title">Kehadiran hari ini</span>
+      <div class="mgr-filter-tabs">
+        <button
+          class="mgr-filter-tab active"
+          onclick="filterTable(this, 'all')"
+        >
+          Semua
+        </button>
+        <button class="mgr-filter-tab" onclick="filterTable(this, 'present')">
+          Hadir
+        </button>
+        <button class="mgr-filter-tab" onclick="filterTable(this, 'late')">
+          Terlambat
+        </button>
+        <button class="mgr-filter-tab" onclick="filterTable(this, 'absent')">
+          Belum
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="mgr-table" id="attendance-table">
+        <thead>
+          <tr>
+            <th>Karyawan</th>
+            <th>Kantor</th>
+            <th>Masuk</th>
+            <th>Keluar</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in today_attendance %}
+          <tr data-status="{{ row.status }}">
+            <td>
+              <div class="mgr-employee-cell">
+                <div class="mgr-avatar">{{ row.name[:2]|upper }}</div>
+                <div>
+                  <span class="mgr-emp-name">{{ row.name }}</span>
+                  <span class="mgr-emp-dept">{{ row.department }}</span>
+                </div>
+              </div>
+            </td>
+            <td class="mgr-td-muted">{{ row.office }}</td>
+            <td class="mgr-td-mono">{{ row.check_in or '—' }}</td>
+            <td class="mgr-td-mono">{{ row.check_out or '—' }}</td>
+            <td>
+              {% if row.status == 'present' %}
+              <span class="status-pill pill-present">Hadir</span>
+              {% elif row.status == 'late' %}
+              <span class="status-pill pill-late">Terlambat</span>
+              {% elif row.status == 'absent' %}
+              <span class="status-pill pill-absent">Belum absen</span>
+              {% elif row.status == 'day_off' %}
+              <span class="status-pill pill-off">Libur</span>
+              {% elif row.status == 'sick' %}
+              <span class="status-pill pill-sick">Sakit</span>
+              {% elif row.status == 'extra_off' %}
+              <span class="status-pill pill-off">Izin</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="mgr-empty">Belum ada data hari ini</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ── Pending approvals ── #} {% if pending_leaves %}
+  <div class="mgr-section-label">
+    Menunggu persetujuan ({{ pending_leaves|length }})
+  </div>
+  <div class="mgr-pending-list">
+    {% for leave in pending_leaves %}
+    <div class="mgr-pending-item">
+      <div class="mgr-avatar mgr-avatar-sm">{{ leave.name[:2]|upper }}</div>
+      <div class="mgr-pending-info">
+        <span class="mgr-pending-name">{{ leave.name }}</span>
+        <span class="mgr-pending-detail">
+          {{ leave.type_label }} · {{ leave.date_label }}
+        </span>
+      </div>
+      <div class="mgr-pending-actions">
+        <button
+          class="btn-approve"
+          onclick="approveLeave('{{ leave.id }}', 'approved')"
+        >
+          Setuju
+        </button>
+        <button
+          class="btn-reject"
+          onclick="approveLeave('{{ leave.id }}', 'rejected')"
+        >
+          Tolak
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{# /dash-body #} {# Data untuk GPS JS — sama persis dengan employee #}
+<script>
+  window.OFFICE = {
+    lat:    {{ office.latitude  | float if office else 'null' }},
+    lng:    {{ office.longitude | float if office else 'null' }},
+    radius: {{ office.radius_meters if office else 150 }},
+    name:   "{{ office.name if office else '' }}"
+  };
+  window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
+  window.CSRF_TOKEN    = "{{ csrf_token() }}";
+
+  function filterTable(btn, status) {
+    document.querySelectorAll('.mgr-filter-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('#attendance-table tbody tr[data-status]').forEach(row => {
+      row.style.display = (status === 'all' || row.dataset.status === status) ? '' : 'none';
+    });
+  }
+
+  function approveLeave(id, action) {
+    if (!confirm(action === 'approved' ? 'Setujui pengajuan ini?' : 'Tolak pengajuan ini?')) return;
+    fetch('/manager/leaves/' + id + '/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+      body: JSON.stringify({ action })
+    }).then(r => r.json()).then(d => {
+      if (d.status === 'ok') location.reload();
+    });
+  }
+</script>
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+{% endblock %}
