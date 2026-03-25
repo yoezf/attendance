@@ -1,3 +1,861 @@
-{% extends "base.html" %} {% block content %}
-<p class="text-muted">manager / employees — belum diimplementasikan</p>
+{% extends "base.html" %} {% block title %}Karyawan — Dashboard Manajer{%
+endblock %} {% block content %}
+<div class="page-header">
+  <div class="page-header-inner">
+    <div>
+      <p class="page-header-sub">Manajemen</p>
+      <p class="page-header-name">Data Karyawan</p>
+    </div>
+    <div class="page-header-right">
+      <span class="page-header-date-day"
+        >{{ today_label.split(',')[0] if today_label is defined else '' }}</span
+      >
+    </div>
+  </div>
+</div>
+
+<div class="dash-body">
+  {# ── Toolbar: search + tombol tambah ── #}
+  <div class="emp-toolbar">
+    <form
+      method="get"
+      action="{{ url_for('manager.employees') }}"
+      class="emp-search-form"
+    >
+      <div class="emp-search-wrap">
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          name="q"
+          class="emp-search-input"
+          placeholder="Cari nama, email, departemen..."
+          value="{{ search_q }}"
+          autocomplete="off"
+        />
+        {% if search_q %}
+        <a
+          href="{{ url_for('manager.employees') }}"
+          class="emp-search-clear"
+          title="Hapus pencarian"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </a>
+        {% endif %}
+      </div>
+    </form>
+    <button class="btn-emp-add" onclick="openModal('modal-add')">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      Tambah Karyawan
+    </button>
+  </div>
+
+  {# ── Tabel karyawan ── #}
+  <div class="emp-table-card">
+    {% if users %}
+    <div class="emp-count-bar">
+      <span class="emp-count-text"
+        >{{ users|length }} karyawan{{ ' ditemukan' if search_q else '' }}</span
+      >
+    </div>
+    <div class="table-wrap">
+      <table class="emp-table">
+        <thead>
+          <tr>
+            <th>Karyawan</th>
+            <th>Departemen</th>
+            <th>Email</th>
+            <th>Telepon</th>
+            <th>Status</th>
+            <th class="th-action">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr class="{{ 'row-inactive' if not u.is_active }}">
+            <td>
+              <div class="emp-name-cell">
+                <div
+                  class="emp-avatar {{ 'avatar-inactive' if not u.is_active }}"
+                >
+                  {{ u.full_name[:2]|upper }}
+                </div>
+                <div>
+                  <span class="emp-fullname">{{ u.full_name }}</span>
+                  {% if u.employee_code %}
+                  <span class="emp-code">{{ u.employee_code }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+            <td class="td-muted">{{ u.department or '—' }}</td>
+            <td class="td-muted td-email">{{ u.email }}</td>
+            <td class="td-muted">{{ u.phone or '—' }}</td>
+            <td>
+              {% if u.is_active %}
+              <span class="status-pill pill-present">Aktif</span>
+              {% else %}
+              <span class="status-pill pill-absent">Nonaktif</span>
+              {% endif %}
+            </td>
+            <td class="td-action">
+              <div class="action-row">
+                <button
+                  class="btn-action btn-edit"
+                  title="Edit data"
+                  onclick="openEdit('{{ u.id }}','{{ u.full_name|e }}','{{ u.department or '' }}','{{ u.phone or '' }}',{{ 'true' if u.is_active else 'false' }})"
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                    />
+                    <path
+                      d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                    />
+                  </svg>
+                  Edit
+                </button>
+                <button
+                  class="btn-action btn-reset"
+                  title="Reset password"
+                  onclick="openReset('{{ u.id }}','{{ u.full_name|e }}')"
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0110 0v4" />
+                  </svg>
+                  Reset
+                </button>
+                <button
+                  class="btn-action btn-delete"
+                  title="Nonaktifkan"
+                  onclick="confirmDelete('{{ u.id }}','{{ u.full_name|e }}')"
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                    <path d="M10 11v6" />
+                    <path d="M14 11v6" />
+                    <path d="M9 6V4h6v2" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="emp-empty">
+      <svg
+        width="36"
+        height="36"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        style="color: var(--text-faint); margin-bottom: 0.75rem"
+      >
+        <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M23 21v-2a4 4 0 00-3-3.87" />
+        <path d="M16 3.13a4 4 0 010 7.75" />
+      </svg>
+      {% if search_q %}
+      <p>
+        Tidak ada karyawan yang cocok dengan "<strong>{{ search_q }}</strong>".
+      </p>
+      <a href="{{ url_for('manager.employees') }}" class="emp-empty-link"
+        >Lihat semua karyawan</a
+      >
+      {% else %}
+      <p>Belum ada karyawan. Tambah karyawan pertama.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{# /dash-body #} {# ════════════════════════════════ MODAL TAMBAH
+════════════════════════════ #}
+<div
+  class="modal-overlay"
+  id="modal-add"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-add-title"
+>
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-add-title">Tambah Karyawan</h2>
+      <button
+        class="modal-close"
+        onclick="closeModal('modal-add')"
+        aria-label="Tutup"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group form-full">
+          <label class="form-label"
+            >Nama Lengkap <span class="req">*</span></label
+          >
+          <input
+            type="text"
+            id="add-name"
+            class="form-input"
+            placeholder="Contoh: Budi Santoso"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group form-full">
+          <label class="form-label">Email <span class="req">*</span></label>
+          <input
+            type="email"
+            id="add-email"
+            class="form-input"
+            placeholder="budi@example.com"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password <span class="req">*</span></label>
+          <div class="input-pw-wrap">
+            <input
+              type="password"
+              id="add-password"
+              class="form-input"
+              placeholder="Min. 6 karakter"
+              autocomplete="new-password"
+            />
+            <button
+              type="button"
+              class="btn-toggle-pw"
+              onclick="togglePw('add-password', this)"
+              tabindex="-1"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon-eye"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Departemen</label>
+          <input
+            type="text"
+            id="add-dept"
+            class="form-input"
+            placeholder="Contoh: Operations"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nomor Telepon</label>
+          <input
+            type="tel"
+            id="add-phone"
+            class="form-input"
+            placeholder="08xxxxxxxxxx"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label"
+            >Kantor Utama <span class="req">*</span></label
+          >
+          <select id="add-office" class="form-input form-select">
+            <option value="">— Pilih kantor —</option>
+            {% for office in all_offices %}
+            <option value="{{ office.id }}">{{ office.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <p id="add-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal('modal-add')">
+        Batal
+      </button>
+      <button
+        class="btn-modal-submit btn-submit-add"
+        id="btn-add-submit"
+        onclick="submitAdd()"
+      >
+        <span class="btn-label">Simpan</span>
+        <span class="btn-spinner" hidden>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            class="spin"
+          >
+            <path
+              d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+            />
+          </svg>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ════════════════════════════════ MODAL EDIT ════════════════════════════ #}
+<div
+  class="modal-overlay"
+  id="modal-edit"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-edit-title"
+>
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-edit-title">Edit Karyawan</h2>
+      <button
+        class="modal-close"
+        onclick="closeModal('modal-edit')"
+        aria-label="Tutup"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id" />
+      <div class="form-grid">
+        <div class="form-group form-full">
+          <label class="form-label"
+            >Nama Lengkap <span class="req">*</span></label
+          >
+          <input
+            type="text"
+            id="edit-name"
+            class="form-input"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Departemen</label>
+          <input
+            type="text"
+            id="edit-dept"
+            class="form-input"
+            placeholder="—"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nomor Telepon</label>
+          <input
+            type="tel"
+            id="edit-phone"
+            class="form-input"
+            placeholder="—"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group form-full">
+          <label class="form-label form-label-toggle">
+            Status Akun
+            <label class="toggle-switch">
+              <input type="checkbox" id="edit-active" />
+              <span class="toggle-track">
+                <span class="toggle-thumb"></span>
+              </span>
+            </label>
+            <span class="toggle-label-text" id="toggle-label-text">Aktif</span>
+          </label>
+        </div>
+      </div>
+      <p id="edit-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal('modal-edit')">
+        Batal
+      </button>
+      <button
+        class="btn-modal-submit"
+        id="btn-edit-submit"
+        onclick="submitEdit()"
+      >
+        <span class="btn-label">Simpan Perubahan</span>
+        <span class="btn-spinner" hidden>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            class="spin"
+          >
+            <path
+              d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+            />
+          </svg>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ════════════════════════════════ MODAL RESET PASSWORD ════════════════════ #}
+<div
+  class="modal-overlay"
+  id="modal-reset"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-reset-title"
+>
+  <div class="modal-box modal-box-sm">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-reset-title">Reset Password</h2>
+      <button
+        class="modal-close"
+        onclick="closeModal('modal-reset')"
+        aria-label="Tutup"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="reset-id" />
+      <p class="modal-desc">
+        Reset password untuk <strong id="reset-name"></strong>.
+      </p>
+      <div class="form-group" style="margin-top: 1rem">
+        <label class="form-label"
+          >Password Baru <span class="req">*</span></label
+        >
+        <div class="input-pw-wrap">
+          <input
+            type="password"
+            id="reset-password"
+            class="form-input"
+            placeholder="Min. 6 karakter"
+            autocomplete="new-password"
+          />
+          <button
+            type="button"
+            class="btn-toggle-pw"
+            onclick="togglePw('reset-password', this)"
+            tabindex="-1"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon-eye"
+            >
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <p id="reset-error" class="form-error" hidden></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal('modal-reset')">
+        Batal
+      </button>
+      <button
+        class="btn-modal-submit btn-submit-danger"
+        id="btn-reset-submit"
+        onclick="submitReset()"
+      >
+        <span class="btn-label">Reset Password</span>
+        <span class="btn-spinner" hidden>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            class="spin"
+          >
+            <path
+              d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+            />
+          </svg>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ════════════════════════════════ MODAL KONFIRMASI DELETE ═══════════════════
+#}
+<div
+  class="modal-overlay"
+  id="modal-delete"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-delete-title"
+>
+  <div class="modal-box modal-box-sm">
+    <div class="modal-header">
+      <h2 class="modal-title modal-title-danger" id="modal-delete-title">
+        Nonaktifkan Karyawan
+      </h2>
+      <button
+        class="modal-close"
+        onclick="closeModal('modal-delete')"
+        aria-label="Tutup"
+      >
+        &times;
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="delete-id" />
+      <p class="modal-desc">
+        Yakin ingin menonaktifkan <strong id="delete-name"></strong>? Data
+        absensi tidak akan dihapus.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal('modal-delete')">
+        Batal
+      </button>
+      <button
+        class="btn-modal-submit btn-submit-danger"
+        id="btn-delete-submit"
+        onclick="submitDelete()"
+      >
+        <span class="btn-label">Nonaktifkan</span>
+        <span class="btn-spinner" hidden>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            class="spin"
+          >
+            <path
+              d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+            />
+          </svg>
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CSRF = "{{ csrf_token() }}";
+
+  /* ── Modal helpers ── */
+  function openModal(id) {
+    document.getElementById(id).classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+    document.body.style.overflow = "";
+    // Reset error
+    const err = document.querySelector("#" + id + " .form-error");
+    if (err) {
+      err.textContent = "";
+      err.hidden = true;
+    }
+  }
+  // Close on overlay click
+  document.querySelectorAll(".modal-overlay").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      if (e.target === el) closeModal(el.id);
+    });
+  });
+  // Close on Escape
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape")
+      document
+        .querySelectorAll(".modal-overlay.open")
+        .forEach((el) => closeModal(el.id));
+  });
+
+  /* ── Toggle password visibility ── */
+  function togglePw(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    const isText = inp.type === "text";
+    inp.type = isText ? "password" : "text";
+    btn.querySelector(".icon-eye").style.opacity = isText ? "1" : "0.4";
+  }
+
+  /* ── Toggle label ── */
+  document
+    .getElementById("edit-active")
+    .addEventListener("change", function () {
+      document.getElementById("toggle-label-text").textContent = this.checked
+        ? "Aktif"
+        : "Nonaktif";
+    });
+
+  /* ── Loading state helpers ── */
+  function setLoading(btnId, loading) {
+    const btn = document.getElementById(btnId);
+    btn.disabled = loading;
+    btn.querySelector(".btn-label").hidden = loading;
+    btn.querySelector(".btn-spinner").hidden = !loading;
+  }
+
+  function showError(elId, msg) {
+    const el = document.getElementById(elId);
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  /* ── TAMBAH ── */
+  function submitAdd() {
+    const name = document.getElementById("add-name").value.trim();
+    const email = document.getElementById("add-email").value.trim();
+    const pass = document.getElementById("add-password").value;
+    const dept = document.getElementById("add-dept").value.trim();
+    const phone = document.getElementById("add-phone").value.trim();
+    const office = document.getElementById("add-office").value;
+
+    if (!name || !email || !pass || !office) {
+      showError("add-error", "Nama, email, password, dan kantor wajib diisi.");
+      return;
+    }
+    if (pass.length < 6) {
+      showError("add-error", "Password minimal 6 karakter.");
+      return;
+    }
+
+    setLoading("btn-add-submit", true);
+    fetch("/manager/employees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({
+        full_name: name,
+        email,
+        password: pass,
+        department: dept,
+        phone,
+        office_id: office,
+      }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        setLoading("btn-add-submit", false);
+        if (d.status === "ok") {
+          location.reload();
+        } else {
+          showError("add-error", d.message || "Gagal menyimpan.");
+        }
+      })
+      .catch(() => {
+        setLoading("btn-add-submit", false);
+        showError("add-error", "Koneksi bermasalah.");
+      });
+  }
+
+  /* ── EDIT ── */
+  function openEdit(id, name, dept, phone, isActive) {
+    document.getElementById("edit-id").value = id;
+    document.getElementById("edit-name").value = name;
+    document.getElementById("edit-dept").value = dept;
+    document.getElementById("edit-phone").value = phone;
+    const cb = document.getElementById("edit-active");
+    cb.checked = isActive;
+    document.getElementById("toggle-label-text").textContent = isActive
+      ? "Aktif"
+      : "Nonaktif";
+    openModal("modal-edit");
+  }
+
+  function submitEdit() {
+    const id = document.getElementById("edit-id").value;
+    const name = document.getElementById("edit-name").value.trim();
+    const dept = document.getElementById("edit-dept").value.trim();
+    const phone = document.getElementById("edit-phone").value.trim();
+    const active = document.getElementById("edit-active").checked;
+
+    if (!name) {
+      showError("edit-error", "Nama tidak boleh kosong.");
+      return;
+    }
+
+    setLoading("btn-edit-submit", true);
+    fetch("/manager/employees/" + id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({
+        full_name: name,
+        department: dept,
+        phone,
+        is_active: active,
+      }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        setLoading("btn-edit-submit", false);
+        if (d.status === "ok") {
+          location.reload();
+        } else {
+          showError("edit-error", d.message || "Gagal menyimpan.");
+        }
+      })
+      .catch(() => {
+        setLoading("btn-edit-submit", false);
+        showError("edit-error", "Koneksi bermasalah.");
+      });
+  }
+
+  /* ── RESET PASSWORD ── */
+  function openReset(id, name) {
+    document.getElementById("reset-id").value = id;
+    document.getElementById("reset-name").textContent = name;
+    document.getElementById("reset-password").value = "";
+    openModal("modal-reset");
+  }
+
+  function submitReset() {
+    const id = document.getElementById("reset-id").value;
+    const pw = document.getElementById("reset-password").value;
+    if (pw.length < 6) {
+      showError("reset-error", "Password minimal 6 karakter.");
+      return;
+    }
+
+    setLoading("btn-reset-submit", true);
+    fetch("/manager/employees/" + id + "/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({ new_password: pw }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        setLoading("btn-reset-submit", false);
+        if (d.status === "ok") {
+          closeModal("modal-reset");
+          alert("Password berhasil direset.");
+        } else {
+          showError("reset-error", d.message || "Gagal.");
+        }
+      })
+      .catch(() => {
+        setLoading("btn-reset-submit", false);
+        showError("reset-error", "Koneksi bermasalah.");
+      });
+  }
+
+  /* ── DELETE ── */
+  function confirmDelete(id, name) {
+    document.getElementById("delete-id").value = id;
+    document.getElementById("delete-name").textContent = name;
+    openModal("modal-delete");
+  }
+
+  function submitDelete() {
+    const id = document.getElementById("delete-id").value;
+    setLoading("btn-delete-submit", true);
+    fetch("/manager/employees/" + id, {
+      method: "DELETE",
+      headers: { "X-CSRFToken": CSRF },
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        setLoading("btn-delete-submit", false);
+        if (d.status === "ok") {
+          location.reload();
+        }
+      })
+      .catch(() => {
+        setLoading("btn-delete-submit", false);
+      });
+  }
+</script>
 {% endblock %}

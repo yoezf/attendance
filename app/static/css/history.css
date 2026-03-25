@@ -4,6 +4,28 @@
    Mobile-first. Tidak ada override variabel baru.
    ============================================================ */
 
+/* ── Page header inner — konsisten dengan employee dashboard ─ */
+.page-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── GPS / checkin strip vertical centering ───────────────── */
+.mgr-checkin-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.mgr-gps-status {
+  display: inline-flex;
+  align-items: center; /* vertikal centered */
+  gap: 0.4rem;
+  align-self: center; /* centered dalam flex parent */
+}
+
 /* ── Summary strip (4 angka di atas) ─────────────────────── */
 .hist-summary {
   display: grid;
@@ -534,4 +556,27 @@
   .hist-content {
     padding-bottom: 2rem;
   }
+}
+
+/*
+ * dashboard_patch.css
+ * Tambahkan @import atau <link> ini di dashboard manager
+ * ATAU copy rule berikut langsung ke dashboard.css / main.css
+ *
+ * Fix: GPS chip "Dalam area Kantor X" tidak vertikal centered
+ * dalam mgr-checkin-strip card
+ */
+
+.mgr-checkin-strip {
+  display: flex;
+  align-items: center; /* semua child vertikal centered */
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.mgr-gps-status {
+  display: inline-flex;
+  align-items: center; /* dot + teks sejajar */
+  align-self: center; /* centered dalam flex parent */
+  gap: 0.4rem;
 }

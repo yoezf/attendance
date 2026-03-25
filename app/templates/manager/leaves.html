@@ -1,4 +1,503 @@
-{% extends "base.html" %}
-{% block content %}
-<p class="text-muted">manager / leaves — belum diimplementasikan</p>
+{% extends "base.html" %} {% block title %}Pengajuan Izin — Absensi{% endblock
+%} {% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/leave.css') }}"
+/>
+{% endblock %} {% block content %}
+<div class="leave-page">
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Pengajuan Izin</h1>
+      <p class="page-sub">Ajukan izin, libur tambahan, atau sakit</p>
+    </div>
+    <button class="btn btn-primary" id="btnOpenModal" aria-haspopup="dialog">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        width="16"
+        height="16"
+      >
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      Ajukan Izin
+    </button>
+  </div>
+
+  <!-- ── Info jenis izin ─────────────────────────────────────── -->
+  <div class="leave-types-grid">
+    <div class="leave-type-card leave-type-dayoff">
+      <div class="leave-type-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </div>
+      <div>
+        <div class="leave-type-name">Libur Mingguan</div>
+        <div class="leave-type-desc">Menggeser hari libur ke hari lain</div>
+      </div>
+    </div>
+    <div class="leave-type-card leave-type-extraoff">
+      <div class="leave-type-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="9" y1="13" x2="15" y2="13" />
+        </svg>
+      </div>
+      <div>
+        <div class="leave-type-name">Izin Tambahan</div>
+        <div class="leave-type-desc">Butuh persetujuan atasan</div>
+      </div>
+    </div>
+    <div class="leave-type-card leave-type-sick">
+      <div class="leave-type-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+        </svg>
+      </div>
+      <div>
+        <div class="leave-type-name">Sakit</div>
+        <div class="leave-type-desc">
+          Tidak perlu alasan, bisa menyusul surat
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Riwayat pengajuan ───────────────────────────────────── -->
+  <div class="table-card">
+    <div class="table-card-header">
+      <h2 class="section-title">Riwayat Pengajuan</h2>
+      <div class="tabs" id="statusTabs" role="tablist">
+        <button
+          class="tab active"
+          data-filter="all"
+          role="tab"
+          aria-selected="true"
+        >
+          Semua
+        </button>
+        <button
+          class="tab"
+          data-filter="pending"
+          role="tab"
+          aria-selected="false"
+        >
+          Menunggu
+        </button>
+        <button
+          class="tab"
+          data-filter="approved"
+          role="tab"
+          aria-selected="false"
+        >
+          Disetujui
+        </button>
+        <button
+          class="tab"
+          data-filter="rejected"
+          role="tab"
+          aria-selected="false"
+        >
+          Ditolak
+        </button>
+      </div>
+    </div>
+
+    {% if leave_requests %}
+    <div class="table-wrap">
+      <table class="leave-table" id="leaveTable">
+        <thead>
+          <tr>
+            <th>Jenis</th>
+            <th>Tanggal</th>
+            <th>Durasi</th>
+            <th>Alasan</th>
+            <th>Status</th>
+            <th>Catatan</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in leave_requests %}
+          <tr data-status="{{ req.status }}">
+            <td>
+              <span
+                class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
+              >
+                {% if req.leave_type == 'day_off' %}Libur {% elif req.leave_type
+                == 'extra_off' %}Izin Tambahan {% else %}Sakit{% endif %}
+              </span>
+            </td>
+            <td>
+              <span class="date-range">
+                {{ req.start_date | format_date }} {% if req.start_date !=
+                req.end_date %}
+                <span class="date-sep">→</span>{{ req.end_date | format_date }}
+                {% endif %}
+              </span>
+            </td>
+            <td>
+              <span class="duration-badge">{{ req.total_days }} hari</span>
+            </td>
+            <td class="reason-cell">
+              {% if req.reason %}{{ req.reason }}{% else %}
+              <span class="text-muted">—</span>{% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ req.status }}">
+                {% if req.status == 'pending' %}Menunggu {% elif req.status ==
+                'approved' %}Disetujui {% elif req.status == 'rejected'
+                %}Ditolak {% else %}Dibatalkan{% endif %}
+              </span>
+            </td>
+            <td class="manager-note-cell">
+              {% if req.manager_note %}
+              <span class="manager-note">{{ req.manager_note }}</span>
+              {% else %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if req.status == 'pending' %}
+              <button
+                class="btn-cancel-leave"
+                data-id="{{ req.id }}"
+                data-type="{% if req.leave_type == 'day_off' %}Libur{% elif req.leave_type == 'extra_off' %}Izin Tambahan{% else %}Sakit{% endif %}"
+                aria-label="Batalkan pengajuan"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="14"
+                  height="14"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+                Batalkan
+              </button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="9" y1="13" x2="15" y2="13" />
+        </svg>
+      </div>
+      <p class="empty-title">Belum ada pengajuan</p>
+      <p class="empty-sub">
+        Klik <strong>Ajukan Izin</strong> untuk membuat pengajuan baru.
+      </p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Modal Pengajuan ──────────────────────────────────────── -->
+<div
+  class="modal-overlay"
+  id="modalOverlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modalTitle"
+>
+  <div class="modal" id="leaveModal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalTitle">Ajukan Izin</h2>
+      <button class="modal-close" id="btnCloseModal" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Pilih jenis izin -->
+      <div class="form-group">
+        <label>Jenis Izin <span class="required">*</span></label>
+        <div
+          class="leave-type-selector"
+          id="leaveTypeSelector"
+          role="group"
+          aria-label="Pilih jenis izin"
+        >
+          <label class="type-option" data-type="day_off">
+            <input type="radio" name="leave_type" value="day_off" />
+            <span class="type-option-content">
+              <span class="type-option-icon type-icon-dayoff">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="20"
+                  height="20"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </span>
+              <span class="type-option-label">Libur Mingguan</span>
+              <span class="type-option-desc">Menggeser hari libur</span>
+            </span>
+          </label>
+          <label class="type-option" data-type="extra_off">
+            <input type="radio" name="leave_type" value="extra_off" />
+            <span class="type-option-content">
+              <span class="type-option-icon type-icon-extraoff">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="20"
+                  height="20"
+                >
+                  <path
+                    d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"
+                  />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="9" y1="13" x2="15" y2="13" />
+                </svg>
+              </span>
+              <span class="type-option-label">Izin Tambahan</span>
+              <span class="type-option-desc">Perlu persetujuan</span>
+            </span>
+          </label>
+          <label class="type-option" data-type="sick">
+            <input type="radio" name="leave_type" value="sick" />
+            <span class="type-option-content">
+              <span class="type-option-icon type-icon-sick">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="20"
+                  height="20"
+                >
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
+              </span>
+              <span class="type-option-label">Sakit</span>
+              <span class="type-option-desc">Tidak perlu alasan</span>
+            </span>
+          </label>
+        </div>
+        <p class="field-error" id="typeError" hidden>
+          Pilih jenis izin terlebih dahulu.
+        </p>
+      </div>
+
+      <!-- Tanggal -->
+      <div class="form-row form-row-2">
+        <div class="form-group">
+          <label for="startDate"
+            >Tanggal Mulai <span class="required">*</span></label
+          >
+          <input
+            type="date"
+            id="startDate"
+            name="start_date"
+            required
+            min="{{ now.date().isoformat() }}"
+          />
+          <p class="field-error" id="startError" hidden>Pilih tanggal mulai.</p>
+        </div>
+        <div class="form-group">
+          <label for="endDate"
+            >Tanggal Selesai <span class="required">*</span></label
+          >
+          <input
+            type="date"
+            id="endDate"
+            name="end_date"
+            required
+            min="{{ now.date().isoformat() }}"
+          />
+          <p class="field-error" id="endError" hidden>
+            Tanggal selesai tidak valid.
+          </p>
+        </div>
+      </div>
+
+      <!-- Ringkasan durasi -->
+      <div class="duration-summary" id="durationSummary" hidden>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+        <span id="durationText">—</span>
+      </div>
+
+      <!-- Alasan -->
+      <div class="form-group" id="reasonGroup">
+        <label for="reason">
+          Alasan
+          <span class="label-hint" id="reasonHint">(opsional untuk sakit)</span>
+        </label>
+        <textarea
+          id="reason"
+          name="reason"
+          rows="3"
+          placeholder="Tuliskan alasan pengajuan..."
+        ></textarea>
+      </div>
+
+      <!-- Info extra_off — khusus manajer -->
+      <div class="info-banner info-banner--warning" id="extraOffInfo" hidden>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="16"
+          height="16"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span>
+          Izin tambahan membutuhkan persetujuan atasan sebelum berlaku. Anda
+          masih dapat menyetujui izin Anda sendiri melalui fitur
+          <strong>Koreksi</strong>.
+        </span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnCancelModal">Batal</button>
+      <button class="btn btn-primary" id="btnSubmitLeave">
+        <span id="submitText">Kirim Pengajuan</span>
+        <span id="submitSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Konfirmasi Batalkan ─────────────────────────────────── -->
+<div
+  class="modal-overlay"
+  id="cancelOverlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="cancelTitle"
+>
+  <div class="modal modal--sm" id="cancelModal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="cancelTitle">Batalkan Pengajuan?</h2>
+      <button class="modal-close" id="btnCloseCancelModal" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p>
+        Batalkan pengajuan <strong id="cancelTypeName"></strong> ini? Tindakan
+        ini tidak dapat diurungkan.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnKeepLeave">Jangan</button>
+      <button class="btn btn-danger" id="btnConfirmCancel">
+        <span id="cancelText">Ya, Batalkan</span>
+        <span id="cancelSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/manager_leave.js') }}"></script>
 {% endblock %}

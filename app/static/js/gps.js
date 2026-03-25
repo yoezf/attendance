@@ -157,7 +157,7 @@
     setStatus("detecting", "Mendeteksi lokasi...");
     disableButton("Menunggu sinyal GPS...");
 
-    navigator.geolocation.watchPosition(onPosition, onError, {
+    navigator.geolocation.getCurrentPosition(onPosition, onError, {
       enableHighAccuracy: true,
       timeout: GPS_TIMEOUT,
       maximumAge: GPS_MAX_AGE,

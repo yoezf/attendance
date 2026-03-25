@@ -528,7 +528,59 @@ def history():
         selected_month   = month,
         month_label      = f"{MONTHS_ID[month]} {year}",
         available_months = available_months,
+        today_label      = today_label(),
     )
+
+
+@employee_bp.route("/history/data")
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def history_data():
+    """
+    API JSON untuk history.js — kembalikan records bulan tertentu.
+    Query param: ?year=YYYY&month=M
+    Response: { "records": [ { id, work_date, status, check_in_at, check_out_at,
+                                late_minutes, working_minutes, office, note, source } ] }
+    """
+    try:
+        year  = int(request.args.get("year",  today_wib().year))
+        month = int(request.args.get("month", today_wib().month))
+    except (ValueError, TypeError):
+        year  = today_wib().year
+        month = today_wib().month
+
+    month_start = date(year, month, 1)
+    month_end   = (date(year, month + 1, 1) - timedelta(days=1)
+                   if month < 12 else date(year + 1, 1, 1) - timedelta(days=1))
+
+    logs = (
+        AttendanceLog.query
+        .filter(
+            AttendanceLog.user_id   == current_user.id,
+            AttendanceLog.work_date >= month_start,
+            AttendanceLog.work_date <= month_end,
+        )
+        .order_by(AttendanceLog.work_date.desc())
+        .all()
+    )
+
+    records = []
+    for log in logs:
+        records.append({
+            "id":              log.id,
+            "work_date":       log.work_date.isoformat(),
+            "status":          log.status,
+            # Kirim HH:MM string, atau None jika belum ada (termasuk yang belum check-out)
+            "check_in_at":     log.check_in_at.strftime("%H:%M")  if log.check_in_at  else None,
+            "check_out_at":    log.check_out_at.strftime("%H:%M") if log.check_out_at else None,
+            "late_minutes":    log.late_minutes or 0,
+            "working_minutes": log.working_minutes,
+            "office":          log.office.name if log.office else None,
+            "note":            log.flag_reason or None,
+            "source":          log.source,
+        })
+
+    return jsonify({"records": records})
 
 
 @employee_bp.route("/leave", methods=["GET"])
@@ -661,43 +713,61 @@ def dashboard():
     ).all()
     logs_by_uid = {str(l.user_id): l for l in logs_today}
 
+    # Kantor primary semua karyawan — satu query, hindari N+1
+    primary_offices = {
+        str(uo.user_id): uo.office
+        for uo in UserOffice.query.filter(
+            UserOffice.user_id.in_(employee_ids),
+            UserOffice.is_primary == True,  # noqa: E712
+        ).all()
+    }
+
     # Filter berdasarkan kantor (query param ?office_id=)
     filter_office_id = request.args.get("office_id")
 
-    # Bangun baris tabel — tiap employee satu baris
-    attendance_rows = []
+    # Bangun baris tabel — field name sesuai dengan yang dibaca dashboard.html
+    today_attendance = []
     for emp in employees:
-        log = logs_by_uid.get(str(emp.id))
-        row = {
-            "user":        emp,
-            "log":         log,
-            "status":      log.status if log else "absent",
-            "check_in":    log.check_in_at.strftime("%H:%M") if log and log.check_in_at else None,
-            "check_out":   log.check_out_at.strftime("%H:%M") if log and log.check_out_at else None,
-        }
+        emp_office = primary_offices.get(str(emp.id))
+
         if filter_office_id:
-            primary = UserOffice.query.filter_by(
-                user_id=emp.id, is_primary=True
-            ).first()
-            if not primary or str(primary.office_id) != filter_office_id:
+            if not emp_office or str(emp_office.id) != filter_office_id:
                 continue
-        attendance_rows.append(row)
+
+        log = logs_by_uid.get(str(emp.id))
+        today_attendance.append({
+            "name":       emp.full_name,
+            "department": emp.department or "—",
+            "office":     emp_office.name if emp_office else "—",
+            "status":     log.status if log else "absent",
+            "check_in":   log.check_in_at.strftime("%H:%M") if log and log.check_in_at else None,
+            "check_out":  log.check_out_at.strftime("%H:%M") if log and log.check_out_at else None,
+        })
 
     team_stats = {
-        "total":   len(attendance_rows),
-        "present": sum(1 for r in attendance_rows if r["status"] == "present"),
-        "late":    sum(1 for r in attendance_rows if r["status"] == "late"),
-        "absent":  sum(1 for r in attendance_rows if r["status"] == "absent"),
+        "total":   len(today_attendance),
+        "present": sum(1 for r in today_attendance if r["status"] == "present"),
+        "late":    sum(1 for r in today_attendance if r["status"] == "late"),
+        "absent":  sum(1 for r in today_attendance if r["status"] == "absent"),
     }
 
-    # Pengajuan izin pending
-    pending_leaves = (
+    # Pengajuan izin pending — serialisasi ke dict agar template bisa akses
+    pending_leave_objs = (
         LeaveRequest.query
         .filter_by(status="pending")
         .order_by(LeaveRequest.created_at.asc())
         .limit(10)
         .all()
     )
+    pending_leaves = [
+        {
+            "id":         leave.id,
+            "name":       leave.user.full_name,
+            "type_label": leave.type_label,
+            "date_label": leave.date_label,
+        }
+        for leave in pending_leave_objs
+    ]
 
     # Daftar kantor untuk filter tab
     all_offices = Office.query.filter_by(is_active=True).all()
@@ -710,7 +780,7 @@ def dashboard():
         offices           = offices,
         today_log         = today_log,
         team_stats        = team_stats,
-        attendance_rows   = attendance_rows,
+        today_attendance  = today_attendance,   # nama sesuai dashboard.html
         pending_leaves    = pending_leaves,
         all_offices       = all_offices,
         filter_office_id  = filter_office_id,
