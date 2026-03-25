@@ -279,12 +279,11 @@ Page header — sama persis dengan employee ── #}
 </div>
 {# /dash-body #} {# Data untuk GPS JS — sama persis dengan employee #}
 <script>
-  window.OFFICE = {
-    lat:    {{ office.latitude  | float if office else 'null' }},
-    lng:    {{ office.longitude | float if office else 'null' }},
-    radius: {{ office.radius_meters if office else 150 }},
-    name:   "{{ office.name if office else '' }}"
-  };
+  window.OFFICES = [
+    {% for o in offices %}
+    { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ];
   window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
   window.CSRF_TOKEN    = "{{ csrf_token() }}";
 

@@ -1,4 +1,153 @@
-{% extends "base.html" %}
-{% block content %}
-<p class="text-muted">employee / history — belum diimplementasikan</p>
+{% extends "base.html" %} {% block title %}Riwayat Kehadiran — {{
+current_user.full_name.split()[0] }}{% endblock %} {% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/history.css') }}"
+/>
+{% endblock %} {% block content %} {# ── Page header ── #}
+<div class="page-header">
+  <div class="container page-header-inner">
+    <div>
+      <p class="page-header-sub">{{ current_user.full_name }}</p>
+      <p class="page-header-name">Riwayat Kehadiran</p>
+    </div>
+    <div class="page-header-right">
+      <span class="page-header-date-day">{{ today_label.split(',')[0] }}</span>
+      <span class="page-header-date-full">
+        {{ today_label.split(', ')[1] if ', ' in today_label else today_label }}
+      </span>
+    </div>
+  </div>
+</div>
+
+{# ── Summary strip ── #}
+<div class="hist-summary">
+  <div class="hist-summary-card">
+    <span class="hsc-num c-present" id="hist-sum-present">—</span>
+    <span class="hsc-lbl">Hadir</span>
+  </div>
+  <div class="hist-summary-card">
+    <span class="hsc-num c-late" id="hist-sum-late">—</span>
+    <span class="hsc-lbl">Terlambat</span>
+  </div>
+  <div class="hist-summary-card">
+    <span class="hsc-num c-absent" id="hist-sum-absent">—</span>
+    <span class="hsc-lbl">Alpa</span>
+  </div>
+  <div class="hist-summary-card">
+    <span class="hsc-num" id="hist-sum-off">—</span>
+    <span class="hsc-lbl">Izin / libur</span>
+  </div>
+</div>
+
+{# ── Filter bar ── #}
+<div class="hist-filterbar">
+  {# Navigasi bulan #}
+  <div class="hist-month-nav">
+    <button
+      class="hist-month-btn"
+      onclick="prevMonth()"
+      aria-label="Bulan sebelumnya"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+    </button>
+    <span class="hist-month-label" id="hist-month-label">Memuat...</span>
+    <button
+      class="hist-month-btn"
+      onclick="nextMonth()"
+      aria-label="Bulan berikutnya"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
+    </button>
+  </div>
+
+  {# Filter status #}
+  <div class="hist-status-filter">
+    <button class="hsf-btn active" onclick="setFilter(this, 'all')">
+      Semua
+    </button>
+    <button class="hsf-btn f-present" onclick="setFilter(this, 'present')">
+      Hadir
+    </button>
+    <button class="hsf-btn f-late" onclick="setFilter(this, 'late')">
+      Terlambat
+    </button>
+    <button class="hsf-btn f-absent" onclick="setFilter(this, 'absent')">
+      Alpa
+    </button>
+    <button class="hsf-btn f-off" onclick="setFilter(this, 'off')">
+      Izin / libur
+    </button>
+  </div>
+</div>
+
+{# Hidden inputs untuk state bulan awal (dibaca JS) #}
+<input type="hidden" id="hist-year" value="{{ now.year }}" />
+<input type="hidden" id="hist-month" value="{{ now.month }}" />
+
+{# ── Content area ── #}
+<div class="hist-content" id="hist-content">
+  {# Mobile: card list (diisi JS) #}
+  <div class="hist-list" id="hist-list">
+    {# Skeleton awal sebelum JS load #}
+    <div class="hist-skeleton">
+      <div class="skel-row"></div>
+      <div class="skel-row"></div>
+      <div class="skel-row"></div>
+      <div class="skel-row"></div>
+      <div class="skel-row"></div>
+    </div>
+  </div>
+
+  {# Desktop: tabel (diisi JS) #}
+  <div class="hist-table-wrap">
+    <table class="hist-table">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Status</th>
+          <th>Masuk</th>
+          <th>Keluar</th>
+          <th>Durasi</th>
+          <th>Kantor</th>
+        </tr>
+      </thead>
+      <tbody id="hist-table-body">
+        <tr>
+          <td
+            colspan="6"
+            style="
+              text-align: center;
+              padding: 2rem;
+              color: var(--text-faint);
+              font-size: 0.85rem;
+            "
+          >
+            Memuat data...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
 {% endblock %}
