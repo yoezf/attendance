@@ -6,10 +6,12 @@
 />
 {% endblock %} {% block content %}
 <div class="leave-page">
-  <!-- ── Header ──────────────────────────────────────────────── -->
+  <!-- ════════════════════════════════════════════════════════════
+       BAGIAN 1 — IZIN SAYA (manajer sebagai pengaju)
+       ════════════════════════════════════════════════════════════ -->
   <div class="page-header">
     <div>
-      <h1 class="page-title">Pengajuan Izin</h1>
+      <h1 class="page-title">Izin Saya</h1>
       <p class="page-sub">Ajukan izin, libur tambahan, atau sakit</p>
     </div>
     <button class="btn btn-primary" id="btnOpenModal" aria-haspopup="dialog">
@@ -30,7 +32,31 @@
     </button>
   </div>
 
-  <!-- ── Info jenis izin ─────────────────────────────────────── -->
+  <!-- Info skenario B -->
+  <div class="info-banner info-banner--warning">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      width="16"
+      height="16"
+      style="flex-shrink: 0; margin-top: 0.05rem"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+    <span>
+      Pengajuan izin Anda akan berstatus <strong>Menunggu</strong> dan harus
+      disetujui oleh <strong>manajer lain</strong>. Anda tidak dapat menyetujui
+      izin milik sendiri.
+    </span>
+  </div>
+
+  <!-- Info kartu jenis izin -->
   <div class="leave-types-grid">
     <div class="leave-type-card leave-type-dayoff">
       <div class="leave-type-icon">
@@ -70,7 +96,7 @@
       </div>
       <div>
         <div class="leave-type-name">Izin Tambahan</div>
-        <div class="leave-type-desc">Butuh persetujuan atasan</div>
+        <div class="leave-type-desc">Butuh persetujuan manajer lain</div>
       </div>
     </div>
     <div class="leave-type-card leave-type-sick">
@@ -95,11 +121,11 @@
     </div>
   </div>
 
-  <!-- ── Riwayat pengajuan ───────────────────────────────────── -->
+  <!-- Tabel riwayat izin SAYA -->
   <div class="table-card">
     <div class="table-card-header">
-      <h2 class="section-title">Riwayat Pengajuan</h2>
-      <div class="tabs" id="statusTabs" role="tablist">
+      <h2 class="section-title">Riwayat Pengajuan Saya</h2>
+      <div class="tabs" id="myStatusTabs" role="tablist">
         <button
           class="tab active"
           data-filter="all"
@@ -135,9 +161,9 @@
       </div>
     </div>
 
-    {% if leave_requests %}
+    {% if my_leave_requests %}
     <div class="table-wrap">
-      <table class="leave-table" id="leaveTable">
+      <table class="leave-table" id="myLeaveTable">
         <thead>
           <tr>
             <th>Jenis</th>
@@ -145,12 +171,12 @@
             <th>Durasi</th>
             <th>Alasan</th>
             <th>Status</th>
-            <th>Catatan</th>
+            <th>Catatan Reviewer</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          {% for req in leave_requests %}
+          {% for req in my_leave_requests %}
           <tr data-status="{{ req.status }}">
             <td>
               <span
@@ -172,8 +198,10 @@
               <span class="duration-badge">{{ req.total_days }} hari</span>
             </td>
             <td class="reason-cell">
-              {% if req.reason %}{{ req.reason }}{% else %}
-              <span class="text-muted">—</span>{% endif %}
+              {% if req.reason %}{{ req.reason }} {% else %}<span
+                class="text-muted"
+                >—</span
+              >{% endif %}
             </td>
             <td>
               <span class="badge badge-{{ req.status }}">
@@ -183,9 +211,19 @@
               </span>
             </td>
             <td class="manager-note-cell">
-              {% if req.manager_note %}
+              {% if req.reviewer %}
+              <span
+                style="
+                  font-size: 0.78rem;
+                  color: var(--text-muted);
+                  display: block;
+                "
+              >
+                {{ req.reviewer.full_name }}
+              </span>
+              {% endif %} {% if req.manager_note %}
               <span class="manager-note">{{ req.manager_note }}</span>
-              {% else %}
+              {% elif not req.reviewer %}
               <span class="text-muted">—</span>
               {% endif %}
             </td>
@@ -242,9 +280,242 @@
     </div>
     {% endif %}
   </div>
+
+  <!-- ════════════════════════════════════════════════════════════
+       BAGIAN 2 — APPROVAL IZIN (manajer sebagai reviewer)
+       ════════════════════════════════════════════════════════════ -->
+  <div class="page-header" style="margin-top: var(--space-lg)">
+    <div>
+      <h2 class="page-title" style="font-size: 1.15rem">Approval Izin Tim</h2>
+      <p class="page-sub">Setujui atau tolak pengajuan izin anggota tim</p>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-header">
+      <h2 class="section-title">Daftar Pengajuan</h2>
+      <div class="tabs" id="reviewStatusTabs" role="tablist">
+        <button
+          class="tab active"
+          data-filter="pending"
+          role="tab"
+          aria-selected="true"
+        >
+          Menunggu
+        </button>
+        <button
+          class="tab"
+          data-filter="approved"
+          role="tab"
+          aria-selected="false"
+        >
+          Disetujui
+        </button>
+        <button
+          class="tab"
+          data-filter="rejected"
+          role="tab"
+          aria-selected="false"
+        >
+          Ditolak
+        </button>
+      </div>
+    </div>
+
+    {% if leave_list %}
+    <div class="table-wrap">
+      <table class="leave-table" id="leaveListTable">
+        <thead>
+          <tr>
+            <th>Karyawan</th>
+            <th>Jenis</th>
+            <th>Tanggal</th>
+            <th>Durasi</th>
+            <th>Alasan</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in leave_list %}
+          <tr
+            data-status="{{ req.status }}"
+            {%
+            if
+            req.status
+            !="pending"
+            %}class="row-hidden"
+            {%
+            endif
+            %}
+          >
+            <td>
+              <div
+                style="
+                  font-weight: 500;
+                  font-size: 0.875rem;
+                  color: var(--text-primary);
+                "
+              >
+                {{ req.user.full_name }}
+              </div>
+              <div style="font-size: 0.78rem; color: var(--text-muted)">
+                {{ req.user.department or '—' }}
+              </div>
+            </td>
+            <td>
+              <span
+                class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
+              >
+                {% if req.leave_type == 'day_off' %}Libur {% elif req.leave_type
+                == 'extra_off' %}Izin Tambahan {% else %}Sakit{% endif %}
+              </span>
+            </td>
+            <td>
+              <span class="date-range">
+                {{ req.start_date | format_date }} {% if req.start_date !=
+                req.end_date %}
+                <span class="date-sep">→</span>{{ req.end_date | format_date }}
+                {% endif %}
+              </span>
+            </td>
+            <td>
+              <span class="duration-badge">{{ req.total_days }} hari</span>
+            </td>
+            <td class="reason-cell">
+              {% if req.reason %}{{ req.reason }} {% else %}<span
+                class="text-muted"
+                >—</span
+              >{% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ req.status }}">
+                {% if req.status == 'pending' %}Menunggu {% elif req.status ==
+                'approved' %}Disetujui {% elif req.status == 'rejected'
+                %}Ditolak {% else %}Dibatalkan{% endif %}
+              </span>
+              {% if req.reviewer and req.status != 'pending' %}
+              <div
+                style="
+                  font-size: 0.75rem;
+                  color: var(--text-muted);
+                  margin-top: 0.2rem;
+                "
+              >
+                oleh {{ req.reviewer.full_name }}
+              </div>
+              {% endif %}
+            </td>
+            <td>
+              {% if req.status == 'pending' %}
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
+                <button
+                  class="btn-review-approve"
+                  data-id="{{ req.id }}"
+                  data-name="{{ req.user.full_name }}"
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.3rem;
+                    padding: 0.28rem 0.65rem;
+                    font-size: 0.78rem;
+                    font-weight: 600;
+                    color: var(--success, #1a7a4a);
+                    background: var(--success-bg, #e6f6ee);
+                    border: 1px solid transparent;
+                    border-radius: var(--radius-xs);
+                    cursor: pointer;
+                    font-family: inherit;
+                    white-space: nowrap;
+                  "
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    width="13"
+                    height="13"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Setuju
+                </button>
+                <button
+                  class="btn-review-reject"
+                  data-id="{{ req.id }}"
+                  data-name="{{ req.user.full_name }}"
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 0.3rem;
+                    padding: 0.28rem 0.65rem;
+                    font-size: 0.78rem;
+                    font-weight: 600;
+                    color: var(--danger);
+                    background: var(--danger-bg);
+                    border: 1px solid transparent;
+                    border-radius: var(--radius-xs);
+                    cursor: pointer;
+                    font-family: inherit;
+                    white-space: nowrap;
+                  "
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    width="13"
+                    height="13"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                  Tolak
+                </button>
+              </div>
+              {% elif req.manager_note %}
+              <span class="manager-note" style="font-size: 0.8rem"
+                >{{ req.manager_note }}</span
+              >
+              {% else %}
+              <span class="text-muted" style="font-size: 0.82rem">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <p class="empty-title">Tidak ada pengajuan</p>
+      <p class="empty-sub">Semua pengajuan izin sudah diproses.</p>
+    </div>
+    {% endif %}
+  </div>
 </div>
 
-<!-- ── Modal Pengajuan ──────────────────────────────────────── -->
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL — Ajukan Izin Saya
+     ══════════════════════════════════════════════════════════════ -->
 <div
   class="modal-overlay"
   id="modalOverlay"
@@ -271,9 +542,7 @@
         </svg>
       </button>
     </div>
-
     <div class="modal-body">
-      <!-- Pilih jenis izin -->
       <div class="form-group">
         <label>Jenis Izin <span class="required">*</span></label>
         <div
@@ -357,8 +626,6 @@
           Pilih jenis izin terlebih dahulu.
         </p>
       </div>
-
-      <!-- Tanggal -->
       <div class="form-row form-row-2">
         <div class="form-group">
           <label for="startDate"
@@ -389,8 +656,6 @@
           </p>
         </div>
       </div>
-
-      <!-- Ringkasan durasi -->
       <div class="duration-summary" id="durationSummary" hidden>
         <svg
           viewBox="0 0 24 24"
@@ -407,9 +672,7 @@
         </svg>
         <span id="durationText">—</span>
       </div>
-
-      <!-- Alasan -->
-      <div class="form-group" id="reasonGroup">
+      <div class="form-group">
         <label for="reason">
           Alasan
           <span class="label-hint" id="reasonHint">(opsional untuk sakit)</span>
@@ -421,8 +684,6 @@
           placeholder="Tuliskan alasan pengajuan..."
         ></textarea>
       </div>
-
-      <!-- Info extra_off — khusus manajer -->
       <div class="info-banner info-banner--warning" id="extraOffInfo" hidden>
         <svg
           viewBox="0 0 24 24"
@@ -438,14 +699,12 @@
           <line x1="12" y1="8" x2="12" y2="12" />
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
-        <span>
-          Izin tambahan membutuhkan persetujuan atasan sebelum berlaku. Anda
-          masih dapat menyetujui izin Anda sendiri melalui fitur
-          <strong>Koreksi</strong>.
-        </span>
+        <span
+          >Izin tambahan membutuhkan persetujuan manajer lain sebelum
+          berlaku.</span
+        >
       </div>
     </div>
-
     <div class="modal-footer">
       <button class="btn btn-ghost" id="btnCancelModal">Batal</button>
       <button class="btn btn-primary" id="btnSubmitLeave">
@@ -456,7 +715,7 @@
   </div>
 </div>
 
-<!-- ── Konfirmasi Batalkan ─────────────────────────────────── -->
+<!-- MODAL — Konfirmasi Batalkan (izin saya) -->
 <div
   class="modal-overlay"
   id="cancelOverlay"
@@ -498,6 +757,121 @@
     </div>
   </div>
 </div>
+
+<!-- MODAL — Approve (dengan optional note) -->
+<div
+  class="modal-overlay"
+  id="approveOverlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="approveTitle"
+>
+  <div class="modal modal--sm" id="approveModal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="approveTitle">Setujui Pengajuan</h2>
+      <button class="modal-close" id="btnCloseApproveModal" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom: var(--space-sm)">
+        Setujui izin <strong id="approveName"></strong>?
+      </p>
+      <div class="form-group">
+        <label for="approveNote"
+          >Catatan <span class="label-hint">(opsional)</span></label
+        >
+        <textarea
+          id="approveNote"
+          rows="2"
+          placeholder="Catatan untuk pengaju..."
+        ></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnCancelApprove">Batal</button>
+      <button
+        class="btn btn-primary"
+        id="btnConfirmApprove"
+        style="
+          background: var(--success, #1a7a4a);
+          border-color: var(--success, #1a7a4a);
+        "
+      >
+        <span id="approveText">Ya, Setujui</span>
+        <span id="approveSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL — Reject (note wajib) -->
+<div
+  class="modal-overlay"
+  id="rejectOverlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="rejectTitle"
+>
+  <div class="modal modal--sm" id="rejectModal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="rejectTitle">Tolak Pengajuan</h2>
+      <button class="modal-close" id="btnCloseRejectModal" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom: var(--space-sm)">
+        Tolak izin <strong id="rejectName"></strong>?
+      </p>
+      <div class="form-group">
+        <label for="rejectNote"
+          >Alasan Penolakan <span class="required">*</span></label
+        >
+        <textarea
+          id="rejectNote"
+          rows="2"
+          placeholder="Wajib diisi..."
+        ></textarea>
+        <p class="field-error" id="rejectNoteError" hidden>
+          Alasan penolakan wajib diisi.
+        </p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnCancelReject">Batal</button>
+      <button class="btn btn-danger" id="btnConfirmReject">
+        <span id="rejectText">Ya, Tolak</span>
+        <span id="rejectSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+
 {% endblock %} {% block scripts %}
 <script src="{{ url_for('static', filename='js/manager_leave.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %} {# manager/base.html Blueprint-level base untuk semua
+halaman manager. Mewarisi layout utama dari base.html (sidebar, nav, flash),
+lalu menambahkan slot khusus untuk CSS/JS per-halaman manager. #} {% block head
+%} {# Slot untuk stylesheet tambahan spesifik halaman manager #} {% block
+head_extra %}{% endblock %} {% endblock %} {% block scripts %} {# Slot untuk
+script tambahan spesifik halaman manager #} {% block page_scripts %}{% endblock
+%} {{ super() }} {% endblock %}

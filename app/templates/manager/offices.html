@@ -1,4 +1,396 @@
-{% extends "base.html" %}
-{% block content %}
-<p class="text-muted">manager / offices — belum diimplementasikan</p>
+{% extends "base.html" %} {% block title %}Kantor · Absensi{% endblock %} {%
+block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/offices.css') }}"
+/>
+{% endblock %} {% block content %}
+
+<!-- ── Page header — konsisten dengan halaman manager lain ── -->
+<div class="ofc-page-header">
+  <div class="ofc-page-header-inner">
+    <div>
+      <p class="ofc-page-subtitle">Manajemen</p>
+      <h1 class="ofc-page-title">Kantor</h1>
+    </div>
+    <div style="text-align: right; flex-shrink: 0">
+      <p class="ofc-page-subtitle">Terdaftar</p>
+      <p
+        style="
+          font-size: 0.92rem;
+          font-weight: 600;
+          color: var(--text-secondary);
+        "
+      >
+        {{ offices|selectattr('is_active')|list|length }}
+        <span style="color: var(--text-faint); font-weight: 400"
+          >/ {{ offices|length }} aktif</span
+        >
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ── Body ──────────────────────────────────────────────── -->
+<div class="ofc-body">
+  <div class="ofc-grid" id="ofc-grid">
+    {% for office in offices %}
+    <div
+      class="ofc-card{% if not office.is_active %} inactive{% endif %}"
+      data-id="{{ office.id }}"
+      data-name="{{ office.name }}"
+      data-address="{{ office.address or '' }}"
+      data-lat="{{ office.lat }}"
+      data-lng="{{ office.lng }}"
+      data-radius="{{ office.radius_meters }}"
+      data-wstart="{{ office.work_start.strftime('%H:%M') }}"
+      data-wend="{{ office.work_end.strftime('%H:%M') }}"
+      data-tol="{{ office.late_tolerance_minutes }}"
+      data-active="{{ 'true' if office.is_active else 'false' }}"
+    >
+      <!-- Header kartu -->
+      <div class="ofc-card-header">
+        <div
+          class="ofc-card-icon{% if not office.is_active %} inactive{% endif %}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path
+              d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
+            />
+            <circle cx="12" cy="9" r="2.5" />
+          </svg>
+        </div>
+        <div class="ofc-card-title-wrap">
+          <div class="ofc-card-name">{{ office.name }}</div>
+          {% if office.address %}
+          <div class="ofc-card-address" title="{{ office.address }}">
+            {{ office.address }}
+          </div>
+          {% endif %} {% if not office.is_active %}
+          <span class="ofc-badge-inactive">Nonaktif</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Meta info -->
+      <div class="ofc-card-meta">
+        <div class="ofc-meta-item">
+          <span class="ofc-meta-label">Jam Kerja</span>
+          <span class="ofc-meta-value">
+            <strong>{{ office.work_start.strftime('%H:%M') }}</strong>
+            – {{ office.work_end.strftime('%H:%M') }}
+          </span>
+        </div>
+        <div class="ofc-meta-item">
+          <span class="ofc-meta-label">Toleransi</span>
+          <span class="ofc-meta-value">
+            <strong>{{ office.late_tolerance_minutes }}</strong> menit
+          </span>
+        </div>
+        <div class="ofc-meta-item">
+          <span class="ofc-meta-label">Radius GPS</span>
+          <span class="ofc-meta-value">
+            <strong>{{ office.radius_meters }}</strong> m
+          </span>
+        </div>
+        <div class="ofc-meta-item">
+          <span class="ofc-meta-label">Koordinat</span>
+          <span class="ofc-meta-value ofc-meta-coord">
+            {{ "%.5f"|format(office.lat) }}, {{ "%.5f"|format(office.lng) }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Footer aksi -->
+      <div class="ofc-card-footer">
+        <button
+          class="ofc-emp-count"
+          onclick="showDetail('{{ office.id }}')"
+          title="Lihat karyawan"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 00-3-3.87" />
+            <path d="M16 3.13a4 4 0 010 7.75" />
+          </svg>
+          {{ office_stats[office.id] }} karyawan
+        </button>
+
+        <a
+          href="https://www.google.com/maps?q={{ office.lat }},{{ office.lng }}"
+          target="_blank"
+          rel="noopener"
+          class="ofc-map-link"
+          title="Buka di Google Maps"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="12"
+            height="12"
+          >
+            <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+          Maps
+        </a>
+
+        <div class="ofc-card-actions">
+          <!-- Gunakan .btn .btn-outline .btn-sm dari main.css -->
+          <button
+            class="btn btn-outline btn-sm"
+            onclick="openEdit(this.closest('.ofc-card'))"
+            title="Edit kantor"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              width="12"
+              height="12"
+            >
+              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+            Edit
+          </button>
+          {% if office.is_active %}
+          <button
+            class="btn btn-outline btn-sm"
+            onclick="toggleOffice('{{ office.id }}', true, this)"
+          >
+            Nonaktifkan
+          </button>
+          {% else %}
+          <button
+            class="btn btn-primary btn-sm"
+            onclick="toggleOffice('{{ office.id }}', false, this)"
+          >
+            Aktifkan
+          </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <!-- /.ofc-card -->
+    {% endfor %}
+
+    <!-- Tambah kantor baru -->
+    <button class="ofc-add-card" onclick="openAdd()" type="button">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="16" />
+        <line x1="8" y1="12" x2="16" y2="12" />
+      </svg>
+      Tambah Kantor Baru
+    </button>
+  </div>
+  <!-- /.ofc-grid -->
+</div>
+<!-- /.ofc-body -->
+
+<!-- ══════════════════════════════════════════════════
+     MODAL TAMBAH / EDIT KANTOR
+══════════════════════════════════════════════════════ -->
+<div
+  class="ofc-modal-overlay"
+  id="ofc-modal-overlay"
+  onclick="closeModal(event)"
+>
+  <div
+    class="ofc-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ofc-modal-title"
+  >
+    <div class="ofc-modal-head">
+      <span class="ofc-modal-title" id="ofc-modal-title">Tambah Kantor</span>
+      <button
+        class="ofc-modal-close"
+        onclick="closeModalDirect()"
+        aria-label="Tutup"
+      >
+        &times;
+      </button>
+    </div>
+
+    <div class="ofc-modal-body">
+      <!-- Nama & Alamat -->
+      <div class="ofc-form-group">
+        <label class="ofc-form-label" for="f-name">
+          Nama Kantor <span>*</span>
+        </label>
+        <input
+          type="text"
+          id="f-name"
+          class="form-input"
+          placeholder="cth. Kantor Utama Jakarta"
+          autocomplete="off"
+        />
+      </div>
+      <div class="ofc-form-group">
+        <label class="ofc-form-label" for="f-address">Alamat</label>
+        <input
+          type="text"
+          id="f-address"
+          class="form-input"
+          placeholder="Jl. ... No. ..., Jakarta"
+        />
+      </div>
+
+      <!-- Koordinat GPS -->
+      <div class="ofc-section-sep">Lokasi GPS</div>
+      <div class="ofc-form-row">
+        <div class="ofc-form-group">
+          <label class="ofc-form-label" for="f-lat"
+            >Latitude <span>*</span></label
+          >
+          <input
+            type="number"
+            id="f-lat"
+            class="form-input"
+            step="0.0000001"
+            placeholder="-6.1530189"
+          />
+          <span class="ofc-form-hint">Negatif = selatan khatulistiwa</span>
+        </div>
+        <div class="ofc-form-group">
+          <label class="ofc-form-label" for="f-lng"
+            >Longitude <span>*</span></label
+          >
+          <input
+            type="number"
+            id="f-lng"
+            class="form-input"
+            step="0.0000001"
+            placeholder="106.6404759"
+          />
+        </div>
+      </div>
+      <div class="ofc-form-group">
+        <label class="ofc-form-label" for="f-radius">
+          Radius Toleransi GPS (meter) <span>*</span>
+        </label>
+        <input
+          type="number"
+          id="f-radius"
+          class="form-input"
+          min="10"
+          max="2000"
+          value="100"
+        />
+        <span class="ofc-form-hint">
+          Karyawan dianggap hadir jika dalam radius ini dari titik kantor
+        </span>
+      </div>
+
+      <!-- Jam Kerja -->
+      <div class="ofc-section-sep">Jam Kerja</div>
+      <div class="ofc-form-row">
+        <div class="ofc-form-group">
+          <label class="ofc-form-label" for="f-wstart">
+            Jam Masuk <span>*</span>
+          </label>
+          <input type="time" id="f-wstart" class="form-input" value="08:00" />
+        </div>
+        <div class="ofc-form-group">
+          <label class="ofc-form-label" for="f-wend">
+            Jam Pulang <span>*</span>
+          </label>
+          <input type="time" id="f-wend" class="form-input" value="17:00" />
+        </div>
+      </div>
+      <div class="ofc-form-group">
+        <label class="ofc-form-label" for="f-tol">
+          Toleransi Keterlambatan (menit) <span>*</span>
+        </label>
+        <input
+          type="number"
+          id="f-tol"
+          class="form-input"
+          min="0"
+          max="120"
+          value="15"
+        />
+        <span class="ofc-form-hint">
+          0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +
+          toleransi ini.
+        </span>
+      </div>
+    </div>
+    <!-- /.ofc-modal-body -->
+
+    <div class="ofc-modal-foot">
+      <!-- Gunakan class dari main.css -->
+      <button class="btn-modal-cancel" onclick="closeModalDirect()">
+        Batal
+      </button>
+      <button class="btn-modal-submit" id="ofc-save-btn" onclick="saveOffice()">
+        <span id="ofc-save-label">Simpan</span>
+      </button>
+    </div>
+  </div>
+  <!-- /.ofc-modal -->
+</div>
+<!-- /.ofc-modal-overlay -->
+
+<!-- ══════════════════════════════════════════════════
+     MODAL DETAIL KARYAWAN
+══════════════════════════════════════════════════════ -->
+<div
+  class="ofc-modal-overlay"
+  id="ofc-detail-overlay"
+  onclick="closeDetailModal(event)"
+>
+  <div
+    class="ofc-modal ofc-detail-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ofc-detail-title"
+  >
+    <div class="ofc-modal-head">
+      <span class="ofc-modal-title" id="ofc-detail-title">Karyawan</span>
+      <button
+        class="ofc-modal-close"
+        aria-label="Tutup"
+        onclick="
+          document.getElementById('ofc-detail-overlay').classList.remove('open')
+        "
+      >
+        &times;
+      </button>
+    </div>
+
+    <div class="ofc-modal-body">
+      <div class="ofc-detail-emp-list" id="ofc-detail-emp-list">
+        <div class="ofc-empty-emp">Memuat…</div>
+      </div>
+    </div>
+  </div>
+  <!-- /.ofc-modal -->
+</div>
+<!-- /.ofc-detail-overlay -->
+
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/offices.js') }}"></script>
 {% endblock %}
