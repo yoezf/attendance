@@ -20,3 +20,6 @@ Werkzeug==3.0.3
 # Production server
 gunicorn==22.0.0
 pytz==2024.1
+
+# Language support
+Flask-Babel==3.1.0

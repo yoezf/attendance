@@ -119,25 +119,33 @@ a:hover {
   border-top: 1px solid var(--border);
   padding: 0.3rem 0 calc(0.3rem + env(safe-area-inset-bottom));
   z-index: 100;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bottom-nav::-webkit-scrollbar {
+  display: none;
 }
 .bottom-nav a {
   flex: 1;
+  min-width: 52px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-size: clamp(0.58rem, 1.7vw, 0.68rem);
+  font-size: clamp(0.52rem, 1.5vw, 0.62rem);
   color: var(--text-faint);
-  padding: 0.3rem 0;
-  gap: 3px;
+  padding: 0.3rem 0.25rem;
+  gap: 2px;
   transition: color var(--transition);
   font-weight: 500;
+  white-space: nowrap;
 }
 .bottom-nav a.active {
   color: var(--brand);
 }
 .bottom-nav svg {
-  width: clamp(18px, 5vw, 21px);
-  height: clamp(18px, 5vw, 21px);
+  width: clamp(17px, 4.5vw, 20px);
+  height: clamp(17px, 4.5vw, 20px);
+  flex-shrink: 0;
 }
 
 /* ── Sidebar ─────────────────────────────────────────────────── */
