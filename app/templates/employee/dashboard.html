@@ -1,6 +1,6 @@
-{% extends "base.html" %} {% block title %}Absensi — {{
-current_user.full_name.split()[0] }}{% endblock %} {% block content %} {# ──
-Header (full width, no inner padding) ── #}
+{% extends "base.html" %} {% block title %}{{ _('Absensi') }} — {{
+current_user.full_name.split()[0] }}{% endblock %} {% block content %}
+
 <div class="page-header">
   <div class="page-header-inner">
     <div>
@@ -17,7 +17,6 @@ Header (full width, no inner padding) ── #}
 </div>
 
 <div class="dash-body">
-  {# GPS status bar #}
   <div
     class="gps-status gps-detecting"
     id="gps-status"
@@ -25,15 +24,12 @@ Header (full width, no inner padding) ── #}
     aria-live="polite"
   >
     <span class="gps-status-dot"></span>
-    <span class="gps-status-text">Mendeteksi lokasi...</span>
+    <span class="gps-status-text">{{ _('Mendeteksi lokasi...') }}</span>
     <span class="gps-accuracy" id="gps-accuracy"></span>
   </div>
 
-  {# Main 2-column grid #}
   <div class="dash-grid">
-    {# Kolom kiri: status + stats #}
     <div class="dash-col-left">
-      {# Status card #}
       <div class="status-card">
         <p class="status-card-date">{{ today_label }}</p>
 
@@ -41,23 +37,23 @@ Header (full width, no inner padding) ── #}
         today_log.check_out_at %}
         <div class="status-row">
           <span class="status-dot status-done"></span>
-          <span class="status-label">Sudah selesai bekerja</span>
+          <span class="status-label">{{ _('Sudah selesai bekerja') }}</span>
         </div>
         {% else %}
         <div class="status-row">
           <span class="status-dot status-in"></span>
-          <span class="status-label">Sedang bekerja</span>
+          <span class="status-label">{{ _('Sedang bekerja') }}</span>
         </div>
         {% endif %} {% else %}
         <div class="status-row">
           <span class="status-dot status-out"></span>
-          <span class="status-label">Belum absen hari ini</span>
+          <span class="status-label">{{ _('Belum absen hari ini') }}</span>
         </div>
         {% endif %}
 
         <div class="time-summary">
           <div class="time-item">
-            <span class="time-label">Masuk</span>
+            <span class="time-label">{{ _('Masuk') }}</span>
             <span
               class="time-value {{ 'time-set' if today_log and today_log.check_in_at }}"
             >
@@ -70,7 +66,7 @@ Header (full width, no inner padding) ── #}
             {% endif %}
           </div>
           <div class="time-item">
-            <span class="time-label">Keluar</span>
+            <span class="time-label">{{ _('Keluar') }}</span>
             <span
               class="time-value {{ 'time-set' if today_log and today_log.check_out_at }}"
             >
@@ -79,7 +75,7 @@ Header (full width, no inner padding) ── #}
             </span>
           </div>
           <div class="time-item">
-            <span class="time-label">Durasi</span>
+            <span class="time-label">{{ _('Durasi') }}</span>
             <span
               class="time-value {{ 'time-set' if today_log and today_log.working_minutes }}"
             >
@@ -91,30 +87,29 @@ Header (full width, no inner padding) ── #}
         </div>
       </div>
 
-      {# Stats bulan ini #}
       <div class="month-stats">
         <div class="month-stat">
           <span class="month-stat-num">{{ month_stats.present }}</span>
-          <span class="month-stat-lbl">Hadir bulan ini</span>
-          <span class="month-stat-sub">hari</span>
+          <span class="month-stat-lbl">{{ _('Hadir bulan ini') }}</span>
+          <span class="month-stat-sub">{{ _('hari') }}</span>
         </div>
         <div class="month-stat">
           <span class="month-stat-num {{ 'num-warn' if month_stats.late > 0 }}"
             >{{ month_stats.late }}</span
           >
-          <span class="month-stat-lbl">Terlambat</span>
-          <span class="month-stat-sub">kali bulan ini</span>
+          <span class="month-stat-lbl">{{ _('Terlambat') }}</span>
+          <span class="month-stat-sub">{{ _('kali bulan ini') }}</span>
         </div>
         <div class="month-stat">
           <span class="month-stat-num"
             >{{ month_stats.day_off + month_stats.sick }}</span
           >
-          <span class="month-stat-lbl">Izin disetujui</span>
-          <span class="month-stat-sub">hari bulan ini</span>
+          <span class="month-stat-lbl">{{ _('Izin disetujui') }}</span>
+          <span class="month-stat-sub">{{ _('hari bulan ini') }}</span>
         </div>
       </div>
     </div>
-    {# /dash-col-left #} {# Kolom kanan: tombol check-in/out #}
+
     <div class="dash-col-right">
       <div class="checkin-card">
         {% if today_log and today_log.check_out_at %}
@@ -133,14 +128,14 @@ Header (full width, no inner padding) ── #}
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <p class="checkin-card-label">Absensi selesai</p>
+          <p class="checkin-card-label">{{ _('Absensi selesai') }}</p>
           <p class="checkin-card-sub">
-            Keluar {{ today_log.check_out_at | format_time }}
+            {{ _('Keluar') }} {{ today_log.check_out_at | format_time }}
           </p>
         </div>
         <div class="checkin-card-bottom">
           <button class="btn-checkin btn-checkin-done" disabled>
-            Selesai hari ini
+            {{ _('Selesai hari ini') }}
           </button>
         </div>
 
@@ -161,7 +156,7 @@ Header (full width, no inner padding) ── #}
               <polyline points="12 6 12 12 16 14" />
             </svg>
           </div>
-          <p class="checkin-card-label">Sedang bekerja</p>
+          <p class="checkin-card-label">{{ _('Sedang bekerja') }}</p>
           <p class="checkin-card-sub">
             {{ office.name if office else '' }} · {{
             office.work_start.strftime('%H:%M') if office else '' }}–{{
@@ -189,7 +184,7 @@ Header (full width, no inner padding) ── #}
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            Check-out sekarang
+            {{ _('Check-out sekarang') }}
           </button>
         </div>
 
@@ -212,7 +207,7 @@ Header (full width, no inner padding) ── #}
               <circle cx="12" cy="9" r="2.5" />
             </svg>
           </div>
-          <p class="checkin-card-label">Check-in sekarang</p>
+          <p class="checkin-card-label">{{ _('Check-in sekarang') }}</p>
           <p class="checkin-card-sub">
             {{ office.name if office else '' }} · {{
             office.work_start.strftime('%H:%M') if office else '--' }}–{{
@@ -240,16 +235,18 @@ Header (full width, no inner padding) ── #}
               <polyline points="10 17 15 12 10 7" />
               <line x1="15" y1="12" x2="3" y2="12" />
             </svg>
-            Check-in sekarang
+            {{ _('Check-in sekarang') }}
           </button>
         </div>
         {% endif %}
-        <p class="checkin-note" id="checkin-note">Menunggu sinyal GPS...</p>
+        <p class="checkin-note" id="checkin-note">
+          {{ _('Menunggu sinyal GPS...') }}
+        </p>
       </div>
     </div>
-    {# /dash-col-right #}
   </div>
-  {# /dash-grid #} {# Pending leave notice #} {% if pending_leave %}
+
+  {% if pending_leave %}
   <div class="notice notice-info">
     <svg
       width="15"
@@ -265,21 +262,51 @@ Header (full width, no inner padding) ── #}
       <line x1="12" y1="8" x2="12" y2="12" />
       <line x1="12" y1="16" x2="12.01" y2="16" />
     </svg>
-    <span>Pengajuan izin Anda sedang menunggu persetujuan manajer.</span>
+    <span
+      >{{ _('Pengajuan izin Anda sedang menunggu persetujuan manajer.') }}</span
+    >
   </div>
   {% endif %}
 
   <script>
     window.OFFICES = [
       {% for o in offices %}
-      { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }},
-        radius: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
+      { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
       {% endfor %}
     ];
     window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
     window.CSRF_TOKEN    = "{{ csrf_token() }}";
   </script>
 </div>
-{# /dash-body #} {% endblock %} {% block scripts %}
+{% endblock %} {% block scripts %}
+<script>
+  const I18N = {
+    gpsOfficeNotConfigured:
+      "{{ _('Kantor belum dikonfigurasi. Hubungi manajer.') }}",
+    gpsOfficeNotFound: "{{ _('Kantor tidak ditemukan') }}",
+    gpsTapCheckOut: "{{ _('Tap untuk check-out') }}",
+    gpsTapCheckIn: "{{ _('Tap untuk check-in') }}",
+    gpsWaiting: "{{ _('Menunggu sinyal GPS...') }}",
+    gpsDetecting: "{{ _('Mendeteksi lokasi...') }}",
+    gpsInsideArea: "{{ _('Dalam area') }}",
+    gpsOutsideArea: "{{ _('Di luar area') }}",
+    gpsDistanceUnknown: "{{ _('jarak tidak diketahui') }}",
+    gpsMetersFromOffice: "{{ _('m dari kantor') }}",
+    gpsKmFromOffice: "{{ _('km dari kantor') }}",
+    gpsPermissionDenied:
+      "{{ _('Izin GPS ditolak. Aktifkan di pengaturan browser.') }}",
+    gpsSignalUnavailable:
+      "{{ _('Sinyal GPS tidak tersedia. Coba di luar ruangan.') }}",
+    gpsTimedOut: "{{ _('Waktu deteksi GPS habis. Coba lagi.') }}",
+    gpsError: "{{ _('GPS tidak tersedia.') }}",
+    gpsOutsideOffice: "{{ _('Anda di luar area kantor') }}",
+    gpsBrowserNoSupport: "{{ _('Browser tidak mendukung GPS.') }}",
+    gpsNotSupported: "{{ _('GPS tidak didukung') }}",
+    gpsNotReady: "{{ _('GPS belum siap. Tunggu sebentar.') }}",
+    gpsProcessing: "{{ _('Memproses...') }}",
+    gpsUpdatingPage: "{{ _('Memperbarui halaman...') }}",
+    gpsConnectionError: "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
+  };
+</script>
 <script src="{{ url_for('static', filename='js/gps.js') }}"></script>
 {% endblock %}

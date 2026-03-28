@@ -1,0 +1,1423 @@
+# English (US) translations for Absensi Digital
+# Copyright (C) 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: absensi-digital 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-03-27 11:23+0700\n"
+"PO-Revision-Date: 2026-03-27 12:00+0700\n"
+"Last-Translator: \n"
+"Language: en\n"
+"Language-Team: English\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# ── routes.py ────────────────────────────────────────────────
+msgid "Selamat pagi"
+msgstr "Good morning"
+
+msgid "Selamat siang"
+msgstr "Good afternoon"
+
+msgid "Selamat sore"
+msgstr "Good evening"
+
+msgid "Email dan kata sandi wajib diisi."
+msgstr "Email and password are required."
+
+msgid "Email atau kata sandi salah."
+msgstr "Incorrect email or password."
+
+msgid "Akun Anda dinonaktifkan. Hubungi manajer."
+msgstr "Your account has been deactivated. Contact your manager."
+
+msgid "Anda telah keluar."
+msgstr "You have been signed out."
+
+msgid "Koordinat GPS tidak diterima."
+msgstr "GPS coordinates not received."
+
+msgid "Anda belum di-assign ke kantor."
+msgstr "You have not been assigned to an office."
+
+#, python-format
+msgid "Anda di luar radius semua kantor. Jarak terdekat %(dist)s m."
+msgstr "You are outside all office zones. Nearest distance %(dist)s m."
+
+msgid "Anda sudah check-in hari ini."
+msgstr "You have already checked in today."
+
+#, python-format
+msgid "Check-in berhasil. Terlambat %(menit)s menit."
+msgstr "Checked in. Late by %(menit)s minutes."
+
+msgid "Check-in berhasil."
+msgstr "Check-in successful."
+
+msgid "Anda sudah check-out hari ini."
+msgstr "You have already checked out today."
+
+msgid "Anda belum check-in hari ini."
+msgstr "You have not checked in today."
+
+#, python-format
+msgid "Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm."
+msgstr "Checked out. Work duration %(jam)sh %(menit)sm."
+
+msgid "Jenis izin tidak valid."
+msgstr "Invalid leave type."
+
+msgid "Tanggal tidak valid."
+msgstr "Invalid date."
+
+msgid "Tanggal selesai harus setelah tanggal mulai."
+msgstr "End date must be after start date."
+
+msgid "Sudah ada pengajuan izin di tanggal tersebut."
+msgstr "A leave request already exists for that date."
+
+msgid "Pengajuan izin berhasil dikirim."
+msgstr "Leave request submitted successfully."
+
+msgid "Pengajuan dibatalkan."
+msgstr "Request cancelled."
+
+#, python-format
+msgid "Field wajib: %(fields)s"
+msgstr "Required fields: %(fields)s"
+
+msgid "Email sudah terdaftar."
+msgstr "Email is already registered."
+
+msgid "Kantor tidak ditemukan."
+msgstr "Office not found."
+
+#, python-format
+msgid "Karyawan %(name)s berhasil ditambahkan."
+msgstr "Employee %(name)s added successfully."
+
+msgid "Data karyawan diperbarui."
+msgstr "Employee data updated."
+
+#, python-format
+msgid "%(name)s telah dinonaktifkan."
+msgstr "%(name)s has been deactivated."
+
+msgid "Password minimal 6 karakter."
+msgstr "Password must be at least 6 characters."
+
+msgid "Password berhasil direset."
+msgstr "Password reset successfully."
+
+msgid "Anda tidak dapat menyetujui pengajuan izin milik sendiri."
+msgstr "You cannot approve your own leave request."
+
+msgid "Pengajuan izin disetujui."
+msgstr "Leave request approved."
+
+msgid "Anda tidak dapat menolak pengajuan izin milik sendiri."
+msgstr "You cannot reject your own leave request."
+
+msgid "Alasan penolakan wajib diisi."
+msgstr "Rejection reason is required."
+
+msgid "Pengajuan izin ditolak."
+msgstr "Leave request rejected."
+
+msgid "Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."
+msgstr "Leave request submitted. Awaiting approval from another manager."
+
+msgid "attendance_id wajib diisi."
+msgstr "attendance_id is required."
+
+msgid "Alasan koreksi wajib diisi."
+msgstr "Correction reason is required."
+
+msgid "Data absensi tidak ditemukan."
+msgstr "Attendance record not found."
+
+msgid "Status tidak valid."
+msgstr "Invalid status."
+
+msgid "Koreksi absensi berhasil disimpan."
+msgstr "Attendance correction saved successfully."
+
+msgid "Parameter user_id dan date wajib diisi."
+msgstr "user_id and date parameters are required."
+
+msgid "Format tanggal tidak valid. Gunakan YYYY-MM-DD."
+msgstr "Invalid date format. Use YYYY-MM-DD."
+
+msgid "Karyawan tidak ditemukan."
+msgstr "Employee not found."
+
+#, python-format
+msgid "Data absensi %(name)s pada %(date)s tidak ditemukan."
+msgstr "Attendance record for %(name)s on %(date)s not found."
+
+msgid "user_id wajib diisi."
+msgstr "user_id is required."
+
+msgid "work_date wajib diisi."
+msgstr "work_date is required."
+
+msgid "Jam check-in wajib diisi."
+msgstr "Check-in time is required."
+
+msgid "Alasan wajib diisi."
+msgstr "Reason is required."
+
+msgid "Format tanggal tidak valid."
+msgstr "Invalid date format."
+
+msgid ""
+"Data absensi sudah ada untuk tanggal tersebut. Gunakan fitur Koreksi "
+"biasa."
+msgstr "Attendance record already exists for that date. Use the Correction feature instead."
+
+msgid "Karyawan belum di-assign ke kantor."
+msgstr "Employee has not been assigned to an office."
+
+#, python-format
+msgid "Absensi manual untuk %(name)s pada %(date)s berhasil dibuat."
+msgstr "Manual attendance for %(name)s on %(date)s created successfully."
+
+msgid "Nama kantor wajib diisi."
+msgstr "Office name is required."
+
+msgid "Koordinat tidak valid."
+msgstr "Invalid coordinates."
+
+#, python-format
+msgid "Kantor '%(name)s' berhasil ditambahkan."
+msgstr "Office '%(name)s' added successfully."
+
+#, python-format
+msgid "Kantor '%(name)s' berhasil diaktifkan."
+msgstr "Office '%(name)s' has been activated."
+
+#, python-format
+msgid "Kantor '%(name)s' berhasil dinonaktifkan."
+msgstr "Office '%(name)s' has been deactivated."
+
+# ── base.html ────────────────────────────────────────────────
+msgid "Navigasi utama"
+msgstr "Main navigation"
+
+msgid "Absensi"
+msgstr "Attendance"
+
+msgid "Riwayat"
+msgstr "History"
+
+msgid "Pengajuan izin"
+msgstr "Leave Requests"
+
+msgid "Dashboard"
+msgstr "Dashboard"
+
+msgid "Karyawan"
+msgstr "Employees"
+
+msgid "Koreksi"
+msgstr "Corrections"
+
+msgid "Laporan"
+msgstr "Reports"
+
+msgid "Kantor"
+msgstr "Offices"
+
+msgid "Keluar"
+msgstr "Sign Out"
+
+msgid "Tutup"
+msgstr "Close"
+
+msgid "Navigasi bawah"
+msgstr "Bottom navigation"
+
+msgid "Izin"
+msgstr "Leave"
+
+# ── auth/login.html ──────────────────────────────────────────
+msgid "Email tidak boleh kosong."
+msgstr "Email cannot be empty."
+
+msgid "Format email tidak valid."
+msgstr "Invalid email format."
+
+msgid "Kata sandi tidak boleh kosong."
+msgstr "Password cannot be empty."
+
+msgid "Email atau kata sandi salah. Silakan coba lagi."
+msgstr "Incorrect email or password. Please try again."
+
+msgid "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
+msgstr "Unable to connect to server. Check your internet connection."
+
+msgid "Sembunyikan kata sandi"
+msgstr "Hide password"
+
+msgid "Tampilkan kata sandi"
+msgstr "Show password"
+
+# ── employee/dashboard.html ──────────────────────────────────
+msgid "Mendeteksi lokasi..."
+msgstr "Detecting location..."
+
+msgid "Sudah selesai bekerja"
+msgstr "Work completed today"
+
+msgid "Sedang bekerja"
+msgstr "Working"
+
+msgid "Belum absen hari ini"
+msgstr "Not clocked in today"
+
+msgid "Masuk"
+msgstr "Clock In"
+
+msgid "Durasi"
+msgstr "Duration"
+
+msgid "Hadir bulan ini"
+msgstr "Present this month"
+
+msgid "hari"
+msgstr "days"
+
+msgid "Terlambat"
+msgstr "Late"
+
+msgid "kali bulan ini"
+msgstr "times this month"
+
+msgid "Izin disetujui"
+msgstr "Approved leave"
+
+msgid "hari bulan ini"
+msgstr "days this month"
+
+msgid "Absensi selesai"
+msgstr "Attendance done"
+
+msgid "Selesai hari ini"
+msgstr "Done for today"
+
+msgid "Check-out sekarang"
+msgstr "Check out now"
+
+msgid "Check-in sekarang"
+msgstr "Check in now"
+
+msgid "Menunggu sinyal GPS..."
+msgstr "Waiting for GPS signal..."
+
+msgid "Pengajuan izin Anda sedang menunggu persetujuan manajer."
+msgstr "Your leave request is awaiting manager approval."
+
+msgid "Kantor belum dikonfigurasi. Hubungi manajer."
+msgstr "Office not configured. Contact your manager."
+
+msgid "Kantor tidak ditemukan"
+msgstr "Office not found"
+
+msgid "Tap untuk check-out"
+msgstr "Tap to check out"
+
+msgid "Tap untuk check-in"
+msgstr "Tap to check in"
+
+msgid "Dalam area"
+msgstr "Within area"
+
+msgid "Di luar area"
+msgstr "Outside area"
+
+msgid "jarak tidak diketahui"
+msgstr "distance unknown"
+
+msgid "m dari kantor"
+msgstr "m from office"
+
+msgid "km dari kantor"
+msgstr "km from office"
+
+msgid "Izin GPS ditolak. Aktifkan di pengaturan browser."
+msgstr "GPS permission denied. Enable it in browser settings."
+
+msgid "Sinyal GPS tidak tersedia. Coba di luar ruangan."
+msgstr "GPS signal unavailable. Try moving outdoors."
+
+msgid "Waktu deteksi GPS habis. Coba lagi."
+msgstr "GPS detection timed out. Try again."
+
+msgid "GPS tidak tersedia."
+msgstr "GPS unavailable."
+
+msgid "Anda di luar area kantor"
+msgstr "You are outside the office zone"
+
+msgid "Browser tidak mendukung GPS."
+msgstr "Browser does not support GPS."
+
+msgid "GPS tidak didukung"
+msgstr "GPS not supported"
+
+msgid "GPS belum siap. Tunggu sebentar."
+msgstr "GPS not ready. Please wait."
+
+msgid "Memproses..."
+msgstr "Processing..."
+
+msgid "Memperbarui halaman..."
+msgstr "Refreshing page..."
+
+msgid "Koneksi bermasalah. Periksa internet Anda."
+msgstr "Connection error. Check your internet."
+
+# ── employee/history.html ────────────────────────────────────
+msgid "Riwayat Kehadiran"
+msgstr "Attendance History"
+
+msgid "Hadir"
+msgstr "Present"
+
+msgid "Alpa"
+msgstr "Absent"
+
+msgid "Izin / libur"
+msgstr "Leave / Day Off"
+
+msgid "Bulan sebelumnya"
+msgstr "Previous month"
+
+msgid "Memuat..."
+msgstr "Loading..."
+
+msgid "Bulan berikutnya"
+msgstr "Next month"
+
+msgid "Semua"
+msgstr "All"
+
+msgid "Tanggal"
+msgstr "Date"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Memuat data..."
+msgstr "Loading data..."
+
+msgid "Libur"
+msgstr "Day Off"
+
+msgid "Sakit"
+msgstr "Sick"
+
+msgid "Remote"
+msgstr "Remote"
+
+msgid "Tidak ada data"
+msgstr "No data"
+
+msgid "Januari"
+msgstr "January"
+
+msgid "Februari"
+msgstr "February"
+
+msgid "Maret"
+msgstr "March"
+
+msgid "April"
+msgstr "April"
+
+msgid "Mei"
+msgstr "May"
+
+msgid "Juni"
+msgstr "June"
+
+msgid "Juli"
+msgstr "July"
+
+msgid "Agustus"
+msgstr "August"
+
+msgid "September"
+msgstr "September"
+
+msgid "Oktober"
+msgstr "October"
+
+msgid "November"
+msgstr "November"
+
+msgid "Desember"
+msgstr "December"
+
+msgid "Minggu"
+msgstr "Sunday"
+
+msgid "Senin"
+msgstr "Monday"
+
+msgid "Selasa"
+msgstr "Tuesday"
+
+msgid "Rabu"
+msgstr "Wednesday"
+
+msgid "Kamis"
+msgstr "Thursday"
+
+msgid "Jumat"
+msgstr "Friday"
+
+msgid "Sabtu"
+msgstr "Saturday"
+
+msgid "Tidak ada data untuk ditampilkan"
+msgstr "No data to display"
+
+msgid "Belum ada catatan kehadiran untuk bulan ini"
+msgstr "No attendance records for this month"
+
+msgid "GPS"
+msgstr "GPS"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Dikoreksi"
+msgstr "Corrected"
+
+msgid "Sistem"
+msgstr "System"
+
+# ── employee/leave.html ──────────────────────────────────────
+msgid "Pengajuan Izin"
+msgstr "Leave Request"
+
+msgid "Ajukan libur mingguan, izin tambahan atau sakit"
+msgstr "Submit weekly leave, extra leave, or sick leave"
+
+msgid "Ajukan Izin"
+msgstr "Submit Leave"
+
+msgid "Libur Mingguan"
+msgstr "Weekly Day Off"
+
+msgid "Menggeser hari libur ke hari lain"
+msgstr "Shift your day off to another day"
+
+msgid "Izin Tambahan"
+msgstr "Extra Leave"
+
+msgid "Butuh persetujuan manajer"
+msgstr "Requires manager approval"
+
+msgid "Surat sakit perlu dikirim ke Manajer"
+msgstr "Medical certificate must be sent to Manager"
+
+msgid "Riwayat Pengajuan"
+msgstr "Request History"
+
+msgid "Menunggu"
+msgstr "Pending"
+
+msgid "Disetujui"
+msgstr "Approved"
+
+msgid "Ditolak"
+msgstr "Rejected"
+
+msgid "Jenis"
+msgstr "Type"
+
+msgid "Alasan"
+msgstr "Reason"
+
+msgid "Catatan Manajer"
+msgstr "Manager Note"
+
+msgid "Dibatalkan"
+msgstr "Cancelled"
+
+msgid "Batalkan pengajuan"
+msgstr "Cancel request"
+
+msgid "Batalkan"
+msgstr "Cancel"
+
+msgid "Belum ada pengajuan"
+msgstr "No requests yet"
+
+msgid "Klik"
+msgstr "Click"
+
+msgid ""
+"untuk\n"
+"        membuat pengajuan baru."
+msgstr ""
+"to\n"
+"        create a new request."
+
+msgid "Jenis Izin"
+msgstr "Leave Type"
+
+msgid "Pilih jenis izin"
+msgstr "Select leave type"
+
+msgid "Menggeser hari libur"
+msgstr "Shift day off"
+
+msgid "Perlu persetujuan"
+msgstr "Requires approval"
+
+msgid "Surat sakit perlu dikirim"
+msgstr "Medical certificate required"
+
+msgid "Pilih jenis izin terlebih dahulu."
+msgstr "Please select a leave type first."
+
+msgid "Tanggal Mulai"
+msgstr "Start Date"
+
+msgid "Pilih tanggal mulai."
+msgstr "Select a start date."
+
+msgid "Tanggal Selesai"
+msgstr "End Date"
+
+msgid "Tanggal selesai tidak valid."
+msgstr "Invalid end date."
+
+msgid "opsional untuk sakit"
+msgstr "optional for sick leave"
+
+msgid "Tuliskan alasan pengajuan..."
+msgstr "Write your reason..."
+
+msgid ""
+"Izin tambahan membutuhkan persetujuan manajer sebelum\n"
+"          berlaku."
+msgstr ""
+"Extra leave requires manager approval before\n"
+"          taking effect."
+
+msgid "Batal"
+msgstr "Cancel"
+
+msgid "Kirim Pengajuan"
+msgstr "Submit Request"
+
+msgid "Batalkan Pengajuan?"
+msgstr "Cancel Request?"
+
+msgid "? Tindakan ini tidak dapat diurungkan."
+msgstr "? This action cannot be undone."
+
+msgid "Jangan"
+msgstr "No, keep it"
+
+msgid "Ya, Batalkan"
+msgstr "Yes, Cancel"
+
+msgid "(opsional)"
+msgstr "(optional)"
+
+msgid "Pengajuan berhasil dikirim."
+msgstr "Request submitted successfully."
+
+msgid "Terjadi kesalahan. Silakan coba lagi."
+msgstr "An error occurred. Please try again."
+
+msgid "Permintaan timeout. Periksa koneksi internet."
+msgstr "Request timed out. Check your internet connection."
+
+msgid "Gagal terhubung ke server."
+msgstr "Failed to connect to server."
+
+msgid "Gagal membatalkan pengajuan."
+msgstr "Failed to cancel request."
+
+msgid "izin"
+msgstr "leave"
+
+# ── manager/corrections.html ─────────────────────────────────
+msgid "Koreksi Absensi"
+msgstr "Attendance Correction"
+
+msgid "Manajemen"
+msgstr "Management"
+
+msgid "Koreksi Baru"
+msgstr "New Correction"
+
+msgid "Cari nama karyawan…"
+msgstr "Search employee name…"
+
+msgid "Semua Status"
+msgstr "All Statuses"
+
+msgid "Tidak Hadir"
+msgstr "Absent"
+
+msgid "Riwayat Koreksi"
+msgstr "Correction History"
+
+msgid "entri"
+msgstr "entries"
+
+msgid "Sebelum"
+msgstr "Before"
+
+msgid "Sesudah"
+msgstr "After"
+
+msgid "Oleh"
+msgstr "By"
+
+msgid "Detail"
+msgstr "Detail"
+
+msgid "Absen"
+msgstr "Absent"
+
+msgid "Lihat detail"
+msgstr "View detail"
+
+msgid "Belum ada riwayat koreksi."
+msgstr "No correction history yet."
+
+msgid "Tidak ada hasil yang cocok."
+msgstr "No matching results."
+
+msgid "Pilih karyawan"
+msgstr "Select employee"
+
+msgid "Tanggal Absensi"
+msgstr "Attendance Date"
+
+msgid "Cari Data Absensi"
+msgstr "Look Up Attendance"
+
+msgid "Data saat ini"
+msgstr "Current data"
+
+msgid "Check-in Baru"
+msgstr "New Check-in"
+
+msgid "Kosongkan jika tidak diubah"
+msgstr "Leave blank if unchanged"
+
+msgid "Check-out Baru"
+msgstr "New Check-out"
+
+msgid "Status Baru"
+msgstr "New Status"
+
+msgid "otomatis"
+msgstr "auto"
+
+msgid "Tidak diubah"
+msgstr "Unchanged"
+
+msgid "Alasan Koreksi"
+msgstr "Correction Reason"
+
+msgid "Jelaskan alasan koreksi ini…"
+msgstr "Explain the reason for this correction…"
+
+msgid ""
+"Karyawan ini tidak memiliki data absensi pada tanggal\n"
+"            tersebut. Isi formulir di bawah untuk membuat catatan kehadiran\n"
+"            manual."
+msgstr ""
+"This employee has no attendance record for that date.\n"
+"            Fill in the form below to create a manual attendance entry."
+
+msgid "Kosongkan jika belum check-out"
+msgstr "Leave blank if not checked out"
+
+msgid "Alasan / Keterangan"
+msgstr "Reason / Notes"
+
+msgid "Contoh: karyawan lupa check-in, telah hadir secara fisik…"
+msgstr "Example: employee forgot to clock in but was physically present…"
+
+msgid "Terjadi kesalahan."
+msgstr "An error occurred."
+
+msgid "Simpan Koreksi"
+msgstr "Save Correction"
+
+msgid "Buat Absensi Manual"
+msgstr "Create Manual Attendance"
+
+msgid "Detail Koreksi"
+msgstr "Correction Detail"
+
+msgid "Dikoreksi oleh"
+msgstr "Corrected by"
+
+msgid "Waktu koreksi"
+msgstr "Correction time"
+
+msgid "Gagal mengambil data. Periksa koneksi Anda."
+msgstr "Failed to fetch data. Check your connection."
+
+msgid "Gagal mengirim. Periksa koneksi Anda."
+msgstr "Failed to submit. Check your connection."
+
+#, python-brace-format
+msgid "Jam kerja kantor: {start} — toleransi telat {tol} menit"
+msgstr "Office hours: {start} — late tolerance {tol} minutes"
+
+msgid "Status dihitung otomatis"
+msgstr "Status calculated automatically"
+
+#, python-brace-format
+msgid "(terlambat dari jam {start} + {tol}m toleransi)"
+msgstr "(late after {start} + {tol}m tolerance)"
+
+#, python-brace-format
+msgid "(tepat waktu, masuk sebelum {start} + {tol}m)"
+msgstr "(on time, clocked in before {start} + {tol}m)"
+
+msgid "Karyawan, tanggal, jam check-in, dan alasan wajib diisi."
+msgstr "Employee, date, check-in time, and reason are required."
+
+#, python-brace-format
+msgid "Menampilkan {n} entri"
+msgstr "Showing {n} entries"
+
+# ── manager/dashboard.html ───────────────────────────────────
+msgid "Dashboard Manajer"
+msgstr "Manager Dashboard"
+
+msgid "Absensi saya hari ini"
+msgstr "My attendance today"
+
+msgid "Selesai"
+msgstr "Done"
+
+msgid "Check-out"
+msgstr "Check Out"
+
+msgid "Check-in"
+msgstr "Check In"
+
+msgid "Tim hari ini"
+msgstr "Team today"
+
+msgid "Total karyawan"
+msgstr "Total employees"
+
+msgid "Sudah hadir"
+msgstr "Present"
+
+msgid "Belum absen"
+msgstr "Not clocked in"
+
+msgid "Kehadiran hari ini"
+msgstr "Today's attendance"
+
+msgid "Belum"
+msgstr "Pending"
+
+msgid "Belum ada data hari ini"
+msgstr "No data yet today"
+
+msgid "Menunggu persetujuan"
+msgstr "Awaiting approval"
+
+msgid "Setuju"
+msgstr "Approve"
+
+msgid "Tolak"
+msgstr "Reject"
+
+msgid "Setujui pengajuan ini?"
+msgstr "Approve this request?"
+
+msgid "Tolak pengajuan ini?"
+msgstr "Reject this request?"
+
+# ── manager/employees.html ───────────────────────────────────
+msgid ""
+"Dashboard\n"
+"Manajer"
+msgstr ""
+"Manager\n"
+"Dashboard"
+
+msgid "Data Karyawan"
+msgstr "Employee Data"
+
+msgid "Cari nama, email, departemen..."
+msgstr "Search name, email, department..."
+
+msgid "Hapus pencarian"
+msgstr "Clear search"
+
+msgid "Tambah Karyawan"
+msgstr "Add Employee"
+
+msgid "karyawan"
+msgstr "employees"
+
+msgid "ditemukan"
+msgstr "found"
+
+msgid "Departemen"
+msgstr "Department"
+
+msgid "Email"
+msgstr "Email"
+
+msgid "Telepon"
+msgstr "Phone"
+
+msgid "Aksi"
+msgstr "Actions"
+
+msgid "Aktif"
+msgstr "Active"
+
+msgid "Nonaktif"
+msgstr "Inactive"
+
+msgid "Edit data"
+msgstr "Edit data"
+
+msgid "Edit"
+msgstr "Edit"
+
+msgid "Reset password"
+msgstr "Reset password"
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "Nonaktifkan"
+msgstr "Deactivate"
+
+msgid "Tidak ada karyawan yang cocok dengan"
+msgstr "No employees matching"
+
+msgid "Lihat semua karyawan"
+msgstr "View all employees"
+
+msgid "Belum ada karyawan. Tambah karyawan pertama."
+msgstr "No employees yet. Add the first employee."
+
+msgid "Nama Lengkap"
+msgstr "Full Name"
+
+msgid "Contoh: Budi Santoso"
+msgstr "Example: John Smith"
+
+msgid "Min. 6 karakter"
+msgstr "Min. 6 characters"
+
+msgid "Contoh: Operations"
+msgstr "Example: Operations"
+
+msgid "Nomor Telepon"
+msgstr "Phone Number"
+
+msgid "Kantor Utama"
+msgstr "Primary Office"
+
+msgid "Pilih kantor"
+msgstr "Select office"
+
+msgid "Simpan"
+msgstr "Save"
+
+msgid "Edit Karyawan"
+msgstr "Edit Employee"
+
+msgid "Status Akun"
+msgstr "Account Status"
+
+msgid "Simpan Perubahan"
+msgstr "Save Changes"
+
+msgid "Reset Password"
+msgstr "Reset Password"
+
+msgid "Reset password untuk"
+msgstr "Reset password for"
+
+msgid "Password Baru"
+msgstr "New Password"
+
+msgid "Nonaktifkan Karyawan"
+msgstr "Deactivate Employee"
+
+msgid "Yakin ingin menonaktifkan"
+msgstr "Are you sure you want to deactivate"
+
+msgid "Data absensi tidak akan dihapus."
+msgstr "Attendance data will not be deleted."
+
+msgid "Nama, email, password, dan kantor wajib diisi."
+msgstr "Name, email, password, and office are required."
+
+msgid "Nama tidak boleh kosong."
+msgstr "Name cannot be empty."
+
+msgid "Gagal menyimpan."
+msgstr "Failed to save."
+
+msgid "Koneksi bermasalah."
+msgstr "Connection error."
+
+# ── manager/leaves.html ──────────────────────────────────────
+msgid "Izin Saya"
+msgstr "My Leave"
+
+msgid "Pengajuan izin Anda akan berstatus"
+msgstr "Your leave request will have status"
+
+msgid "dan harus disetujui oleh"
+msgstr "and must be approved by"
+
+msgid "manajer lain"
+msgstr "another manager"
+
+msgid ""
+"Anda tidak dapat\n"
+"      menyetujui izin milik sendiri."
+msgstr ""
+"You cannot\n"
+"      approve your own leave request."
+
+msgid "Butuh persetujuan manajer lain"
+msgstr "Requires another manager's approval"
+
+msgid "Riwayat Pengajuan Saya"
+msgstr "My Request History"
+
+msgid "Catatan Reviewer"
+msgstr "Reviewer Notes"
+
+msgid ""
+"Izin tambahan membutuhkan persetujuan manajer lain sebelum\n"
+"          berlaku."
+msgstr ""
+"Extra leave requires another manager's approval before\n"
+"          taking effect."
+
+msgid "Setujui Pengajuan"
+msgstr "Approve Request"
+
+msgid "Setujui izin"
+msgstr "Approve leave"
+
+msgid "Catatan"
+msgstr "Notes"
+
+msgid "opsional"
+msgstr "optional"
+
+msgid "Catatan untuk pengaju..."
+msgstr "Notes for applicant..."
+
+msgid "Ya, Setujui"
+msgstr "Yes, Approve"
+
+msgid "Tolak Pengajuan"
+msgstr "Reject Request"
+
+msgid "Tolak izin"
+msgstr "Reject leave"
+
+msgid "Alasan Penolakan"
+msgstr "Rejection Reason"
+
+msgid "Wajib diisi..."
+msgstr "Required..."
+
+msgid "Ya, Tolak"
+msgstr "Yes, Reject"
+
+msgid "Permintaan timeout."
+msgstr "Request timed out."
+
+msgid "Gagal terhubung."
+msgstr "Connection failed."
+
+msgid "Gagal membatalkan."
+msgstr "Failed to cancel."
+
+msgid "Pengajuan disetujui."
+msgstr "Request approved."
+
+msgid "Gagal menyetujui."
+msgstr "Failed to approve."
+
+msgid "Pengajuan ditolak."
+msgstr "Request rejected."
+
+msgid "Gagal menolak."
+msgstr "Failed to reject."
+
+msgid "karyawan ini"
+msgstr "this employee"
+
+# ── manager/offices.html ─────────────────────────────────────
+msgid "Terdaftar"
+msgstr "Registered"
+
+msgid "aktif"
+msgstr "active"
+
+msgid "Jam Kerja"
+msgstr "Work Hours"
+
+msgid "Toleransi"
+msgstr "Tolerance"
+
+msgid "menit"
+msgstr "minutes"
+
+msgid "Radius GPS"
+msgstr "GPS Radius"
+
+msgid "Koordinat"
+msgstr "Coordinates"
+
+msgid "Lihat karyawan"
+msgstr "View employees"
+
+msgid "Buka di Google Maps"
+msgstr "Open in Google Maps"
+
+msgid "Edit kantor"
+msgstr "Edit office"
+
+msgid "Aktifkan"
+msgstr "Activate"
+
+msgid "Tambah Kantor Baru"
+msgstr "Add New Office"
+
+msgid "Tambah Kantor"
+msgstr "Add Office"
+
+msgid "Nama Kantor"
+msgstr "Office Name"
+
+msgid "cth. Kantor Utama Jakarta"
+msgstr "e.g. Main Office Jakarta"
+
+msgid "Alamat"
+msgstr "Address"
+
+msgid "Jl. ... No. ..., Jakarta"
+msgstr "Street Address..."
+
+msgid "Lokasi GPS"
+msgstr "GPS Location"
+
+msgid "Negatif = selatan khatulistiwa"
+msgstr "Negative = south of equator"
+
+msgid "Radius Toleransi GPS (meter)"
+msgstr "GPS Tolerance Radius (meters)"
+
+msgid ""
+"Karyawan dianggap hadir jika dalam radius ini dari titik\n"
+"          kantor"
+msgstr ""
+"Employee is considered present if within this radius\n"
+"          from the office location"
+
+msgid "Jam Masuk"
+msgstr "Start Time"
+
+msgid "Jam Pulang"
+msgstr "End Time"
+
+msgid "Toleransi Keterlambatan (menit)"
+msgstr "Late Tolerance (minutes)"
+
+msgid ""
+"0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +\n"
+"          toleransi ini."
+msgstr ""
+"0 = no tolerance. Employee is late after start time +\n"
+"          this tolerance."
+
+msgid "Memuat…"
+msgstr "Loading…"
+
+msgid "Tambah"
+msgstr "Add"
+
+msgid "Edit Kantor"
+msgstr "Edit Office"
+
+msgid "Menyimpan…"
+msgstr "Saving…"
+
+msgid "Koordinat latitude/longitude wajib diisi."
+msgstr "Latitude/longitude coordinates are required."
+
+msgid "Koneksi gagal. Coba lagi."
+msgstr "Connection failed. Try again."
+
+#, python-brace-format
+msgid "Yakin ingin {action} kantor ini?"
+msgstr "Are you sure you want to {action} this office?"
+
+msgid "nonaktifkan"
+msgstr "deactivate"
+
+msgid "aktifkan"
+msgstr "activate"
+
+msgid "Gagal mengubah status kantor."
+msgstr "Failed to change office status."
+
+msgid "Gagal memuat data."
+msgstr "Failed to load data."
+
+msgid "Karyawan — "
+msgstr "Employees — "
+
+msgid "Belum ada karyawan yang di-assign ke kantor ini."
+msgstr "No employees assigned to this office yet."
+
+# ══════════════════════════════════════════════════════════════
+# manager/reports.html + reports.js
+# ══════════════════════════════════════════════════════════════
+
+msgid "Laporan Kehadiran"
+msgstr "Attendance Report"
+
+msgid "Ekspor CSV Ringkasan"
+msgstr "Export Summary CSV"
+
+msgid "Periode"
+msgstr "Period"
+
+msgid "Minggu Ini"
+msgstr "This Week"
+
+msgid "Minggu Lalu"
+msgstr "Last Week"
+
+msgid "Bulan Ini"
+msgstr "This Month"
+
+msgid "Bulan Lalu"
+msgstr "Last Month"
+
+msgid "Rentang cepat"
+msgstr "Quick ranges"
+
+msgid "Semua Kantor"
+msgstr "All Offices"
+
+msgid "Terapkan"
+msgstr "Apply"
+
+msgid "dalam periode ini"
+msgstr "in this period"
+
+msgid "Tingkat Kehadiran"
+msgstr "Attendance Rate"
+
+msgid "hadir + terlambat"
+msgstr "present + late"
+
+msgid "Hadir Tepat Waktu"
+msgstr "On Time"
+
+msgid "total hari-orang"
+msgstr "total person-days"
+
+msgid "Rata-rata Jam"
+msgstr "Avg. Hours"
+
+msgid "per hari hadir"
+msgstr "per day present"
+
+msgid "Heatmap Kehadiran"
+msgstr "Attendance Heatmap"
+
+msgid "Pola kehadiran per orang per hari — hover untuk detail"
+msgstr "Attendance pattern per person per day — hover for details"
+
+msgid "Legenda status"
+msgstr "Status legend"
+
+msgid "Heatmap kehadiran"
+msgstr "Attendance heatmap"
+
+msgid "Akhir pekan"
+msgstr "Weekend"
+
+msgid "Absensi Per Karyawan"
+msgstr "Attendance Per Employee"
+
+msgid "Rincian harian: jam masuk, keluar, durasi, sumber data"
+msgstr "Daily detail: check-in, check-out, duration, data source"
+
+msgid "Pilih tampilan"
+msgstr "Select view"
+
+msgid "Log"
+msgstr "Log"
+
+msgid "Harian"
+msgstr "Daily"
+
+msgid "Ekspor CSV"
+msgstr "Export CSV"
+
+msgid "Ekspor Format Log"
+msgstr "Export Log Format"
+
+msgid "Ekspor Format Harian"
+msgstr "Export Daily Format"
+
+msgid "Cari nama atau departemen…"
+msgstr "Search name or department…"
+
+msgid "Cari karyawan"
+msgstr "Search employees"
+
+msgid "Filter status"
+msgstr "Filter status"
+
+msgid "Memuat data…"
+msgstr "Loading data…"
+
+msgid "Sebelumnya"
+msgstr "Previous"
+
+msgid "Berikutnya"
+msgstr "Next"
+
+# ── Hari singkat ─────────────────────────────────────────────
+msgid "Sen"
+msgstr "Mon"
+
+msgid "Sel"
+msgstr "Tue"
+
+msgid "Rab"
+msgstr "Wed"
+
+msgid "Kam"
+msgstr "Thu"
+
+msgid "Jum"
+msgstr "Fri"
+
+msgid "Sab"
+msgstr "Sat"
+
+msgid "Min"
+msgstr "Sun"
+
+# ── I18N reports.js ──────────────────────────────────────────
+msgid "Koreksi"
+msgstr "Correction"
+
+msgid "Hari"
+msgstr "Day"
+
+msgid "Jam Keluar"
+msgstr "Check-Out Time"
+
+msgid "Sumber"
+msgstr "Source"
+
+msgid "Menit Terlambat"
+msgstr "Late Minutes"
+
+msgid "Durasi (menit)"
+msgstr "Duration (minutes)"
+
+msgid "Dikoreksi Oleh"
+msgstr "Corrected By"
+
+msgid "Tidak ada log pada periode ini."
+msgstr "No logs for this period."
+
+msgid "Tidak ada data pada periode ini."
+msgstr "No data for this period."
+
+msgid "Tidak ada karyawan yang cocok dengan filter."
+msgstr "No employees match the filter."
+
+#, python-brace-format
+msgid "{emp} karyawan · {total} log"
+msgstr "{emp} employees · {total} logs"
+
+#, python-brace-format
+msgid "{start}–{end} dari {total} karyawan"
+msgstr "{start}–{end} of {total} employees"
+
+msgid "Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari"
+msgstr "Pivot view: each column is one employee, each row is one day"
+
+msgid "RINGKASAN"
+msgstr "SUMMARY"
+
+msgid "log_absensi"
+msgstr "attendance_log"
+
+msgid "absensi_harian"
+msgstr "daily_attendance"
+
+msgid "Nama"
+msgstr "Name"
+
+# ══════════════════════════════════════════════════
+# auth/login.html — string yang belum diterjemahkan
+# ══════════════════════════════════════════════════
+
+msgid "Masuk — Absensi"
+msgstr "Sign In — Attendance"
+
+msgid "Selamat datang"
+msgstr "Welcome back"
+
+msgid "Masuk dengan akun yang diberikan oleh manajer Anda."
+msgstr "Sign in with the account provided by your manager."
+
+msgid "Kata Sandi"
+msgstr "Password"
+
+msgid "nama@perusahaan.com"
+msgstr "name@company.com"
+
+msgid "Ingat saya"
+msgstr "Remember me"
+
+msgid "Lupa kata sandi?"
+msgstr "Forgot password?"
+
+msgid "Masuk"
+msgstr "Sign In"
+
+msgid "Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda."
+msgstr "Need help? Contact your <strong>IT manager</strong>."
+
+msgid "Sistem Absensi Digital"
+msgstr "Digital Attendance System"
+

@@ -1,20 +1,18 @@
 /**
  * leave.js — Halaman Pengajuan Izin Karyawan
  *
- * Strategi modal:
- *   - Buka  : tambah class .is-open  → CSS display:flex aktif
- *   - Tutup : hapus class .is-open   → CSS display:none kembali
- *   - TIDAK memakai atribut `hidden` agar tidak bentrok dengan
- *     display:flex yang membutuhkan elemen tetap di DOM.
- *
- * Browser support: ES6+, semua modern browser (Chrome, Firefox, Safari, Edge)
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   leaveOptional, leaveDay, leaveSubmitSuccess, leaveErrorRetry,
+ *   leaveTimeout, leaveConnFailed, leaveCancelSuccess, leaveCancelFailed,
+ *   leaveClose, leaveDefaultType
  */
 
 (function () {
   "use strict";
 
-  /* ── Utilitas dasar ──────────────────────────────────────────── */
+  const I18N = window.I18N || {};
 
+  /* ── Utilitas dasar ──────────────────────────────────────────── */
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") : "";
@@ -43,28 +41,22 @@
     );
   }
 
-  /* ── Manajemen scroll body ──────────────────────────────────── */
-
+  /* ── Scroll lock ─────────────────────────────────────────────── */
   var _scrollLockCount = 0;
-
   function lockScroll() {
     _scrollLockCount++;
     document.body.style.overflow = "hidden";
   }
-
   function unlockScroll() {
     _scrollLockCount = Math.max(0, _scrollLockCount - 1);
     if (_scrollLockCount === 0) document.body.style.overflow = "";
   }
-
-  // Pastikan scroll di-unlock saat back/forward (bfcache Safari/Firefox)
   window.addEventListener("pageshow", function () {
     _scrollLockCount = 0;
     document.body.style.overflow = "";
   });
 
-  /* ── Abstraksi modal ────────────────────────────────────────── */
-
+  /* ── Abstraksi modal ─────────────────────────────────────────── */
   function openModal(overlay, focusEl) {
     overlay.classList.add("is-open");
     overlay.removeAttribute("aria-hidden");
@@ -89,13 +81,11 @@
       }, 50);
   }
 
-  /* ── Referensi elemen ───────────────────────────────────────── */
-
+  /* ── Referensi elemen ────────────────────────────────────────── */
   var btnOpen = document.getElementById("btnOpenModal");
   var modalOverlay = document.getElementById("modalOverlay");
   var btnCloseModal = document.getElementById("btnCloseModal");
   var btnCancelModal = document.getElementById("btnCancelModal");
-
   var startInput = document.getElementById("startDate");
   var endInput = document.getElementById("endDate");
   var reasonArea = document.getElementById("reason");
@@ -103,14 +93,12 @@
   var durSummary = document.getElementById("durationSummary");
   var durText = document.getElementById("durationText");
   var extraOffInfo = document.getElementById("extraOffInfo");
-
   var btnSubmit = document.getElementById("btnSubmitLeave");
   var submitText = document.getElementById("submitText");
   var submitSpin = document.getElementById("submitSpinner");
   var typeError = document.getElementById("typeError");
   var startError = document.getElementById("startError");
   var endError = document.getElementById("endError");
-
   var cancelOverlay = document.getElementById("cancelOverlay");
   var btnCloseCancelMd = document.getElementById("btnCloseCancelModal");
   var btnKeepLeave = document.getElementById("btnKeepLeave");
@@ -119,20 +107,16 @@
   var cancelText = document.getElementById("cancelText");
   var cancelSpin = document.getElementById("cancelSpinner");
   var statusTabs = document.getElementById("statusTabs");
-
   var cancelTargetId = null;
 
-  /* ── Inisialisasi: pastikan modal tertutup di awal ──────────── */
   if (modalOverlay) modalOverlay.setAttribute("aria-hidden", "true");
   if (cancelOverlay) cancelOverlay.setAttribute("aria-hidden", "true");
 
-  /* ── Modal pengajuan buka/tutup ─────────────────────────────── */
-
+  /* ── Modal pengajuan ─────────────────────────────────────────── */
   function doOpenLeaveModal() {
     resetLeaveForm();
     openModal(modalOverlay);
   }
-
   function doCloseLeaveModal() {
     closeModal(modalOverlay, btnOpen);
   }
@@ -141,21 +125,18 @@
   if (btnCloseModal) btnCloseModal.addEventListener("click", doCloseLeaveModal);
   if (btnCancelModal)
     btnCancelModal.addEventListener("click", doCloseLeaveModal);
-  if (modalOverlay) {
+  if (modalOverlay)
     modalOverlay.addEventListener("click", function (e) {
       if (e.target === modalOverlay) doCloseLeaveModal();
     });
-  }
 
-  /* ── Modal konfirmasi batalkan buka/tutup ──────────────────── */
-
+  /* ── Modal konfirmasi batalkan ───────────────────────────────── */
   function doOpenCancelModal(id, typeName) {
     cancelTargetId = id;
     if (cancelTypeName) cancelTypeName.textContent = typeName;
     setCancelLoading(false);
     openModal(cancelOverlay, btnConfirmCancel);
   }
-
   function doCloseCancelModal() {
     cancelTargetId = null;
     closeModal(cancelOverlay);
@@ -164,33 +145,29 @@
   if (btnCloseCancelMd)
     btnCloseCancelMd.addEventListener("click", doCloseCancelModal);
   if (btnKeepLeave) btnKeepLeave.addEventListener("click", doCloseCancelModal);
-  if (cancelOverlay) {
+  if (cancelOverlay)
     cancelOverlay.addEventListener("click", function (e) {
       if (e.target === cancelOverlay) doCloseCancelModal();
     });
-  }
 
-  /* ── Escape key ─────────────────────────────────────────────── */
-
+  /* ── Escape key ──────────────────────────────────────────────── */
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    if (cancelOverlay && cancelOverlay.classList.contains("is-open")) {
+    if (cancelOverlay && cancelOverlay.classList.contains("is-open"))
       doCloseCancelModal();
-    } else if (modalOverlay && modalOverlay.classList.contains("is-open")) {
+    else if (modalOverlay && modalOverlay.classList.contains("is-open"))
       doCloseLeaveModal();
-    }
   });
 
-  /* ── Jenis izin radio cards ─────────────────────────────────── */
-
+  /* ── Jenis izin radio cards ──────────────────────────────────── */
   var typeRadios = document.querySelectorAll('input[name="leave_type"]');
-
   typeRadios.forEach(function (radio) {
     radio.addEventListener("change", function () {
       if (typeError) typeError.hidden = true;
       if (extraOffInfo) extraOffInfo.hidden = this.value !== "extra_off";
       if (reasonHint)
-        reasonHint.textContent = this.value === "sick" ? "(opsional)" : "";
+        reasonHint.textContent =
+          this.value === "sick" ? I18N.leaveOptional || "(opsional)" : "";
       recalcDuration();
     });
   });
@@ -200,8 +177,7 @@
     return checked ? checked.value : null;
   }
 
-  /* ── Kalkulasi durasi (UTC date-only, bebas timezone) ───────── */
-
+  /* ── Kalkulasi durasi ────────────────────────────────────────── */
   function parseDateUTC(str) {
     if (!str) return NaN;
     var p = str.split("-");
@@ -217,21 +193,19 @@
       return;
     }
     var days = Math.round((endMs - startMs) / 86400000) + 1;
-    durText.textContent = days + (days === 1 ? " hari" : " hari");
+    durText.textContent = days + " " + (I18N.leaveDay || "hari");
     durSummary.hidden = false;
   }
 
   if (startInput) {
     startInput.addEventListener("change", function () {
-      if (endInput && endInput.value && endInput.value < this.value) {
+      if (endInput && endInput.value && endInput.value < this.value)
         endInput.value = this.value;
-      }
       if (endInput) endInput.min = this.value;
       if (startError) startError.hidden = true;
       recalcDuration();
     });
   }
-
   if (endInput) {
     endInput.addEventListener("change", function () {
       if (endError) endError.hidden = true;
@@ -239,25 +213,21 @@
     });
   }
 
-  /* ── Validasi form ──────────────────────────────────────────── */
-
+  /* ── Validasi form ───────────────────────────────────────────── */
   function validateLeaveForm() {
     var valid = true;
-
     if (!getSelectedType()) {
       if (typeError) typeError.hidden = false;
       valid = false;
     } else {
       if (typeError) typeError.hidden = true;
     }
-
     if (!startInput || !startInput.value) {
       if (startError) startError.hidden = false;
       valid = false;
     } else {
       if (startError) startError.hidden = true;
     }
-
     var s = startInput ? startInput.value : "";
     var e = endInput ? endInput.value : "";
     if (!e || (s && e < s)) {
@@ -266,12 +236,10 @@
     } else {
       if (endError) endError.hidden = true;
     }
-
     return valid;
   }
 
-  /* ── Reset form ─────────────────────────────────────────────── */
-
+  /* ── Reset form ──────────────────────────────────────────────── */
   function resetLeaveForm() {
     typeRadios.forEach(function (r) {
       r.checked = false;
@@ -288,8 +256,7 @@
     setSubmitLoading(false);
   }
 
-  /* ── Submit pengajuan ───────────────────────────────────────── */
-
+  /* ── Submit pengajuan ────────────────────────────────────────── */
   function setSubmitLoading(loading) {
     if (!btnSubmit) return;
     btnSubmit.disabled = loading;
@@ -300,7 +267,6 @@
   if (btnSubmit) {
     btnSubmit.addEventListener("click", function () {
       if (!validateLeaveForm()) return;
-
       setSubmitLoading(true);
 
       fetchWithTimeout("/employee/leave", {
@@ -318,14 +284,16 @@
       })
         .then(function (res) {
           return res.json().then(function (data) {
-            return { ok: res.ok, data: data };
+            return { ok: res.ok, data };
           });
         })
         .then(function (r) {
           if (r.ok) {
             doCloseLeaveModal();
             showToast(
-              r.data.message || "Pengajuan berhasil dikirim.",
+              r.data.message ||
+                I18N.leaveSubmitSuccess ||
+                "Pengajuan berhasil dikirim.",
               "success",
             );
             setTimeout(function () {
@@ -333,7 +301,9 @@
             }, 900);
           } else {
             showToast(
-              r.data.message || "Terjadi kesalahan. Silakan coba lagi.",
+              r.data.message ||
+                I18N.leaveErrorRetry ||
+                "Terjadi kesalahan. Silakan coba lagi.",
               "danger",
             );
             setSubmitLoading(false);
@@ -342,8 +312,9 @@
         .catch(function (err) {
           showToast(
             err && err.name === "AbortError"
-              ? "Permintaan timeout. Periksa koneksi internet."
-              : "Gagal terhubung ke server.",
+              ? I18N.leaveTimeout ||
+                  "Permintaan timeout. Periksa koneksi internet."
+              : I18N.leaveConnFailed || "Gagal terhubung ke server.",
             "danger",
           );
           setSubmitLoading(false);
@@ -351,8 +322,7 @@
     });
   }
 
-  /* ── Filter tabel ───────────────────────────────────────────── */
-
+  /* ── Filter tabel ────────────────────────────────────────────── */
   if (statusTabs) {
     statusTabs.addEventListener("click", function (e) {
       var tab = e.target.closest(".tab");
@@ -373,12 +343,14 @@
     });
   }
 
-  /* ── Batalkan pengajuan ─────────────────────────────────────── */
-
+  /* ── Batalkan pengajuan ──────────────────────────────────────── */
   document.addEventListener("click", function (e) {
     var btn = e.target.closest(".btn-cancel-leave");
     if (!btn) return;
-    doOpenCancelModal(btn.dataset.id, btn.dataset.type || "izin");
+    doOpenCancelModal(
+      btn.dataset.id,
+      btn.dataset.type || I18N.leaveDefaultType || "izin",
+    );
   });
 
   function setCancelLoading(loading) {
@@ -399,19 +371,26 @@
       })
         .then(function (res) {
           return res.json().then(function (data) {
-            return { ok: res.ok, data: data };
+            return { ok: res.ok, data };
           });
         })
         .then(function (r) {
           if (r.ok) {
             doCloseCancelModal();
-            showToast(r.data.message || "Pengajuan dibatalkan.", "success");
+            showToast(
+              r.data.message ||
+                I18N.leaveCancelSuccess ||
+                "Pengajuan dibatalkan.",
+              "success",
+            );
             setTimeout(function () {
               location.reload();
             }, 900);
           } else {
             showToast(
-              r.data.message || "Gagal membatalkan pengajuan.",
+              r.data.message ||
+                I18N.leaveCancelFailed ||
+                "Gagal membatalkan pengajuan.",
               "danger",
             );
             setCancelLoading(false);
@@ -420,8 +399,8 @@
         .catch(function (err) {
           showToast(
             err && err.name === "AbortError"
-              ? "Permintaan timeout."
-              : "Gagal terhubung ke server.",
+              ? I18N.leaveTimeout || "Permintaan timeout."
+              : I18N.leaveConnFailed || "Gagal terhubung ke server.",
             "danger",
           );
           setCancelLoading(false);
@@ -429,8 +408,7 @@
     });
   }
 
-  /* ── Toast notifikasi ───────────────────────────────────────── */
-
+  /* ── Toast notifikasi ────────────────────────────────────────── */
   function showToast(message, category) {
     var wrap = document.querySelector(".flash-wrap");
     if (!wrap) {
@@ -442,18 +420,17 @@
         (main || document.body).firstChild,
       );
     }
-
     var flash = document.createElement("div");
     flash.className = "flash flash-" + category;
     flash.setAttribute("role", "alert");
     flash.setAttribute("aria-live", "polite");
 
     var msgSpan = document.createElement("span");
-    msgSpan.textContent = message; // textContent = aman dari XSS
+    msgSpan.textContent = message;
 
     var closeBtn = document.createElement("button");
     closeBtn.className = "flash-close";
-    closeBtn.setAttribute("aria-label", "Tutup");
+    closeBtn.setAttribute("aria-label", I18N.leaveClose || "Tutup");
     closeBtn.textContent = "\u00d7";
     closeBtn.addEventListener("click", function () {
       flash.remove();
@@ -462,7 +439,6 @@
     flash.appendChild(msgSpan);
     flash.appendChild(closeBtn);
     wrap.appendChild(flash);
-
     setTimeout(function () {
       if (flash.parentNode) flash.remove();
     }, 5000);

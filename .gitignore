@@ -46,3 +46,6 @@ migrations/__pycache__/
 
 # Secrets / config
 config.py
+
+# Flask-Babel
+*.mo

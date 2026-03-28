@@ -2365,3 +2365,112 @@ textarea:focus {
     justify-content: center;
   }
 }
+
+/* ============================================================
+   lang-switcher.css — Language switcher styles
+   ============================================================ */
+
+/* ── Language switcher (di sidebar desktop) ──────────────── */
+.lang-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.2rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.25rem;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 22px;
+  border-radius: var(--radius-xs);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-decoration: none;
+  transition:
+    background var(--transition),
+    color var(--transition);
+  letter-spacing: 0.02em;
+  font-family: inherit;
+}
+
+.lang-btn:hover {
+  background: var(--brand-xlight);
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.lang-btn.active {
+  background: var(--brand-light);
+  color: var(--brand);
+}
+
+/* ── Mobile top bar (language switcher di atas, hanya mobile) ── */
+.mobile-topbar {
+  display: none; /* hidden by default; shown on mobile via media query */
+}
+
+@media (max-width: 1023px) {
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 48px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 var(--space-md);
+    z-index: 110;
+    gap: 0.5rem;
+  }
+
+  .mobile-topbar-title {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+  }
+
+  /* Versi mobile: tampilkan lang-switcher di topbar */
+  .lang-switcher--mobile {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0;
+    border: none;
+    margin: 0;
+  }
+
+  .lang-switcher--mobile .lang-btn {
+    width: 30px;
+    height: 24px;
+    font-size: 0.7rem;
+  }
+
+  /* Geser main-wrap ke bawah agar tidak tertutup topbar */
+  .main-wrap {
+    padding-top: 48px;
+  }
+}
+
+/* ── Font Mandarin: override body saat zh aktif ──────────── */
+:lang(zh) {
+  font-family:
+    "Noto Sans SC",
+    "DM Sans",
+    system-ui,
+    -apple-system,
+    sans-serif;
+}

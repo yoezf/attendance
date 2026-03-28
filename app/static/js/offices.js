@@ -1,25 +1,30 @@
 /**
  * offices.js — Manajemen kantor: modal tambah/edit, toggle aktif, detail karyawan
- * Depends on: offices.css, main.css
+ *
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   officeAddTitle, officeAddBtn, officeEditTitle, officeSaveBtn, officeSaving,
+ *   officeNameRequired, officeCoordRequired, officeError, officeConnFailed,
+ *   officeConfirmToggle  (template: gunakan {action} sebagai placeholder)
+ *   officeDeactivate, officeActivate, officeToggleFailed, officeLoading,
+ *   officeLoadFailed, officeEmployeesTitle  (prefix, diikuti nama kantor)
+ *   officeNoEmployees
  */
 
 (function () {
   "use strict";
 
+  const I18N = window.I18N || {};
   const CSRF = () =>
     document.querySelector('meta[name="csrf-token"]')?.content || "";
 
-  let editingId = null; // null = mode tambah
+  let editingId = null;
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
   function $(id) {
     return document.getElementById(id);
   }
-
   function openOverlay(id) {
     $(id).classList.add("open");
   }
-
   function closeOverlay(id) {
     $(id).classList.remove("open");
   }
@@ -27,8 +32,8 @@
   // ── Buka modal TAMBAH ──────────────────────────────────────────────────────
   window.openAdd = function () {
     editingId = null;
-    $("ofc-modal-title").textContent = "Tambah Kantor";
-    $("ofc-save-label").textContent = "Tambah";
+    $("ofc-modal-title").textContent = I18N.officeAddTitle || "Tambah Kantor";
+    $("ofc-save-label").textContent = I18N.officeAddBtn || "Tambah";
     clearForm();
     openOverlay("ofc-modal-overlay");
     $("f-name").focus();
@@ -37,8 +42,8 @@
   // ── Buka modal EDIT ────────────────────────────────────────────────────────
   window.openEdit = function (card) {
     editingId = card.dataset.id;
-    $("ofc-modal-title").textContent = "Edit Kantor";
-    $("ofc-save-label").textContent = "Simpan Perubahan";
+    $("ofc-modal-title").textContent = I18N.officeEditTitle || "Edit Kantor";
+    $("ofc-save-label").textContent = I18N.officeSaveBtn || "Simpan Perubahan";
     $("f-name").value = card.dataset.name || "";
     $("f-address").value = card.dataset.address || "";
     $("f-lat").value = card.dataset.lat || "";
@@ -61,7 +66,7 @@
     $("f-tol").value = "15";
   }
 
-  // ── Tutup modal (klik overlay) ─────────────────────────────────────────────
+  // ── Tutup modal ────────────────────────────────────────────────────────────
   window.closeModal = function (e) {
     if (e.target === $("ofc-modal-overlay")) closeOverlay("ofc-modal-overlay");
   };
@@ -85,17 +90,19 @@
     const tol = parseInt($("f-tol").value);
 
     if (!name) {
-      alert("Nama kantor wajib diisi.");
+      alert(I18N.officeNameRequired || "Nama kantor wajib diisi.");
       return;
     }
     if (isNaN(lat) || isNaN(lng)) {
-      alert("Koordinat latitude/longitude wajib diisi.");
+      alert(
+        I18N.officeCoordRequired || "Koordinat latitude/longitude wajib diisi.",
+      );
       return;
     }
 
     const btn = $("ofc-save-btn");
     btn.disabled = true;
-    $("ofc-save-label").textContent = "Menyimpan…";
+    $("ofc-save-label").textContent = I18N.officeSaving || "Menyimpan…";
 
     const url = editingId
       ? `/manager/offices/${editingId}`
@@ -115,34 +122,38 @@
     try {
       const res = await fetch(url, {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": CSRF(),
-        },
+        headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF() },
         body,
       });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error || "Terjadi kesalahan.");
+        alert(data.error || I18N.officeError || "Terjadi kesalahan.");
         return;
       }
       closeOverlay("ofc-modal-overlay");
       window.location.reload();
     } catch {
-      alert("Koneksi gagal. Coba lagi.");
+      alert(I18N.officeConnFailed || "Koneksi gagal. Coba lagi.");
     } finally {
       btn.disabled = false;
       $("ofc-save-label").textContent = editingId
-        ? "Simpan Perubahan"
-        : "Tambah";
+        ? I18N.officeSaveBtn || "Simpan Perubahan"
+        : I18N.officeAddBtn || "Tambah";
     }
   };
 
   // ── Toggle aktif / nonaktif ────────────────────────────────────────────────
   window.toggleOffice = async function (id, isActive, btn) {
-    const label = isActive ? "nonaktifkan" : "aktifkan";
-    if (!confirm(`Yakin ingin ${label} kantor ini?`)) return;
+    const action = isActive
+      ? I18N.officeDeactivate || "nonaktifkan"
+      : I18N.officeActivate || "aktifkan";
+    const confirmMsg = (
+      I18N.officeConfirmToggle || "Yakin ingin {action} kantor ini?"
+    ).replace("{action}", action);
+
+    if (!confirm(confirmMsg)) return;
     btn.disabled = true;
+
     try {
       const res = await fetch(`/manager/offices/${id}/toggle`, {
         method: "POST",
@@ -150,9 +161,14 @@
       });
       const data = await res.json();
       if (data.ok) window.location.reload();
-      else alert(data.error || "Gagal mengubah status kantor.");
+      else
+        alert(
+          data.error ||
+            I18N.officeToggleFailed ||
+            "Gagal mengubah status kantor.",
+        );
     } catch {
-      alert("Koneksi gagal.");
+      alert(I18N.officeConnFailed || "Koneksi gagal.");
     } finally {
       btn.disabled = false;
     }
@@ -161,7 +177,10 @@
   // ── Detail karyawan (modal) ────────────────────────────────────────────────
   window.showDetail = async function (officeId) {
     const list = $("ofc-detail-emp-list");
-    list.innerHTML = '<div class="ofc-empty-emp">Memuat…</div>';
+    list.innerHTML =
+      '<div class="ofc-empty-emp">' +
+      (I18N.officeLoading || "Memuat…") +
+      "</div>";
     openOverlay("ofc-detail-overlay");
 
     try {
@@ -169,37 +188,47 @@
       const data = await res.json();
 
       if (!data.ok) {
-        list.innerHTML = '<div class="ofc-empty-emp">Gagal memuat data.</div>';
+        list.innerHTML =
+          '<div class="ofc-empty-emp">' +
+          (I18N.officeLoadFailed || "Gagal memuat data.") +
+          "</div>";
         return;
       }
 
-      $("ofc-detail-title").textContent = `Karyawan — ${data.office.name}`;
+      $("ofc-detail-title").textContent =
+        (I18N.officeEmployeesTitle || "Karyawan — ") + data.office.name;
 
       if (!data.employees.length) {
         list.innerHTML =
-          '<div class="ofc-empty-emp">Belum ada karyawan yang di-assign ke kantor ini.</div>';
+          '<div class="ofc-empty-emp">' +
+          (I18N.officeNoEmployees ||
+            "Belum ada karyawan yang di-assign ke kantor ini.") +
+          "</div>";
         return;
       }
 
       list.innerHTML = data.employees
         .map(
           (emp) => `
-          <div class="ofc-detail-emp-row${emp.is_active ? "" : " inactive"}">
-            <div class="ofc-det-avatar">${emp.initials}</div>
-            <div>
-              <div class="ofc-det-name">${emp.full_name}</div>
-              <div class="ofc-det-meta">${emp.department} · ${emp.code}</div>
-            </div>
-            ${emp.is_primary ? '<span class="ofc-det-primary">Utama</span>' : ""}
-          </div>`,
+        <div class="ofc-detail-emp-row${emp.is_active ? "" : " inactive"}">
+          <div class="ofc-det-avatar">${emp.initials}</div>
+          <div>
+            <div class="ofc-det-name">${emp.full_name}</div>
+            <div class="ofc-det-meta">${emp.department} · ${emp.code}</div>
+          </div>
+          ${emp.is_primary ? '<span class="ofc-det-primary">Utama</span>' : ""}
+        </div>`,
         )
         .join("");
     } catch {
-      list.innerHTML = '<div class="ofc-empty-emp">Gagal memuat data.</div>';
+      list.innerHTML =
+        '<div class="ofc-empty-emp">' +
+        (I18N.officeLoadFailed || "Gagal memuat data.") +
+        "</div>";
     }
   };
 
-  // ── Keyboard ESC untuk tutup semua modal ──────────────────────────────────
+  // ── Keyboard ESC ──────────────────────────────────────────────────────────
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeOverlay("ofc-modal-overlay");

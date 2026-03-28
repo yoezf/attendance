@@ -2,23 +2,18 @@
  * GPS Check-in/out Handler
  * Dipakai di: employee/dashboard.html dan manager/dashboard.html
  *
- * Alur:
- * 1. Halaman load → mulai deteksi GPS otomatis
- * 2. GPS dapat → cek jarak ke SEMUA kantor user → update UI
- * 3. User klik tombol → kirim koordinat ke server → tampilkan hasil
- *
- * Backend endpoints:
- *   POST /employee/checkin   { lat, lng, accuracy }
- *   POST /employee/checkout  { lat, lng, accuracy }
- *   POST /manager/checkin    { lat, lng, accuracy }
- *   POST /manager/checkout   { lat, lng, accuracy }
- *
- * window.OFFICES = array semua kantor user:
- *   [{ lat, lng, radius, name }, ...]
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   gpsOfficeNotConfigured, gpsOfficeNotFound, gpsTapCheckOut, gpsTapCheckIn,
+ *   gpsWaiting, gpsDetecting, gpsInsideArea, gpsOutsideArea, gpsDistanceUnknown,
+ *   gpsMetersFromOffice, gpsKmFromOffice, gpsPermissionDenied, gpsSignalUnavailable,
+ *   gpsTimedOut, gpsError, gpsOutsideOffice, gpsBrowserNoSupport, gpsNotSupported,
+ *   gpsNotReady, gpsProcessing, gpsUpdatingPage, gpsConnectionError
  */
 
 (function () {
   "use strict";
+
+  const I18N = window.I18N || {};
 
   const GPS_TIMEOUT = 12000;
   const GPS_MAX_AGE = 8000;
@@ -29,7 +24,6 @@
   const accuracyEl = document.getElementById("gps-accuracy");
   const noteEl = document.getElementById("checkin-note");
 
-  // Support OFFICES (array) dan fallback ke OFFICE (singular, legacy)
   const OFFICES =
     window.OFFICES && window.OFFICES.length
       ? window.OFFICES
@@ -61,7 +55,7 @@
   function enableButton() {
     if (btnMain) {
       btnMain.disabled = false;
-      setNote(STATE === "in" ? "Tap untuk check-out" : "Tap untuk check-in");
+      setNote(STATE === "in" ? I18N.gpsTapCheckOut : I18N.gpsTapCheckIn);
     }
   }
 
@@ -83,8 +77,6 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // Cek posisi terhadap semua kantor — return kantor pertama yang dalam radius,
-  // atau kantor terdekat jika semua di luar radius
   function checkAllOffices(lat, lng) {
     if (!OFFICES.length) return { inside: false, office: null, distance: null };
 
@@ -118,15 +110,15 @@
     }
 
     if (!OFFICES.length) {
-      setStatus("error", "Kantor belum dikonfigurasi. Hubungi manajer.");
-      disableButton("Kantor tidak ditemukan");
+      setStatus("error", I18N.gpsOfficeNotConfigured);
+      disableButton(I18N.gpsOfficeNotFound);
       return;
     }
 
     const result = checkAllOffices(userLat, userLng);
 
     if (result.inside) {
-      setStatus("ok", "Dalam area " + (result.office.name || "kantor"));
+      setStatus("ok", I18N.gpsInsideArea + " " + (result.office.name || ""));
       gpsReady = true;
       enableButton();
     } else {
@@ -134,28 +126,29 @@
       const dist = result.distance;
       const distText =
         dist === null
-          ? "jarak tidak diketahui"
+          ? I18N.gpsDistanceUnknown
           : dist < 1000
-            ? Math.round(dist) + " m dari kantor"
-            : (dist / 1000).toFixed(1) + " km dari kantor";
-      setStatus("outside", "Di luar area · " + distText);
-      disableButton("Anda di luar area kantor");
+            ? Math.round(dist) + " " + I18N.gpsMetersFromOffice
+            : (dist / 1000).toFixed(1) + " " + I18N.gpsKmFromOffice;
+      setStatus("outside", I18N.gpsOutsideArea + " · " + distText);
+      disableButton(I18N.gpsOutsideOffice);
     }
   }
 
   function onError(err) {
     const msgs = {
-      1: "Izin GPS ditolak. Aktifkan di pengaturan browser.",
-      2: "Sinyal GPS tidak tersedia. Coba di luar ruangan.",
-      3: "Waktu deteksi GPS habis. Coba lagi.",
+      1: I18N.gpsPermissionDenied,
+      2: I18N.gpsSignalUnavailable,
+      3: I18N.gpsTimedOut,
     };
-    setStatus("error", msgs[err.code] || "GPS tidak tersedia.");
-    disableButton(msgs[err.code] || "GPS error");
+    const msg = msgs[err.code] || I18N.gpsError;
+    setStatus("error", msg);
+    disableButton(msg);
   }
 
   if ("geolocation" in navigator) {
-    setStatus("detecting", "Mendeteksi lokasi...");
-    disableButton("Menunggu sinyal GPS...");
+    setStatus("detecting", I18N.gpsDetecting);
+    disableButton(I18N.gpsWaiting);
 
     navigator.geolocation.getCurrentPosition(onPosition, onError, {
       enableHighAccuracy: true,
@@ -163,22 +156,20 @@
       maximumAge: GPS_MAX_AGE,
     });
   } else {
-    setStatus("error", "Browser tidak mendukung GPS.");
-    disableButton("GPS tidak didukung");
+    setStatus("error", I18N.gpsBrowserNoSupport);
+    disableButton(I18N.gpsNotSupported);
   }
 
   window.doCheckin = function (action) {
     if (!gpsReady || !userLat) {
-      setNote("GPS belum siap. Tunggu sebentar.");
+      setNote(I18N.gpsNotReady);
       return;
     }
 
     if (btnMain) btnMain.disabled = true;
-    setNote("Memproses...");
+    setNote(I18N.gpsProcessing);
 
-    var endpoint = BASE_PATH + "/" + action;
-
-    fetch(endpoint, {
+    fetch(BASE_PATH + "/" + action, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -190,27 +181,23 @@
         accuracy: userAccuracy,
       }),
     })
-      .then(function (res) {
-        return res.json();
-      })
-      .then(function (data) {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.status === "ok") {
-          setStatus("ok", data.message || "Berhasil");
-          setNote("Memperbarui halaman...");
-          setTimeout(function () {
-            location.reload();
-          }, 1100);
+          setStatus("ok", data.message || "OK");
+          setNote(I18N.gpsUpdatingPage);
+          setTimeout(() => location.reload(), 1100);
         } else if (data.status === "outside") {
-          setStatus("outside", data.message || "Di luar area kantor");
-          setNote(data.message || "Di luar area kantor");
+          setStatus("outside", data.message || I18N.gpsOutsideOffice);
+          setNote(data.message || I18N.gpsOutsideOffice);
           if (btnMain && gpsReady) btnMain.disabled = false;
         } else {
-          setNote(data.message || "Gagal. Coba lagi.");
+          setNote(data.message || I18N.gpsError);
           if (btnMain && gpsReady) btnMain.disabled = false;
         }
       })
-      .catch(function () {
-        setNote("Koneksi bermasalah. Periksa internet Anda.");
+      .catch(() => {
+        setNote(I18N.gpsConnectionError);
         if (btnMain && gpsReady) btnMain.disabled = false;
       });
   };

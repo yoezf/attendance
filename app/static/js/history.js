@@ -1,16 +1,21 @@
 /**
  * history.js — Riwayat kehadiran karyawan
  *
- * Fitur:
- * - Navigasi bulan (prev/next) → fetch data dari server
- * - Filter status (semua / hadir / terlambat / alpa / izin)
- * - Mobile: card list dengan tap-to-expand detail
- * - Desktop: tabel
- * - Loading skeleton saat fetch
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   histMonths        : array 13 elemen, index 0 kosong, 1–12 = nama bulan
+ *   histDays          : array 7 elemen, index 0 = Minggu … 6 = Sabtu
+ *   histStatusPresent, histStatusLate, histStatusAbsent, histStatusDayOff,
+ *   histStatusExtraOff, histStatusSick, histStatusRemote
+ *   histNoDataTable   : "Tidak ada data untuk ditampilkan"
+ *   histNoData        : "Tidak ada data"
+ *   histNoAttendance  : "Belum ada catatan kehadiran untuk bulan ini"
+ *   histSrcGps, histSrcManual, histSrcCorrection, histSrcSystem
  */
 
 (function () {
   "use strict";
+
+  const I18N = window.I18N || {};
 
   // ── State ─────────────────────────────────────────────────
   const state = {
@@ -21,7 +26,7 @@
       document.getElementById("hist-month")?.value || new Date().getMonth() + 1,
     ),
     filter: "all",
-    data: [], // raw records dari server
+    data: [],
     loading: false,
   };
 
@@ -36,10 +41,9 @@
     off: document.getElementById("hist-sum-off"),
   };
   const filterBtns = document.querySelectorAll(".hsf-btn");
-  const contentEl = document.getElementById("hist-content");
 
-  // ── Month names ───────────────────────────────────────────
-  const MONTHS = [
+  // ── Month / Day names dari I18N ───────────────────────────
+  const MONTHS = I18N.histMonths || [
     "",
     "Januari",
     "Februari",
@@ -54,22 +58,57 @@
     "November",
     "Desember",
   ];
-  const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const DAYS = I18N.histDays || [
+    "Minggu",
+    "Senin",
+    "Selasa",
+    "Rabu",
+    "Kamis",
+    "Jumat",
+    "Sabtu",
+  ];
 
   // ── Status config ─────────────────────────────────────────
   const STATUS = {
-    present: { label: "Hadir", cls: "hbadge-present", card: "s-present" },
-    late: { label: "Terlambat", cls: "hbadge-late", card: "s-late" },
-    absent: { label: "Alpa", cls: "hbadge-absent", card: "s-absent" },
-    day_off: { label: "Libur", cls: "hbadge-day-off", card: "s-day-off" },
-    extra_off: { label: "Izin", cls: "hbadge-extra-off", card: "s-extra-off" },
-    sick: { label: "Sakit", cls: "hbadge-sick", card: "s-sick" },
-    remote: { label: "Remote", cls: "hbadge-day-off", card: "s-day-off" },
+    present: {
+      label: I18N.histStatusPresent || "Hadir",
+      cls: "hbadge-present",
+      card: "s-present",
+    },
+    late: {
+      label: I18N.histStatusLate || "Terlambat",
+      cls: "hbadge-late",
+      card: "s-late",
+    },
+    absent: {
+      label: I18N.histStatusAbsent || "Alpa",
+      cls: "hbadge-absent",
+      card: "s-absent",
+    },
+    day_off: {
+      label: I18N.histStatusDayOff || "Libur",
+      cls: "hbadge-day-off",
+      card: "s-day-off",
+    },
+    extra_off: {
+      label: I18N.histStatusExtraOff || "Izin",
+      cls: "hbadge-extra-off",
+      card: "s-extra-off",
+    },
+    sick: {
+      label: I18N.histStatusSick || "Sakit",
+      cls: "hbadge-sick",
+      card: "s-sick",
+    },
+    remote: {
+      label: I18N.histStatusRemote || "Remote",
+      cls: "hbadge-day-off",
+      card: "s-day-off",
+    },
   };
 
   // ── Format helpers ────────────────────────────────────────
   function fmtDate(dateStr) {
-    // '2026-03-15' → { day: '15', month: 'Maret', dayName: 'Minggu', full: 'Minggu, 15 Maret' }
     const d = new Date(dateStr + "T00:00:00");
     return {
       day: d.getDate(),
@@ -88,7 +127,7 @@
   // ── Update summary cards ──────────────────────────────────
   function updateSummary(data) {
     const counts = { present: 0, late: 0, absent: 0, off: 0 };
-    data.forEach(function (r) {
+    data.forEach((r) => {
       if (r.status === "present") counts.present++;
       else if (r.status === "late") counts.late++;
       else if (r.status === "absent") counts.absent++;
@@ -111,9 +150,7 @@
       off: ["day_off", "extra_off", "sick", "remote"],
     };
     const allowed = map[state.filter] || [];
-    return state.data.filter(function (r) {
-      return allowed.includes(r.status);
-    });
+    return state.data.filter((r) => allowed.includes(r.status));
   }
 
   // ── Render mobile card list ───────────────────────────────
@@ -123,8 +160,9 @@
       listEl.innerHTML = emptyHTML();
       return;
     }
+
     listEl.innerHTML = data
-      .map(function (r) {
+      .map((r) => {
         const s = STATUS[r.status] || STATUS.absent;
         const dt = fmtDate(r.work_date);
         const hasDetail = r.office || r.note || r.source;
@@ -203,11 +241,13 @@
     if (!tableBody) return;
     if (data.length === 0) {
       tableBody.innerHTML =
-        '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-faint);font-size:.85rem">Tidak ada data untuk ditampilkan</td></tr>';
+        '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-faint);font-size:.85rem">' +
+        (I18N.histNoDataTable || "Tidak ada data untuk ditampilkan") +
+        "</td></tr>";
       return;
     }
     tableBody.innerHTML = data
-      .map(function (r) {
+      .map((r) => {
         const s = STATUS[r.status] || STATUS.absent;
         const dt = fmtDate(r.work_date);
         const lateHTML =
@@ -258,8 +298,12 @@
     return (
       '<div class="hist-empty">' +
       '<svg class="hist-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' +
-      '<div class="hist-empty-title">Tidak ada data</div>' +
-      '<div class="hist-empty-sub">Belum ada catatan kehadiran untuk bulan ini</div>' +
+      '<div class="hist-empty-title">' +
+      (I18N.histNoData || "Tidak ada data") +
+      "</div>" +
+      '<div class="hist-empty-sub">' +
+      (I18N.histNoAttendance || "Belum ada catatan kehadiran untuk bulan ini") +
+      "</div>" +
       "</div>"
     );
   }
@@ -291,23 +335,23 @@
     state.loading = true;
     showSkeleton();
 
-    const url =
-      "/employee/history/data?year=" + state.year + "&month=" + state.month;
-
-    fetch(url, {
-      headers: { "X-Requested-With": "XMLHttpRequest" },
-    })
-      .then(function (r) {
+    fetch(
+      "/employee/history/data?year=" + state.year + "&month=" + state.month,
+      {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      },
+    )
+      .then((r) => {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       })
-      .then(function (data) {
+      .then((data) => {
         state.data = data.records || [];
         state.loading = false;
         updateSummary(state.data);
         renderView();
       })
-      .catch(function (err) {
+      .catch((err) => {
         console.error("History fetch error:", err);
         state.loading = false;
         state.data = [];
@@ -316,18 +360,15 @@
       });
   }
 
-  // ── Render both views ─────────────────────────────────────
   function renderView() {
     const data = filteredData();
     renderCards(data);
     renderTable(data);
   }
 
-  // ── Update month label ────────────────────────────────────
   function updateMonthLabel() {
-    if (monthLabel) {
+    if (monthLabel)
       monthLabel.textContent = MONTHS[state.month] + " " + state.year;
-    }
   }
 
   // ── Month navigation ──────────────────────────────────────
@@ -343,7 +384,6 @@
 
   window.nextMonth = function () {
     const now = new Date();
-    // Tidak bisa maju melebihi bulan ini
     if (state.year === now.getFullYear() && state.month >= now.getMonth() + 1)
       return;
     state.month++;
@@ -355,35 +395,28 @@
     loadData();
   };
 
-  // ── Status filter ─────────────────────────────────────────
   window.setFilter = function (btn, filter) {
-    filterBtns.forEach(function (b) {
-      b.classList.remove("active");
-    });
+    filterBtns.forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     state.filter = filter;
     renderView();
   };
 
-  // ── Mobile: toggle detail drawer ──────────────────────────
   window.toggleDetail = function (id) {
     const el = document.getElementById("det-" + id);
-    if (!el) return;
-    el.classList.toggle("open");
+    if (el) el.classList.toggle("open");
   };
 
-  // ── Source label ──────────────────────────────────────────
   function fmtSource(src) {
     const map = {
-      gps: "GPS",
-      manual: "Manual",
-      correction: "Dikoreksi",
-      system: "Sistem",
+      gps: I18N.histSrcGps || "GPS",
+      manual: I18N.histSrcManual || "Manual",
+      correction: I18N.histSrcCorrection || "Dikoreksi",
+      system: I18N.histSrcSystem || "Sistem",
     };
     return map[src] || src;
   }
 
-  // ── Init: load data untuk bulan sekarang ─────────────────
   updateMonthLabel();
   loadData();
 })();

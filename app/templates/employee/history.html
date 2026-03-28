@@ -1,16 +1,16 @@
-{% extends "base.html" %} {% block title %}Riwayat Kehadiran — {{
+{% extends "base.html" %} {% block title %}{{ _('Riwayat Kehadiran') }} — {{
 current_user.full_name.split()[0] }}{% endblock %} {% block head %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/history.css') }}"
 />
-{% endblock %} {% block content %} {# ── Page header — sama dengan employee
-dashboard ── #}
+{% endblock %} {% block content %}
+
 <div class="page-header">
   <div class="page-header-inner">
     <div>
       <p class="page-header-sub">{{ current_user.full_name }}</p>
-      <p class="page-header-name">Riwayat Kehadiran</p>
+      <p class="page-header-name">{{ _('Riwayat Kehadiran') }}</p>
     </div>
     <div class="page-header-right">
       <span class="page-header-date-day">{{ today_label.split(',')[0] }}</span>
@@ -21,34 +21,31 @@ dashboard ── #}
   </div>
 </div>
 
-{# ── Summary strip ── #}
 <div class="hist-summary">
   <div class="hist-summary-card">
     <span class="hsc-num c-present" id="hist-sum-present">—</span>
-    <span class="hsc-lbl">Hadir</span>
+    <span class="hsc-lbl">{{ _('Hadir') }}</span>
   </div>
   <div class="hist-summary-card">
     <span class="hsc-num c-late" id="hist-sum-late">—</span>
-    <span class="hsc-lbl">Terlambat</span>
+    <span class="hsc-lbl">{{ _('Terlambat') }}</span>
   </div>
   <div class="hist-summary-card">
     <span class="hsc-num c-absent" id="hist-sum-absent">—</span>
-    <span class="hsc-lbl">Alpa</span>
+    <span class="hsc-lbl">{{ _('Alpa') }}</span>
   </div>
   <div class="hist-summary-card">
     <span class="hsc-num" id="hist-sum-off">—</span>
-    <span class="hsc-lbl">Izin / libur</span>
+    <span class="hsc-lbl">{{ _('Izin / libur') }}</span>
   </div>
 </div>
 
-{# ── Filter bar ── #}
 <div class="hist-filterbar">
-  {# Navigasi bulan #}
   <div class="hist-month-nav">
     <button
       class="hist-month-btn"
       onclick="prevMonth()"
-      aria-label="Bulan sebelumnya"
+      aria-label="{{ _('Bulan sebelumnya') }}"
     >
       <svg
         viewBox="0 0 24 24"
@@ -61,11 +58,13 @@ dashboard ── #}
         <polyline points="15 18 9 12 15 6" />
       </svg>
     </button>
-    <span class="hist-month-label" id="hist-month-label">Memuat...</span>
+    <span class="hist-month-label" id="hist-month-label"
+      >{{ _('Memuat...') }}</span
+    >
     <button
       class="hist-month-btn"
       onclick="nextMonth()"
-      aria-label="Bulan berikutnya"
+      aria-label="{{ _('Bulan berikutnya') }}"
     >
       <svg
         viewBox="0 0 24 24"
@@ -80,35 +79,30 @@ dashboard ── #}
     </button>
   </div>
 
-  {# Filter status #}
   <div class="hist-status-filter">
     <button class="hsf-btn active" onclick="setFilter(this, 'all')">
-      Semua
+      {{ _('Semua') }}
     </button>
     <button class="hsf-btn f-present" onclick="setFilter(this, 'present')">
-      Hadir
+      {{ _('Hadir') }}
     </button>
     <button class="hsf-btn f-late" onclick="setFilter(this, 'late')">
-      Terlambat
+      {{ _('Terlambat') }}
     </button>
     <button class="hsf-btn f-absent" onclick="setFilter(this, 'absent')">
-      Alpa
+      {{ _('Alpa') }}
     </button>
     <button class="hsf-btn f-off" onclick="setFilter(this, 'off')">
-      Izin / libur
+      {{ _('Izin / libur') }}
     </button>
   </div>
 </div>
 
-{# Hidden inputs untuk state bulan awal (dibaca JS) #}
 <input type="hidden" id="hist-year" value="{{ now.year }}" />
 <input type="hidden" id="hist-month" value="{{ now.month }}" />
 
-{# ── Content area ── #}
 <div class="hist-content" id="hist-content">
-  {# Mobile: card list (diisi JS) #}
   <div class="hist-list" id="hist-list">
-    {# Skeleton awal sebelum JS load #}
     <div class="hist-skeleton">
       <div class="skel-row"></div>
       <div class="skel-row"></div>
@@ -118,17 +112,16 @@ dashboard ── #}
     </div>
   </div>
 
-  {# Desktop: tabel (diisi JS) #}
   <div class="hist-table-wrap">
     <table class="hist-table">
       <thead>
         <tr>
-          <th>Tanggal</th>
-          <th>Status</th>
-          <th>Masuk</th>
-          <th>Keluar</th>
-          <th>Durasi</th>
-          <th>Kantor</th>
+          <th>{{ _('Tanggal') }}</th>
+          <th>{{ _('Status') }}</th>
+          <th>{{ _('Masuk') }}</th>
+          <th>{{ _('Keluar') }}</th>
+          <th>{{ _('Durasi') }}</th>
+          <th>{{ _('Kantor') }}</th>
         </tr>
       </thead>
       <tbody id="hist-table-body">
@@ -142,13 +135,70 @@ dashboard ── #}
               font-size: 0.85rem;
             "
           >
-            Memuat data...
+            {{ _('Memuat data...') }}
           </td>
         </tr>
       </tbody>
     </table>
   </div>
 </div>
+
+{# Inject label strings for JS use #}
+<script>
+  window.HIST_I18N = {
+    present: "{{ _('Hadir') }}",
+    late: "{{ _('Terlambat') }}",
+    absent: "{{ _('Alpa') }}",
+    day_off: "{{ _('Libur') }}",
+    extra_off: "{{ _('Izin') }}",
+    sick: "{{ _('Sakit') }}",
+    remote: "{{ _('Remote') }}",
+    loading: "{{ _('Memuat data...') }}",
+    noData: "{{ _('Tidak ada data') }}",
+  };
+</script>
 {% endblock %} {% block scripts %}
+<script>
+  const I18N = {
+    histMonths: [
+      "",
+      "{{ _('Januari') }}",
+      "{{ _('Februari') }}",
+      "{{ _('Maret') }}",
+      "{{ _('April') }}",
+      "{{ _('Mei') }}",
+      "{{ _('Juni') }}",
+      "{{ _('Juli') }}",
+      "{{ _('Agustus') }}",
+      "{{ _('September') }}",
+      "{{ _('Oktober') }}",
+      "{{ _('November') }}",
+      "{{ _('Desember') }}",
+    ],
+    histDays: [
+      "{{ _('Minggu') }}",
+      "{{ _('Senin') }}",
+      "{{ _('Selasa') }}",
+      "{{ _('Rabu') }}",
+      "{{ _('Kamis') }}",
+      "{{ _('Jumat') }}",
+      "{{ _('Sabtu') }}",
+    ],
+    histStatusPresent: "{{ _('Hadir') }}",
+    histStatusLate: "{{ _('Terlambat') }}",
+    histStatusAbsent: "{{ _('Alpa') }}",
+    histStatusDayOff: "{{ _('Libur') }}",
+    histStatusExtraOff: "{{ _('Izin') }}",
+    histStatusSick: "{{ _('Sakit') }}",
+    histStatusRemote: "{{ _('Remote') }}",
+    histNoDataTable: "{{ _('Tidak ada data untuk ditampilkan') }}",
+    histNoData: "{{ _('Tidak ada data') }}",
+    histNoAttendance: "{{ _('Belum ada catatan kehadiran untuk bulan ini') }}",
+    histSrcGps: "{{ _('GPS') }}",
+    histSrcManual: "{{ _('Manual') }}",
+    histSrcCorrection: "{{ _('Dikoreksi') }}",
+    histSrcSystem: "{{ _('Sistem') }}",
+  };
+</script>
 <script src="{{ url_for('static', filename='js/history.js') }}"></script>
 {% endblock %}

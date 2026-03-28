@@ -4,6 +4,56 @@
    Mobile-first. Breakpoints: md=768, lg=1024
    ============================================================ */
 
+/* ============================================================
+   Tambahan login.css — Language switcher untuk halaman login
+   Append isi ini ke app/static/css/login.css
+   ============================================================ */
+
+/* ── Language switcher (pojok kanan atas login page) ──────── */
+.login-lang-switcher {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+/* Reuse .lang-btn dari main.css (sudah ada via lang-switcher.css).
+   Override ringan agar kontras di background login yang terang. */
+.login-wrap .lang-btn {
+  width: 30px;
+  height: 24px;
+  font-size: 0.7rem;
+  border-radius: 6px;
+  color: var(--text-faint);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition:
+    background var(--transition),
+    color var(--transition);
+}
+
+.login-wrap .lang-btn:hover {
+  background: var(--brand-xlight);
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.login-wrap .lang-btn.active {
+  background: var(--brand-light);
+  color: var(--brand);
+}
+
+/* Pastikan .login-wrap punya position: relative
+   agar absolute switcher bekerja */
+.login-wrap {
+  position: relative;
+}
+
 /* ── Wrapper halaman ─────────────────────────────────────── */
 .login-wrap {
   min-height: 100vh;

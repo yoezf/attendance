@@ -1,10 +1,10 @@
-{% extends "base.html" %} {% block title %}Karyawan — Dashboard Manajer{%
-endblock %} {% block content %}
+{% extends "base.html" %} {% block title %}{{ _('Karyawan') }} — {{ _('Dashboard
+Manajer') }}{% endblock %} {% block content %}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
-      <p class="page-header-sub">Manajemen</p>
-      <p class="page-header-name">Data Karyawan</p>
+      <p class="page-header-sub">{{ _('Manajemen') }}</p>
+      <p class="page-header-name">{{ _('Data Karyawan') }}</p>
     </div>
     <div class="page-header-right">
       <span class="page-header-date-day"
@@ -15,7 +15,6 @@ endblock %} {% block content %}
 </div>
 
 <div class="dash-body">
-  {# ── Toolbar: search + tombol tambah ── #}
   <div class="emp-toolbar">
     <form
       method="get"
@@ -40,7 +39,7 @@ endblock %} {% block content %}
           type="text"
           name="q"
           class="emp-search-input"
-          placeholder="Cari nama, email, departemen..."
+          placeholder="{{ _('Cari nama, email, departemen...') }}"
           value="{{ search_q }}"
           autocomplete="off"
         />
@@ -48,7 +47,7 @@ endblock %} {% block content %}
         <a
           href="{{ url_for('manager.employees') }}"
           class="emp-search-clear"
-          title="Hapus pencarian"
+          title="{{ _('Hapus pencarian') }}"
         >
           <svg
             width="13"
@@ -81,28 +80,28 @@ endblock %} {% block content %}
         <line x1="12" y1="5" x2="12" y2="19" />
         <line x1="5" y1="12" x2="19" y2="12" />
       </svg>
-      Tambah Karyawan
+      {{ _('Tambah Karyawan') }}
     </button>
   </div>
 
-  {# ── Tabel karyawan ── #}
   <div class="emp-table-card">
     {% if users %}
     <div class="emp-count-bar">
       <span class="emp-count-text"
-        >{{ users|length }} karyawan{{ ' ditemukan' if search_q else '' }}</span
+        >{{ users|length }} {{ _('karyawan') }}{{ (' ' + _('ditemukan')) if
+        search_q else '' }}</span
       >
     </div>
     <div class="table-wrap">
       <table class="emp-table">
         <thead>
           <tr>
-            <th>Karyawan</th>
-            <th>Departemen</th>
-            <th>Email</th>
-            <th>Telepon</th>
-            <th>Status</th>
-            <th class="th-action">Aksi</th>
+            <th>{{ _('Karyawan') }}</th>
+            <th>{{ _('Departemen') }}</th>
+            <th>{{ _('Email') }}</th>
+            <th>{{ _('Telepon') }}</th>
+            <th>{{ _('Status') }}</th>
+            <th class="th-action">{{ _('Aksi') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -117,9 +116,9 @@ endblock %} {% block content %}
                 </div>
                 <div>
                   <span class="emp-fullname">{{ u.full_name }}</span>
-                  {% if u.employee_code %}
-                  <span class="emp-code">{{ u.employee_code }}</span>
-                  {% endif %}
+                  {% if u.employee_code %}<span class="emp-code"
+                    >{{ u.employee_code }}</span
+                  >{% endif %}
                 </div>
               </div>
             </td>
@@ -128,16 +127,16 @@ endblock %} {% block content %}
             <td class="td-muted">{{ u.phone or '—' }}</td>
             <td>
               {% if u.is_active %}
-              <span class="status-pill pill-present">Aktif</span>
+              <span class="status-pill pill-present">{{ _('Aktif') }}</span>
               {% else %}
-              <span class="status-pill pill-absent">Nonaktif</span>
+              <span class="status-pill pill-absent">{{ _('Nonaktif') }}</span>
               {% endif %}
             </td>
             <td class="td-action">
               <div class="action-row">
                 <button
                   class="btn-action btn-edit"
-                  title="Edit data"
+                  title="{{ _('Edit data') }}"
                   onclick="openEdit('{{ u.id }}','{{ u.full_name|e }}','{{ u.department or '' }}','{{ u.phone or '' }}',{{ 'true' if u.is_active else 'false' }})"
                 >
                   <svg
@@ -157,11 +156,11 @@ endblock %} {% block content %}
                       d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
                     />
                   </svg>
-                  Edit
+                  {{ _('Edit') }}
                 </button>
                 <button
                   class="btn-action btn-reset"
-                  title="Reset password"
+                  title="{{ _('Reset password') }}"
                   onclick="openReset('{{ u.id }}','{{ u.full_name|e }}')"
                 >
                   <svg
@@ -177,11 +176,11 @@ endblock %} {% block content %}
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                     <path d="M7 11V7a5 5 0 0110 0v4" />
                   </svg>
-                  Reset
+                  {{ _('Reset') }}
                 </button>
                 <button
                   class="btn-action btn-delete"
-                  title="Nonaktifkan"
+                  title="{{ _('Nonaktifkan') }}"
                   onclick="confirmDelete('{{ u.id }}','{{ u.full_name|e }}')"
                 >
                   <svg
@@ -228,20 +227,22 @@ endblock %} {% block content %}
       </svg>
       {% if search_q %}
       <p>
-        Tidak ada karyawan yang cocok dengan "<strong>{{ search_q }}</strong>".
+        {{ _('Tidak ada karyawan yang cocok dengan') }} "<strong
+          >{{ search_q }}</strong
+        >".
       </p>
       <a href="{{ url_for('manager.employees') }}" class="emp-empty-link"
-        >Lihat semua karyawan</a
+        >{{ _('Lihat semua karyawan') }}</a
       >
       {% else %}
-      <p>Belum ada karyawan. Tambah karyawan pertama.</p>
+      <p>{{ _('Belum ada karyawan. Tambah karyawan pertama.') }}</p>
       {% endif %}
     </div>
     {% endif %}
   </div>
 </div>
-{# /dash-body #} {# ════════════════════════════════ MODAL TAMBAH
-════════════════════════════ #}
+
+<!-- MODAL TAMBAH -->
 <div
   class="modal-overlay"
   id="modal-add"
@@ -251,11 +252,13 @@ endblock %} {% block content %}
 >
   <div class="modal-box">
     <div class="modal-header">
-      <h2 class="modal-title" id="modal-add-title">Tambah Karyawan</h2>
+      <h2 class="modal-title" id="modal-add-title">
+        {{ _('Tambah Karyawan') }}
+      </h2>
       <button
         class="modal-close"
         onclick="closeModal('modal-add')"
-        aria-label="Tutup"
+        aria-label="{{ _('Tutup') }}"
       >
         &times;
       </button>
@@ -264,13 +267,13 @@ endblock %} {% block content %}
       <div class="form-grid">
         <div class="form-group form-full">
           <label class="form-label"
-            >Nama Lengkap <span class="req">*</span></label
+            >{{ _('Nama Lengkap') }} <span class="req">*</span></label
           >
           <input
             type="text"
             id="add-name"
             class="form-input"
-            placeholder="Contoh: Budi Santoso"
+            placeholder="{{ _('Contoh: Budi Santoso') }}"
             autocomplete="off"
           />
         </div>
@@ -291,7 +294,7 @@ endblock %} {% block content %}
               type="password"
               id="add-password"
               class="form-input"
-              placeholder="Min. 6 karakter"
+              placeholder="{{ _('Min. 6 karakter') }}"
               autocomplete="new-password"
             />
             <button
@@ -318,17 +321,17 @@ endblock %} {% block content %}
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">Departemen</label>
+          <label class="form-label">{{ _('Departemen') }}</label>
           <input
             type="text"
             id="add-dept"
             class="form-input"
-            placeholder="Contoh: Operations"
+            placeholder="{{ _('Contoh: Operations') }}"
             autocomplete="off"
           />
         </div>
         <div class="form-group">
-          <label class="form-label">Nomor Telepon</label>
+          <label class="form-label">{{ _('Nomor Telepon') }}</label>
           <input
             type="tel"
             id="add-phone"
@@ -339,10 +342,10 @@ endblock %} {% block content %}
         </div>
         <div class="form-group">
           <label class="form-label"
-            >Kantor Utama <span class="req">*</span></label
+            >{{ _('Kantor Utama') }} <span class="req">*</span></label
           >
           <select id="add-office" class="form-input form-select">
-            <option value="">— Pilih kantor —</option>
+            <option value="">— {{ _('Pilih kantor') }} —</option>
             {% for office in all_offices %}
             <option value="{{ office.id }}">{{ office.name }}</option>
             {% endfor %}
@@ -353,14 +356,14 @@ endblock %} {% block content %}
     </div>
     <div class="modal-footer">
       <button class="btn-modal-cancel" onclick="closeModal('modal-add')">
-        Batal
+        {{ _('Batal') }}
       </button>
       <button
         class="btn-modal-submit btn-submit-add"
         id="btn-add-submit"
         onclick="submitAdd()"
       >
-        <span class="btn-label">Simpan</span>
+        <span class="btn-label">{{ _('Simpan') }}</span>
         <span class="btn-spinner" hidden>
           <svg
             width="14"
@@ -382,7 +385,7 @@ endblock %} {% block content %}
   </div>
 </div>
 
-{# ════════════════════════════════ MODAL EDIT ════════════════════════════ #}
+<!-- MODAL EDIT -->
 <div
   class="modal-overlay"
   id="modal-edit"
@@ -392,11 +395,13 @@ endblock %} {% block content %}
 >
   <div class="modal-box">
     <div class="modal-header">
-      <h2 class="modal-title" id="modal-edit-title">Edit Karyawan</h2>
+      <h2 class="modal-title" id="modal-edit-title">
+        {{ _('Edit Karyawan') }}
+      </h2>
       <button
         class="modal-close"
         onclick="closeModal('modal-edit')"
-        aria-label="Tutup"
+        aria-label="{{ _('Tutup') }}"
       >
         &times;
       </button>
@@ -406,7 +411,7 @@ endblock %} {% block content %}
       <div class="form-grid">
         <div class="form-group form-full">
           <label class="form-label"
-            >Nama Lengkap <span class="req">*</span></label
+            >{{ _('Nama Lengkap') }} <span class="req">*</span></label
           >
           <input
             type="text"
@@ -416,7 +421,7 @@ endblock %} {% block content %}
           />
         </div>
         <div class="form-group">
-          <label class="form-label">Departemen</label>
+          <label class="form-label">{{ _('Departemen') }}</label>
           <input
             type="text"
             id="edit-dept"
@@ -426,7 +431,7 @@ endblock %} {% block content %}
           />
         </div>
         <div class="form-group">
-          <label class="form-label">Nomor Telepon</label>
+          <label class="form-label">{{ _('Nomor Telepon') }}</label>
           <input
             type="tel"
             id="edit-phone"
@@ -437,14 +442,16 @@ endblock %} {% block content %}
         </div>
         <div class="form-group form-full">
           <label class="form-label form-label-toggle">
-            Status Akun
+            {{ _('Status Akun') }}
             <label class="toggle-switch">
               <input type="checkbox" id="edit-active" />
-              <span class="toggle-track">
-                <span class="toggle-thumb"></span>
-              </span>
+              <span class="toggle-track"
+                ><span class="toggle-thumb"></span
+              ></span>
             </label>
-            <span class="toggle-label-text" id="toggle-label-text">Aktif</span>
+            <span class="toggle-label-text" id="toggle-label-text"
+              >{{ _('Aktif') }}</span
+            >
           </label>
         </div>
       </div>
@@ -452,14 +459,14 @@ endblock %} {% block content %}
     </div>
     <div class="modal-footer">
       <button class="btn-modal-cancel" onclick="closeModal('modal-edit')">
-        Batal
+        {{ _('Batal') }}
       </button>
       <button
         class="btn-modal-submit"
         id="btn-edit-submit"
         onclick="submitEdit()"
       >
-        <span class="btn-label">Simpan Perubahan</span>
+        <span class="btn-label">{{ _('Simpan Perubahan') }}</span>
         <span class="btn-spinner" hidden>
           <svg
             width="14"
@@ -481,7 +488,7 @@ endblock %} {% block content %}
   </div>
 </div>
 
-{# ════════════════════════════════ MODAL RESET PASSWORD ════════════════════ #}
+<!-- MODAL RESET PASSWORD -->
 <div
   class="modal-overlay"
   id="modal-reset"
@@ -491,11 +498,13 @@ endblock %} {% block content %}
 >
   <div class="modal-box modal-box-sm">
     <div class="modal-header">
-      <h2 class="modal-title" id="modal-reset-title">Reset Password</h2>
+      <h2 class="modal-title" id="modal-reset-title">
+        {{ _('Reset Password') }}
+      </h2>
       <button
         class="modal-close"
         onclick="closeModal('modal-reset')"
-        aria-label="Tutup"
+        aria-label="{{ _('Tutup') }}"
       >
         &times;
       </button>
@@ -503,18 +512,18 @@ endblock %} {% block content %}
     <div class="modal-body">
       <input type="hidden" id="reset-id" />
       <p class="modal-desc">
-        Reset password untuk <strong id="reset-name"></strong>.
+        {{ _('Reset password untuk') }} <strong id="reset-name"></strong>.
       </p>
       <div class="form-group" style="margin-top: 1rem">
         <label class="form-label"
-          >Password Baru <span class="req">*</span></label
+          >{{ _('Password Baru') }} <span class="req">*</span></label
         >
         <div class="input-pw-wrap">
           <input
             type="password"
             id="reset-password"
             class="form-input"
-            placeholder="Min. 6 karakter"
+            placeholder="{{ _('Min. 6 karakter') }}"
             autocomplete="new-password"
           />
           <button
@@ -544,14 +553,14 @@ endblock %} {% block content %}
     </div>
     <div class="modal-footer">
       <button class="btn-modal-cancel" onclick="closeModal('modal-reset')">
-        Batal
+        {{ _('Batal') }}
       </button>
       <button
         class="btn-modal-submit btn-submit-danger"
         id="btn-reset-submit"
         onclick="submitReset()"
       >
-        <span class="btn-label">Reset Password</span>
+        <span class="btn-label">{{ _('Reset Password') }}</span>
         <span class="btn-spinner" hidden>
           <svg
             width="14"
@@ -573,8 +582,7 @@ endblock %} {% block content %}
   </div>
 </div>
 
-{# ════════════════════════════════ MODAL KONFIRMASI DELETE ═══════════════════
-#}
+<!-- MODAL DELETE -->
 <div
   class="modal-overlay"
   id="modal-delete"
@@ -585,12 +593,12 @@ endblock %} {% block content %}
   <div class="modal-box modal-box-sm">
     <div class="modal-header">
       <h2 class="modal-title modal-title-danger" id="modal-delete-title">
-        Nonaktifkan Karyawan
+        {{ _('Nonaktifkan Karyawan') }}
       </h2>
       <button
         class="modal-close"
         onclick="closeModal('modal-delete')"
-        aria-label="Tutup"
+        aria-label="{{ _('Tutup') }}"
       >
         &times;
       </button>
@@ -598,20 +606,20 @@ endblock %} {% block content %}
     <div class="modal-body">
       <input type="hidden" id="delete-id" />
       <p class="modal-desc">
-        Yakin ingin menonaktifkan <strong id="delete-name"></strong>? Data
-        absensi tidak akan dihapus.
+        {{ _('Yakin ingin menonaktifkan') }} <strong id="delete-name"></strong>?
+        {{ _('Data absensi tidak akan dihapus.') }}
       </p>
     </div>
     <div class="modal-footer">
       <button class="btn-modal-cancel" onclick="closeModal('modal-delete')">
-        Batal
+        {{ _('Batal') }}
       </button>
       <button
         class="btn-modal-submit btn-submit-danger"
         id="btn-delete-submit"
         onclick="submitDelete()"
       >
-        <span class="btn-label">Nonaktifkan</span>
+        <span class="btn-label">{{ _('Nonaktifkan') }}</span>
         <span class="btn-spinner" hidden>
           <svg
             width="14"
@@ -635,8 +643,17 @@ endblock %} {% block content %}
 
 <script>
   const CSRF = "{{ csrf_token() }}";
+  const EMP_I18N = {
+    activeLabel: "{{ _('Aktif') }}",
+    inactiveLabel: "{{ _('Nonaktif') }}",
+    errRequired: "{{ _('Nama, email, password, dan kantor wajib diisi.') }}",
+    errMinPass: "{{ _('Password minimal 6 karakter.') }}",
+    errNameEmpty: "{{ _('Nama tidak boleh kosong.') }}",
+    errSave: "{{ _('Gagal menyimpan.') }}",
+    errConn: "{{ _('Koneksi bermasalah.') }}",
+    resetOk: "{{ _('Password berhasil direset.') }}",
+  };
 
-  /* ── Modal helpers ── */
   function openModal(id) {
     document.getElementById(id).classList.add("open");
     document.body.style.overflow = "hidden";
@@ -644,20 +661,17 @@ endblock %} {% block content %}
   function closeModal(id) {
     document.getElementById(id).classList.remove("open");
     document.body.style.overflow = "";
-    // Reset error
     const err = document.querySelector("#" + id + " .form-error");
     if (err) {
       err.textContent = "";
       err.hidden = true;
     }
   }
-  // Close on overlay click
   document.querySelectorAll(".modal-overlay").forEach((el) => {
     el.addEventListener("click", (e) => {
       if (e.target === el) closeModal(el.id);
     });
   });
-  // Close on Escape
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape")
       document
@@ -665,7 +679,6 @@ endblock %} {% block content %}
         .forEach((el) => closeModal(el.id));
   });
 
-  /* ── Toggle password visibility ── */
   function togglePw(inputId, btn) {
     const inp = document.getElementById(inputId);
     const isText = inp.type === "text";
@@ -673,30 +686,26 @@ endblock %} {% block content %}
     btn.querySelector(".icon-eye").style.opacity = isText ? "1" : "0.4";
   }
 
-  /* ── Toggle label ── */
   document
     .getElementById("edit-active")
     .addEventListener("change", function () {
       document.getElementById("toggle-label-text").textContent = this.checked
-        ? "Aktif"
-        : "Nonaktif";
+        ? EMP_I18N.activeLabel
+        : EMP_I18N.inactiveLabel;
     });
 
-  /* ── Loading state helpers ── */
   function setLoading(btnId, loading) {
     const btn = document.getElementById(btnId);
     btn.disabled = loading;
     btn.querySelector(".btn-label").hidden = loading;
     btn.querySelector(".btn-spinner").hidden = !loading;
   }
-
   function showError(elId, msg) {
     const el = document.getElementById(elId);
     el.textContent = msg;
     el.hidden = false;
   }
 
-  /* ── TAMBAH ── */
   function submitAdd() {
     const name = document.getElementById("add-name").value.trim();
     const email = document.getElementById("add-email").value.trim();
@@ -704,16 +713,14 @@ endblock %} {% block content %}
     const dept = document.getElementById("add-dept").value.trim();
     const phone = document.getElementById("add-phone").value.trim();
     const office = document.getElementById("add-office").value;
-
     if (!name || !email || !pass || !office) {
-      showError("add-error", "Nama, email, password, dan kantor wajib diisi.");
+      showError("add-error", EMP_I18N.errRequired);
       return;
     }
     if (pass.length < 6) {
-      showError("add-error", "Password minimal 6 karakter.");
+      showError("add-error", EMP_I18N.errMinPass);
       return;
     }
-
     setLoading("btn-add-submit", true);
     fetch("/manager/employees", {
       method: "POST",
@@ -730,19 +737,15 @@ endblock %} {% block content %}
       .then((r) => r.json())
       .then((d) => {
         setLoading("btn-add-submit", false);
-        if (d.status === "ok") {
-          location.reload();
-        } else {
-          showError("add-error", d.message || "Gagal menyimpan.");
-        }
+        if (d.status === "ok") location.reload();
+        else showError("add-error", d.message || EMP_I18N.errSave);
       })
       .catch(() => {
         setLoading("btn-add-submit", false);
-        showError("add-error", "Koneksi bermasalah.");
+        showError("add-error", EMP_I18N.errConn);
       });
   }
 
-  /* ── EDIT ── */
   function openEdit(id, name, dept, phone, isActive) {
     document.getElementById("edit-id").value = id;
     document.getElementById("edit-name").value = name;
@@ -751,8 +754,8 @@ endblock %} {% block content %}
     const cb = document.getElementById("edit-active");
     cb.checked = isActive;
     document.getElementById("toggle-label-text").textContent = isActive
-      ? "Aktif"
-      : "Nonaktif";
+      ? EMP_I18N.activeLabel
+      : EMP_I18N.inactiveLabel;
     openModal("modal-edit");
   }
 
@@ -762,12 +765,10 @@ endblock %} {% block content %}
     const dept = document.getElementById("edit-dept").value.trim();
     const phone = document.getElementById("edit-phone").value.trim();
     const active = document.getElementById("edit-active").checked;
-
     if (!name) {
-      showError("edit-error", "Nama tidak boleh kosong.");
+      showError("edit-error", EMP_I18N.errNameEmpty);
       return;
     }
-
     setLoading("btn-edit-submit", true);
     fetch("/manager/employees/" + id, {
       method: "PUT",
@@ -782,19 +783,15 @@ endblock %} {% block content %}
       .then((r) => r.json())
       .then((d) => {
         setLoading("btn-edit-submit", false);
-        if (d.status === "ok") {
-          location.reload();
-        } else {
-          showError("edit-error", d.message || "Gagal menyimpan.");
-        }
+        if (d.status === "ok") location.reload();
+        else showError("edit-error", d.message || EMP_I18N.errSave);
       })
       .catch(() => {
         setLoading("btn-edit-submit", false);
-        showError("edit-error", "Koneksi bermasalah.");
+        showError("edit-error", EMP_I18N.errConn);
       });
   }
 
-  /* ── RESET PASSWORD ── */
   function openReset(id, name) {
     document.getElementById("reset-id").value = id;
     document.getElementById("reset-name").textContent = name;
@@ -806,10 +803,9 @@ endblock %} {% block content %}
     const id = document.getElementById("reset-id").value;
     const pw = document.getElementById("reset-password").value;
     if (pw.length < 6) {
-      showError("reset-error", "Password minimal 6 karakter.");
+      showError("reset-error", EMP_I18N.errMinPass);
       return;
     }
-
     setLoading("btn-reset-submit", true);
     fetch("/manager/employees/" + id + "/reset-password", {
       method: "POST",
@@ -821,18 +817,15 @@ endblock %} {% block content %}
         setLoading("btn-reset-submit", false);
         if (d.status === "ok") {
           closeModal("modal-reset");
-          alert("Password berhasil direset.");
-        } else {
-          showError("reset-error", d.message || "Gagal.");
-        }
+          alert(EMP_I18N.resetOk);
+        } else showError("reset-error", d.message || EMP_I18N.errSave);
       })
       .catch(() => {
         setLoading("btn-reset-submit", false);
-        showError("reset-error", "Koneksi bermasalah.");
+        showError("reset-error", EMP_I18N.errConn);
       });
   }
 
-  /* ── DELETE ── */
   function confirmDelete(id, name) {
     document.getElementById("delete-id").value = id;
     document.getElementById("delete-name").textContent = name;
@@ -849,9 +842,7 @@ endblock %} {% block content %}
       .then((r) => r.json())
       .then((d) => {
         setLoading("btn-delete-submit", false);
-        if (d.status === "ok") {
-          location.reload();
-        }
+        if (d.status === "ok") location.reload();
       })
       .catch(() => {
         setLoading("btn-delete-submit", false);

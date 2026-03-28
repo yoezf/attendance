@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{ get_locale() }}">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -8,13 +8,19 @@
     />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <meta name="theme-color" content="#1A4A8C" />
-    <title>Masuk — Absensi</title>
+    <title>{{ _('Masuk — Absensi') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
       rel="stylesheet"
     />
+    {% if get_locale() == 'zh' %}
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    {% endif %}
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/main.css') }}"
@@ -26,6 +32,28 @@
   </head>
   <body class="role-guest">
     <div class="login-wrap">
+      {# ── Language switcher ── #}
+      <div class="login-lang-switcher">
+        <a
+          href="{{ url_for('set_language', lang='id') }}"
+          class="lang-btn{{ ' active' if get_locale() == 'id' }}"
+          title="Bahasa Indonesia"
+          >ID</a
+        >
+        <a
+          href="{{ url_for('set_language', lang='en') }}"
+          class="lang-btn{{ ' active' if get_locale() == 'en' }}"
+          title="English (US)"
+          >EN</a
+        >
+        <a
+          href="{{ url_for('set_language', lang='zh') }}"
+          class="lang-btn{{ ' active' if get_locale() == 'zh' }}"
+          title="中文"
+          >中</a
+        >
+      </div>
+
       <div class="login-brand">
         <svg
           width="20"
@@ -47,9 +75,9 @@
 
       <div class="login-card card">
         <div class="login-card-head">
-          <h1 class="login-title">Selamat datang</h1>
+          <h1 class="login-title">{{ _('Selamat datang') }}</h1>
           <p class="login-sub">
-            Masuk dengan akun yang diberikan oleh manajer Anda.
+            {{ _('Masuk dengan akun yang diberikan oleh manajer Anda.') }}
           </p>
         </div>
 
@@ -78,7 +106,7 @@
 
         <form id="loginForm" novalidate>
           <div class="form-field">
-            <label class="form-label" for="email">Email</label>
+            <label class="form-label" for="email">{{ _('Email') }}</label>
             <div class="input-wrap">
               <span class="input-icon" aria-hidden="true">
                 <svg
@@ -98,7 +126,7 @@
                 id="email"
                 name="email"
                 class="form-input"
-                placeholder="nama@perusahaan.com"
+                placeholder="{{ _('nama@perusahaan.com') }}"
                 autocomplete="email"
                 inputmode="email"
                 required
@@ -107,7 +135,9 @@
           </div>
 
           <div class="form-field">
-            <label class="form-label" for="password">Kata Sandi</label>
+            <label class="form-label" for="password"
+              >{{ _('Kata Sandi') }}</label
+            >
             <div class="input-wrap">
               <span class="input-icon" aria-hidden="true">
                 <svg
@@ -135,7 +165,7 @@
                 type="button"
                 class="input-toggle-pw"
                 id="togglePw"
-                aria-label="Tampilkan kata sandi"
+                aria-label="{{ _('Tampilkan kata sandi') }}"
               >
                 <svg
                   id="eyeIcon"
@@ -156,13 +186,13 @@
           <div class="login-row">
             <label class="login-remember">
               <input type="checkbox" name="remember" id="remember" />
-              <span>Ingat saya</span>
+              <span>{{ _('Ingat saya') }}</span>
             </label>
             <a
               href="{{ url_for('auth.forgot_password') }}"
               class="login-forgot"
             >
-              Lupa kata sandi?
+              {{ _('Lupa kata sandi?') }}
             </a>
           </div>
 
@@ -171,21 +201,36 @@
             class="btn btn-primary btn-full login-btn"
             id="loginBtn"
           >
-            <span class="login-btn-text">Masuk</span>
+            <span class="login-btn-text">{{ _('Masuk') }}</span>
             <span class="login-spinner" aria-hidden="true"></span>
           </button>
         </form>
 
         <p class="login-help">
-          Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda.
+          {{ _('Butuh bantuan? Hubungi') }}
+          <strong>{{ _('manajer IT') }}</strong> {{ _('Anda.') }}
         </p>
       </div>
 
       <p class="login-footer-note">
-        Sistem Absensi Digital &mdash; Pico Indonesia &copy; {{ now.year }}
+        {{ _('Sistem Absensi Digital') }} &mdash; Pico Indonesia &copy; {{
+        now.year }}
       </p>
     </div>
 
+    <script>
+      const I18N = {
+        loginEmailRequired: "{{ _('Email tidak boleh kosong.') }}",
+        loginEmailInvalid: "{{ _('Format email tidak valid.') }}",
+        loginPasswordRequired: "{{ _('Kata sandi tidak boleh kosong.') }}",
+        loginFailed:
+          "{{ _('Email atau kata sandi salah. Silakan coba lagi.') }}",
+        loginConnectionFailed:
+          "{{ _('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.') }}",
+        loginHidePassword: "{{ _('Sembunyikan kata sandi') }}",
+        loginShowPassword: "{{ _('Tampilkan kata sandi') }}",
+      };
+    </script>
     <script src="{{ url_for('static', filename='js/login.js') }}"></script>
   </body>
 </html>

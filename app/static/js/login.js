@@ -1,10 +1,15 @@
-/* ============================================================
-   login.js — logika halaman autentikasi
-   Tidak bergantung pada framework; berjalan setelah DOM siap.
-   ============================================================ */
+/**
+ * login.js — logika halaman autentikasi
+ *
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   loginEmailRequired, loginEmailInvalid, loginPasswordRequired,
+ *   loginFailed, loginConnectionFailed, loginHidePassword, loginShowPassword
+ */
 
 (function () {
   "use strict";
+
+  const I18N = window.I18N || {};
 
   /* ── Elemen ──────────────────────────────────────────────── */
   const form = document.getElementById("loginForm");
@@ -16,7 +21,7 @@
   const alert = document.getElementById("loginAlert");
   const alertMsg = document.getElementById("loginAlertMsg");
 
-  if (!form) return; // halaman ini tidak ada — keluar
+  if (!form) return;
 
   /* ── SVG ikon mata ───────────────────────────────────────── */
   const SVG_EYE_OPEN =
@@ -31,7 +36,7 @@
     '<path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>' +
     '<line x1="1" y1="1" x2="23" y2="23"/>';
 
-  /* ── Helper: tampilkan / sembunyikan alert ─────────────────── */
+  /* ── Helpers ─────────────────────────────────────────────── */
   function showAlert(msg) {
     alertMsg.textContent = msg;
     alert.hidden = false;
@@ -43,7 +48,6 @@
     alertMsg.textContent = "";
   }
 
-  /* ── Helper: state loading tombol ─────────────────────────── */
   function setLoading(on) {
     submitBtn.disabled = on;
     submitBtn.classList.toggle("is-loading", on);
@@ -57,49 +61,45 @@
     eyeIcon.innerHTML = isHidden ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
     toggleBtn.setAttribute(
       "aria-label",
-      isHidden ? "Sembunyikan kata sandi" : "Tampilkan kata sandi",
+      isHidden
+        ? I18N.loginHidePassword || "Sembunyikan kata sandi"
+        : I18N.loginShowPassword || "Tampilkan kata sandi",
     );
   });
 
-  /* ── Sembunyikan alert saat user mengetik ─────────────────── */
-  [emailEl, passwordEl].forEach(function (el) {
-    el.addEventListener("input", hideAlert);
-  });
+  [emailEl, passwordEl].forEach((el) =>
+    el.addEventListener("input", hideAlert),
+  );
 
-  /* ── Validasi dasar sisi klien ─────────────────────────────── */
+  /* ── Validasi ────────────────────────────────────────────── */
   function validate() {
     const email = emailEl.value.trim();
     const password = passwordEl.value;
 
     if (!email) {
-      showAlert("Email tidak boleh kosong.");
+      showAlert(I18N.loginEmailRequired || "Email tidak boleh kosong.");
       emailEl.focus();
       return false;
     }
-
-    // Regex sederhana untuk format email
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showAlert("Format email tidak valid.");
+      showAlert(I18N.loginEmailInvalid || "Format email tidak valid.");
       emailEl.focus();
       return false;
     }
-
     if (!password) {
-      showAlert("Kata sandi tidak boleh kosong.");
+      showAlert(I18N.loginPasswordRequired || "Kata sandi tidak boleh kosong.");
       passwordEl.focus();
       return false;
     }
-
     return true;
   }
 
-  /* ── Ambil CSRF token dari meta tag ─────────────────────────── */
   function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") : "";
   }
 
-  /* ── Submit ────────────────────────────────────────────────── */
+  /* ── Submit ──────────────────────────────────────────────── */
   form.addEventListener("submit", async function (e) {
     e.preventDefault();
     hideAlert();
@@ -132,25 +132,22 @@
       }
 
       if (res.ok && data.redirect) {
-        // Redirect ke halaman sesuai role yang dikembalikan server
         window.location.href = data.redirect;
-        // Biarkan tombol tetap loading sampai halaman berpindah
         return;
       }
 
-      // Gagal login
       showAlert(
-        data.message || "Email atau kata sandi salah. Silakan coba lagi.",
+        data.message ||
+          I18N.loginFailed ||
+          "Email atau kata sandi salah. Silakan coba lagi.",
       );
     } catch {
       showAlert(
-        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.",
+        I18N.loginConnectionFailed ||
+          "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.",
       );
     } finally {
-      // Hanya reset loading jika kita tidak redirect
-      if (!document.hidden) {
-        setLoading(false);
-      }
+      if (!document.hidden) setLoading(false);
     }
   });
 })();

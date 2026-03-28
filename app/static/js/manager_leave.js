@@ -1,18 +1,18 @@
 /**
- * manager_leave.js — Halaman Pengajuan Izin Manajer (leaves.html)
+ * manager_leave.js — Halaman Pengajuan Izin Manajer
  *
- * Menangani dua fungsi sekaligus dalam satu halaman:
- *   1. Izin Saya  — submit ke POST /manager/leaves
- *                    batalkan via POST /manager/leaves/<id>/cancel
- *   2. Approval   — setujui via POST /manager/leaves/<id>/approve
- *                    tolak    via POST /manager/leaves/<id>/reject
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   mlOptional, mlDay, mlSubmitSuccess, mlError, mlTimeout, mlConnFailed,
+ *   mlCancelSuccess, mlCancelFailed, mlApproveSuccess, mlApproveFailed,
+ *   mlRejectSuccess, mlRejectFailed, mlThisEmployee, mlClose, mlDefaultType
  */
 
 (function () {
   "use strict";
 
-  /* ── Utilitas ────────────────────────────────────────────────── */
+  const I18N = window.I18N || {};
 
+  /* ── Utilitas ────────────────────────────────────────────────── */
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") : "";
@@ -42,7 +42,6 @@
   }
 
   /* ── Scroll lock ─────────────────────────────────────────────── */
-
   var _locks = 0;
   function lockScroll() {
     _locks++;
@@ -58,7 +57,6 @@
   });
 
   /* ── Modal helpers ───────────────────────────────────────────── */
-
   function openModal(overlay, focusEl) {
     overlay.classList.add("is-open");
     overlay.removeAttribute("aria-hidden");
@@ -72,7 +70,6 @@
       if (el) el.focus();
     }, 50);
   }
-
   function closeModal(overlay, returnEl) {
     overlay.classList.remove("is-open");
     overlay.setAttribute("aria-hidden", "true");
@@ -84,7 +81,6 @@
   }
 
   /* ── Referensi elemen — Modal Ajukan Izin Saya ──────────────── */
-
   var btnOpen = document.getElementById("btnOpenModal");
   var modalOverlay = document.getElementById("modalOverlay");
   var btnCloseModal = document.getElementById("btnCloseModal");
@@ -103,8 +99,7 @@
   var startError = document.getElementById("startError");
   var endError = document.getElementById("endError");
 
-  /* ── Referensi elemen — Modal Batalkan Izin Saya ────────────── */
-
+  /* ── Modal Batalkan Izin Saya ────────────────────────────────── */
   var cancelOverlay = document.getElementById("cancelOverlay");
   var btnCloseCancel = document.getElementById("btnCloseCancelModal");
   var btnKeepLeave = document.getElementById("btnKeepLeave");
@@ -114,8 +109,7 @@
   var cancelSpin = document.getElementById("cancelSpinner");
   var cancelTargetId = null;
 
-  /* ── Referensi elemen — Modal Approve ───────────────────────── */
-
+  /* ── Modal Approve ───────────────────────────────────────────── */
   var approveOverlay = document.getElementById("approveOverlay");
   var btnCloseApprove = document.getElementById("btnCloseApproveModal");
   var btnCancelApprove = document.getElementById("btnCancelApprove");
@@ -126,8 +120,7 @@
   var approveSpin = document.getElementById("approveSpinner");
   var approveTargetId = null;
 
-  /* ── Referensi elemen — Modal Reject ────────────────────────── */
-
+  /* ── Modal Reject ────────────────────────────────────────────── */
   var rejectOverlay = document.getElementById("rejectOverlay");
   var btnCloseReject = document.getElementById("btnCloseRejectModal");
   var btnCancelReject = document.getElementById("btnCancelReject");
@@ -140,11 +133,8 @@
   var rejectTargetId = null;
 
   /* ── Tabs ────────────────────────────────────────────────────── */
-
   var myStatusTabs = document.getElementById("myStatusTabs");
   var reviewStatusTabs = document.getElementById("reviewStatusTabs");
-
-  /* ── Init: semua overlay dimulai tertutup ────────────────────── */
 
   [modalOverlay, cancelOverlay, approveOverlay, rejectOverlay].forEach(
     function (o) {
@@ -155,8 +145,6 @@
   /* ══════════════════════════════════════════════════════════════
      BAGIAN 1 — IZIN SAYA
      ══════════════════════════════════════════════════════════════ */
-
-  /* Buka/tutup modal pengajuan */
   function doOpenLeaveModal() {
     resetForm();
     openModal(modalOverlay);
@@ -174,7 +162,6 @@
       if (e.target === modalOverlay) doCloseLeaveModal();
     });
 
-  /* Buka/tutup modal batalkan */
   function doOpenCancelModal(id, typeName) {
     cancelTargetId = id;
     if (cancelTypeName) cancelTypeName.textContent = typeName;
@@ -194,7 +181,6 @@
       if (e.target === cancelOverlay) doCloseCancelModal();
     });
 
-  /* Escape key */
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (rejectOverlay && rejectOverlay.classList.contains("is-open"))
@@ -214,7 +200,8 @@
       if (typeError) typeError.hidden = true;
       if (extraOffInfo) extraOffInfo.hidden = this.value !== "extra_off";
       if (reasonHint)
-        reasonHint.textContent = this.value === "sick" ? "(opsional)" : "";
+        reasonHint.textContent =
+          this.value === "sick" ? I18N.mlOptional || "(opsional)" : "";
       recalcDuration();
     });
   });
@@ -224,7 +211,6 @@
     return checked ? checked.value : null;
   }
 
-  /* Kalkulasi durasi */
   function parseDateUTC(str) {
     if (!str) return NaN;
     var p = str.split("-");
@@ -239,7 +225,8 @@
       durSummary.hidden = true;
       return;
     }
-    durText.textContent = Math.round((e - s) / 86400000) + 1 + " hari";
+    durText.textContent =
+      Math.round((e - s) / 86400000) + 1 + " " + (I18N.mlDay || "hari");
     durSummary.hidden = false;
   }
 
@@ -259,7 +246,6 @@
     });
   }
 
-  /* Validasi form pengajuan */
   function validateForm() {
     var valid = true;
     if (!getSelectedType()) {
@@ -285,7 +271,6 @@
     return valid;
   }
 
-  /* Reset form */
   function resetForm() {
     typeRadios.forEach(function (r) {
       r.checked = false;
@@ -302,7 +287,6 @@
     setSubmitLoading(false);
   }
 
-  /* Loading state submit */
   function setSubmitLoading(on) {
     if (!btnSubmit) return;
     btnSubmit.disabled = on;
@@ -310,7 +294,6 @@
     if (submitSpin) submitSpin.hidden = !on;
   }
 
-  /* Submit → POST /manager/leaves */
   if (btnSubmit) {
     btnSubmit.addEventListener("click", function () {
       if (!validateForm()) return;
@@ -330,26 +313,34 @@
       })
         .then(function (res) {
           return res.json().then(function (d) {
-            return { ok: res.ok, d: d };
+            return { ok: res.ok, d };
           });
         })
         .then(function (r) {
           if (r.ok) {
             doCloseLeaveModal();
-            showToast(r.d.message || "Pengajuan berhasil dikirim.", "success");
+            showToast(
+              r.d.message ||
+                I18N.mlSubmitSuccess ||
+                "Pengajuan berhasil dikirim.",
+              "success",
+            );
             setTimeout(function () {
               location.reload();
             }, 900);
           } else {
-            showToast(r.d.message || "Terjadi kesalahan.", "danger");
+            showToast(
+              r.d.message || I18N.mlError || "Terjadi kesalahan.",
+              "danger",
+            );
             setSubmitLoading(false);
           }
         })
         .catch(function (err) {
           showToast(
             err && err.name === "AbortError"
-              ? "Permintaan timeout."
-              : "Gagal terhubung ke server.",
+              ? I18N.mlTimeout || "Permintaan timeout."
+              : I18N.mlConnFailed || "Gagal terhubung.",
             "danger",
           );
           setSubmitLoading(false);
@@ -357,7 +348,6 @@
     });
   }
 
-  /* Filter tabel riwayat saya */
   if (myStatusTabs) {
     myStatusTabs.addEventListener("click", function (e) {
       var tab = e.target.closest(".tab");
@@ -380,11 +370,13 @@
     });
   }
 
-  /* Batalkan izin saya */
   document.addEventListener("click", function (e) {
     var btn = e.target.closest(".btn-cancel-leave");
     if (!btn) return;
-    doOpenCancelModal(btn.dataset.id, btn.dataset.type || "izin");
+    doOpenCancelModal(
+      btn.dataset.id,
+      btn.dataset.type || I18N.mlDefaultType || "izin",
+    );
   });
 
   function setCancelLoading(on) {
@@ -404,26 +396,32 @@
       })
         .then(function (res) {
           return res.json().then(function (d) {
-            return { ok: res.ok, d: d };
+            return { ok: res.ok, d };
           });
         })
         .then(function (r) {
           if (r.ok) {
             doCloseCancelModal();
-            showToast(r.d.message || "Pengajuan dibatalkan.", "success");
+            showToast(
+              r.d.message || I18N.mlCancelSuccess || "Pengajuan dibatalkan.",
+              "success",
+            );
             setTimeout(function () {
               location.reload();
             }, 900);
           } else {
-            showToast(r.d.message || "Gagal membatalkan.", "danger");
+            showToast(
+              r.d.message || I18N.mlCancelFailed || "Gagal membatalkan.",
+              "danger",
+            );
             setCancelLoading(false);
           }
         })
         .catch(function (err) {
           showToast(
             err && err.name === "AbortError"
-              ? "Permintaan timeout."
-              : "Gagal terhubung.",
+              ? I18N.mlTimeout || "Permintaan timeout."
+              : I18N.mlConnFailed || "Gagal terhubung.",
             "danger",
           );
           setCancelLoading(false);
@@ -434,8 +432,6 @@
   /* ══════════════════════════════════════════════════════════════
      BAGIAN 2 — APPROVAL IZIN TIM
      ══════════════════════════════════════════════════════════════ */
-
-  /* Filter tabel review */
   if (reviewStatusTabs) {
     reviewStatusTabs.addEventListener("click", function (e) {
       var tab = e.target.closest(".tab");
@@ -455,7 +451,6 @@
     });
   }
 
-  /* Buka modal approve */
   function doOpenApproveModal(id, name) {
     approveTargetId = id;
     if (approveName) approveName.textContent = name;
@@ -477,7 +472,6 @@
       if (e.target === approveOverlay) doCloseApproveModal();
     });
 
-  /* Buka modal reject */
   function doOpenRejectModal(id, name) {
     rejectTargetId = id;
     if (rejectName) rejectName.textContent = name;
@@ -500,13 +494,12 @@
       if (e.target === rejectOverlay) doCloseRejectModal();
     });
 
-  /* Klik tombol Setuju / Tolak di tabel */
   document.addEventListener("click", function (e) {
     var approveBtn = e.target.closest(".btn-review-approve");
     if (approveBtn) {
       doOpenApproveModal(
         approveBtn.dataset.id,
-        approveBtn.dataset.name || "karyawan ini",
+        approveBtn.dataset.name || I18N.mlThisEmployee || "karyawan ini",
       );
       return;
     }
@@ -514,12 +507,11 @@
     if (rejectBtn) {
       doOpenRejectModal(
         rejectBtn.dataset.id,
-        rejectBtn.dataset.name || "karyawan ini",
+        rejectBtn.dataset.name || I18N.mlThisEmployee || "karyawan ini",
       );
     }
   });
 
-  /* Loading state approve */
   function setApproveLoading(on) {
     if (!btnConfirmApprove) return;
     btnConfirmApprove.disabled = on;
@@ -527,7 +519,6 @@
     if (approveSpin) approveSpin.hidden = !on;
   }
 
-  /* Konfirmasi approve → POST /manager/leaves/<id>/approve */
   if (btnConfirmApprove) {
     btnConfirmApprove.addEventListener("click", function () {
       if (!approveTargetId) return;
@@ -544,26 +535,32 @@
       })
         .then(function (res) {
           return res.json().then(function (d) {
-            return { ok: res.ok, d: d };
+            return { ok: res.ok, d };
           });
         })
         .then(function (r) {
           if (r.ok) {
             doCloseApproveModal();
-            showToast(r.d.message || "Pengajuan disetujui.", "success");
+            showToast(
+              r.d.message || I18N.mlApproveSuccess || "Pengajuan disetujui.",
+              "success",
+            );
             setTimeout(function () {
               location.reload();
             }, 900);
           } else {
-            showToast(r.d.message || "Gagal menyetujui.", "danger");
+            showToast(
+              r.d.message || I18N.mlApproveFailed || "Gagal menyetujui.",
+              "danger",
+            );
             setApproveLoading(false);
           }
         })
         .catch(function (err) {
           showToast(
             err && err.name === "AbortError"
-              ? "Permintaan timeout."
-              : "Gagal terhubung.",
+              ? I18N.mlTimeout || "Permintaan timeout."
+              : I18N.mlConnFailed || "Gagal terhubung.",
             "danger",
           );
           setApproveLoading(false);
@@ -571,7 +568,6 @@
     });
   }
 
-  /* Loading state reject */
   function setRejectLoading(on) {
     if (!btnConfirmReject) return;
     btnConfirmReject.disabled = on;
@@ -579,7 +575,6 @@
     if (rejectSpin) rejectSpin.hidden = !on;
   }
 
-  /* Konfirmasi reject → POST /manager/leaves/<id>/reject */
   if (btnConfirmReject) {
     btnConfirmReject.addEventListener("click", function () {
       if (!rejectTargetId) return;
@@ -596,30 +591,36 @@
           "Content-Type": "application/json",
           "X-CSRFToken": csrfToken(),
         },
-        body: JSON.stringify({ note: note }),
+        body: JSON.stringify({ note }),
       })
         .then(function (res) {
           return res.json().then(function (d) {
-            return { ok: res.ok, d: d };
+            return { ok: res.ok, d };
           });
         })
         .then(function (r) {
           if (r.ok) {
             doCloseRejectModal();
-            showToast(r.d.message || "Pengajuan ditolak.", "success");
+            showToast(
+              r.d.message || I18N.mlRejectSuccess || "Pengajuan ditolak.",
+              "success",
+            );
             setTimeout(function () {
               location.reload();
             }, 900);
           } else {
-            showToast(r.d.message || "Gagal menolak.", "danger");
+            showToast(
+              r.d.message || I18N.mlRejectFailed || "Gagal menolak.",
+              "danger",
+            );
             setRejectLoading(false);
           }
         })
         .catch(function (err) {
           showToast(
             err && err.name === "AbortError"
-              ? "Permintaan timeout."
-              : "Gagal terhubung.",
+              ? I18N.mlTimeout || "Permintaan timeout."
+              : I18N.mlConnFailed || "Gagal terhubung.",
             "danger",
           );
           setRejectLoading(false);
@@ -627,10 +628,7 @@
     });
   }
 
-  /* ══════════════════════════════════════════════════════════════
-     Toast
-     ══════════════════════════════════════════════════════════════ */
-
+  /* ── Toast ───────────────────────────────────────────────────── */
   function showToast(message, category) {
     var wrap = document.querySelector(".flash-wrap");
     if (!wrap) {
@@ -650,7 +648,7 @@
     msg.textContent = message;
     var close = document.createElement("button");
     close.className = "flash-close";
-    close.setAttribute("aria-label", "Tutup");
+    close.setAttribute("aria-label", I18N.mlClose || "Tutup");
     close.textContent = "\u00d7";
     close.addEventListener("click", function () {
       flash.remove();

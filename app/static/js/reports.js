@@ -1,22 +1,30 @@
 /**
  * reports.js — Laporan Kehadiran
  *
- * Fitur:
- *  1. Quick-range pills → date_from / date_to
- *  2. Validasi date_from ≤ date_to
- *  3. Log Per Karyawan — pagination 10 orang/hal, tabel detail tiap orang
- *  4. Search & filter status real-time (O(n) scan, tanpa DOM rebuild)
- *  5. Accordion per karyawan (buka/tutup tabel log)
- *  6. VIEW TOGGLE: Log (accordion per orang) ↔ Harian (tabel pivot tanggal × orang)
- *  7. EKSPOR CSV: pilihan format Log atau Harian
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   rptDays          : array 7 elemen ["Senin","Selasa",…,"Minggu"]
+ *   rptStatusPresent, rptStatusLate, rptStatusAbsent, rptStatusDayOff,
+ *   rptStatusExtraOff, rptStatusSick, rptStatusRemote
+ *   rptSrcGps, rptSrcCorrection, rptSrcManual
+ *   rptColDate, rptColDay, rptColCheckIn, rptColStatus, rptColCheckOut,
+ *   rptColDuration, rptColSource
+ *   rptNoLog, rptNoData, rptNoMatch
+ *   rptCount         (template: "{emp} karyawan · {total} log")
+ *   rptPagination    (template: "{start}–{end} dari {total} karyawan")
+ *   rptLogSubtitle, rptDailySubtitle
+ *   rptCsvHeaderNames  (array CSV header untuk format Log, 11 kolom)
+ *   rptCsvSummaryLabel ("RINGKASAN")
+ *   rptCsvFileLog, rptCsvFileDaily  (prefix nama file, tanpa tanggal/.csv)
  */
 
 (function () {
   "use strict";
 
+  const I18N = window.I18N || {};
+
   // ─── Konstanta ──────────────────────────────────────────────────────────────
   var PAGE_SIZE = 10;
-  var DAY_FULL = [
+  var DAY_FULL = I18N.rptDays || [
     "Senin",
     "Selasa",
     "Rabu",
@@ -25,14 +33,15 @@
     "Sabtu",
     "Minggu",
   ];
+
   var STATUS_LABEL = {
-    present: "Hadir",
-    late: "Terlambat",
-    absent: "Tidak Hadir",
-    day_off: "Libur",
-    extra_off: "Izin",
-    sick: "Sakit",
-    remote: "Remote",
+    present: I18N.rptStatusPresent || "Hadir",
+    late: I18N.rptStatusLate || "Terlambat",
+    absent: I18N.rptStatusAbsent || "Tidak Hadir",
+    day_off: I18N.rptStatusDayOff || "Libur",
+    extra_off: I18N.rptStatusExtraOff || "Izin",
+    sick: I18N.rptStatusSick || "Sakit",
+    remote: I18N.rptStatusRemote || "Remote",
   };
   var STATUS_CLS = {
     present: "s-present",
@@ -43,16 +52,20 @@
     sick: "s-sick",
     remote: "s-remote",
   };
-  var SOURCE_LABEL = { gps: "GPS", correction: "Koreksi", manual: "Manual" };
+  var SOURCE_LABEL = {
+    gps: I18N.rptSrcGps || "GPS",
+    correction: I18N.rptSrcCorrection || "Koreksi",
+    manual: I18N.rptSrcManual || "Manual",
+  };
 
   // ─── State ──────────────────────────────────────────────────────────────────
-  var allData = []; // [{id,name,dept,initials,stats,logs:[…]}]
-  var filtered = [];
-  var currentPage = 0;
-  var openCards = {};
-  var searchQ = "";
-  var filterSt = "";
-  var viewMode = "log"; // "log" | "daily"
+  var allData = [],
+    filtered = [],
+    currentPage = 0,
+    openCards = {};
+  var searchQ = "",
+    filterSt = "",
+    viewMode = "log";
 
   // ─── DOM refs ───────────────────────────────────────────────────────────────
   var elRoot = document.getElementById("log-list-root");
@@ -67,12 +80,8 @@
   var elSubtitle = document.getElementById("section-log-subtitle");
   var dateFrom = document.getElementById("dateFrom");
   var dateTo = document.getElementById("dateTo");
-
-  // View toggle buttons
   var btnViewLog = document.getElementById("btn-view-log");
   var btnViewDaily = document.getElementById("btn-view-daily");
-
-  // Export dropdown
   var btnExportTrigger = document.getElementById("btn-export-trigger");
   var elExportMenu = document.getElementById("export-menu");
   var btnExportLog = document.getElementById("btn-export-log");
@@ -94,7 +103,6 @@
     hideLoading();
     applyFilters();
   }
-
   function hideLoading() {
     if (elLoading) elLoading.hidden = true;
   }
@@ -134,37 +142,32 @@
         );
       return acc + emp.logs.length;
     }, 0);
-    elCount.textContent = filtered.length + " karyawan · " + total + " log";
+    elCount.textContent = (I18N.rptCount || "{emp} karyawan · {total} log")
+      .replace("{emp}", filtered.length)
+      .replace("{total}", total);
   }
 
-  // ─── Render dispatcher ──────────────────────────────────────────────────────
+  // ─── Render ─────────────────────────────────────────────────────────────────
   function renderPage() {
     if (!elRoot) return;
-    // Hapus konten lama
     var oldCards = elRoot.querySelectorAll(".log-emp-card, .daily-view-wrap");
     oldCards.forEach(function (c) {
       c.parentNode.removeChild(c);
     });
-
-    if (viewMode === "daily") {
-      renderDailyView();
-    } else {
-      renderLogView();
-    }
+    if (viewMode === "daily") renderDailyView();
+    else renderLogView();
   }
 
-  // ─── VIEW: Log (accordion per karyawan) ────────────────────────────────────
+  // ─── VIEW: Log ──────────────────────────────────────────────────────────────
   function renderLogView() {
     var start = currentPage * PAGE_SIZE;
     var slice = filtered.slice(start, start + PAGE_SIZE);
-
     if (filtered.length === 0) {
       showEmpty(true);
       updatePagination();
       return;
     }
     showEmpty(false);
-
     var frag = document.createDocumentFragment();
     slice.forEach(function (emp) {
       frag.appendChild(buildCard(emp));
@@ -178,7 +181,6 @@
     var card = el("div", {
       className: "log-emp-card" + (isOpen ? " is-open" : ""),
     });
-
     var header = el("button", {
       type: "button",
       className: "log-emp-header",
@@ -186,7 +188,6 @@
     });
     var avatar = el("div", { className: "log-avatar" });
     avatar.textContent = emp.initials;
-
     var info = el("div", { className: "log-emp-info" });
     var name = el("div", { className: "log-emp-name" });
     name.textContent = emp.name;
@@ -219,7 +220,6 @@
       : emp.logs.length;
     var logCount = el("span", { className: "log-entry-count" });
     logCount.textContent = logLen + " log";
-
     var chevron = el("span", {
       className: "log-chevron",
       "aria-hidden": "true",
@@ -261,13 +261,13 @@
     var thead = el("thead");
     var htr = el("tr");
     [
-      "Tanggal",
-      "Hari",
-      "Jam Masuk",
-      "Status",
-      "Jam Keluar",
-      "Durasi",
-      "Sumber",
+      I18N.rptColDate || "Tanggal",
+      I18N.rptColDay || "Hari",
+      I18N.rptColCheckIn || "Jam Masuk",
+      I18N.rptColStatus || "Status",
+      I18N.rptColCheckOut || "Jam Keluar",
+      I18N.rptColDuration || "Durasi",
+      I18N.rptColSource || "Sumber",
     ].forEach(function (h) {
       var th = el("th", { scope: "col" });
       th.textContent = h;
@@ -280,7 +280,7 @@
     if (!logs.length) {
       var noRow = el("tr");
       var noTd = el("td", { colSpan: "7", className: "log-table-empty" });
-      noTd.textContent = "Tidak ada log pada periode ini.";
+      noTd.textContent = I18N.rptNoLog || "Tidak ada log pada periode ini.";
       noRow.appendChild(noTd);
       tbody.appendChild(noRow);
     } else {
@@ -295,7 +295,6 @@
             d.getFullYear(),
           "log-td-date",
         );
-
         var dayTd = td(DAY_FULL[lg.dow] || "", "log-td-day");
 
         var ciTd = el("td", { className: "log-td-mono" });
@@ -336,7 +335,7 @@
         var srcTd = el("td", { className: "log-td-source" });
         if (lg.corrector) {
           var srcWrap = el("span", { className: "log-src-correction" });
-          srcWrap.textContent = "Koreksi";
+          srcWrap.textContent = SOURCE_LABEL.correction;
           var srcBy = el("span", { className: "log-src-by" });
           srcBy.textContent = lg.corrector;
           srcTd.appendChild(srcWrap);
@@ -345,7 +344,8 @@
           var srcSpan = el("span", {
             className: "log-src-" + (lg.source || "gps"),
           });
-          srcSpan.textContent = SOURCE_LABEL[lg.source] || lg.source || "GPS";
+          srcSpan.textContent =
+            SOURCE_LABEL[lg.source] || lg.source || SOURCE_LABEL.gps;
           srcTd.appendChild(srcSpan);
         }
 
@@ -364,7 +364,7 @@
     return wrap;
   }
 
-  // ─── VIEW: Harian (pivot tanggal × karyawan) ────────────────────────────────
+  // ─── VIEW: Harian ───────────────────────────────────────────────────────────
   function renderDailyView() {
     if (filtered.length === 0) {
       showEmpty(true);
@@ -373,7 +373,6 @@
     }
     showEmpty(false);
 
-    // Kumpulkan semua tanggal unik dari data yang terfilter, lalu urutkan
     var dateSet = {};
     filtered.forEach(function (emp) {
       var logs = filterSt
@@ -385,14 +384,10 @@
         dateSet[lg.date] = lg.dow;
       });
     });
-    var allDates = Object.keys(dateSet).sort(); // "YYYY-MM-DD"
-
-    // Toggle mode: Jam Masuk vs Status
-    var showTime = true; // default tampilkan jam masuk
+    var allDates = Object.keys(dateSet).sort();
+    var showTime = true;
 
     var wrap = el("div", { className: "daily-view-wrap" });
-
-    // ── Header toggle Jam Masuk / Status ──
     var dHeader = el("div", { className: "daily-view-header" });
     var toggleWrap = el("div", { className: "daily-mode-toggle" });
 
@@ -402,7 +397,8 @@
       "aria-pressed": "true",
     });
     btnTime.innerHTML =
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Jam Masuk';
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> ' +
+      (I18N.rptColCheckIn || "Jam Masuk");
 
     var btnStatus = el("button", {
       type: "button",
@@ -410,29 +406,26 @@
       "aria-pressed": "false",
     });
     btnStatus.innerHTML =
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Status';
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> ' +
+      (I18N.rptColStatus || "Status");
 
     toggleWrap.appendChild(btnTime);
     toggleWrap.appendChild(btnStatus);
     dHeader.appendChild(toggleWrap);
     wrap.appendChild(dHeader);
 
-    // Pagination — potong karyawan per halaman
     var start = currentPage * PAGE_SIZE;
     var empSlice = filtered.slice(start, start + PAGE_SIZE);
 
-    // ── Tabel pivot ──
     var tableWrap = el("div", { className: "daily-table-wrap" });
     var table = el("table", { className: "daily-table" });
-
-    // thead — kolom: Tanggal, Hari, [emp1, emp2, ...]
     var thead = el("thead");
     var htr = el("tr");
     var thDate = el("th", { className: "dt-th-fixed", scope: "col" });
-    thDate.textContent = "Tanggal";
+    thDate.textContent = I18N.rptColDate || "Tanggal";
     htr.appendChild(thDate);
     var thDay = el("th", { className: "dt-th-day", scope: "col" });
-    thDay.textContent = "Hari";
+    thDay.textContent = I18N.rptColDay || "Hari";
     htr.appendChild(thDay);
     empSlice.forEach(function (emp) {
       var th = el("th", { className: "dt-th-emp", scope: "col" });
@@ -447,14 +440,11 @@
     thead.appendChild(htr);
     table.appendChild(thead);
 
-    // tbody — satu baris per tanggal
     var tbody = el("tbody");
     allDates.forEach(function (dateStr) {
       var dow = dateSet[dateStr];
       var isWeekend = dow >= 5;
       var tr = el("tr", { className: isWeekend ? "dt-row-weekend" : "" });
-
-      // Tanggal
       var d = new Date(dateStr + "T00:00:00");
       var dateTd = el("td", { className: "dt-td-date" });
       dateTd.textContent =
@@ -464,13 +454,9 @@
         "/" +
         d.getFullYear();
       tr.appendChild(dateTd);
-
-      // Hari
       var dayTd = el("td", { className: "dt-td-day" });
       dayTd.textContent = DAY_FULL[dow] || "";
       tr.appendChild(dayTd);
-
-      // Sel per karyawan
       empSlice.forEach(function (emp) {
         var tdCell = el("td", { className: "dt-td-emp" });
         var lg = null;
@@ -481,17 +467,12 @@
           }
         }
         if (lg) {
-          if (showTime) {
-            renderDailyCellTime(tdCell, lg);
-          } else {
-            renderDailyCellStatus(tdCell, lg);
-          }
-        } else {
-          if (!isWeekend) {
-            var dash = el("span", { className: "dt-cell-none" });
-            dash.textContent = "—";
-            tdCell.appendChild(dash);
-          }
+          if (showTime) renderDailyCellTime(tdCell, lg);
+          else renderDailyCellStatus(tdCell, lg);
+        } else if (!isWeekend) {
+          var dash = el("span", { className: "dt-cell-none" });
+          dash.textContent = "—";
+          tdCell.appendChild(dash);
         }
         tr.appendChild(tdCell);
       });
@@ -503,7 +484,7 @@
         colSpan: String(empSlice.length + 2),
         className: "log-table-empty",
       });
-      noTd.textContent = "Tidak ada data pada periode ini.";
+      noTd.textContent = I18N.rptNoData || "Tidak ada data pada periode ini.";
       noRow.appendChild(noTd);
       tbody.appendChild(noRow);
     }
@@ -513,14 +494,12 @@
     elRoot.appendChild(wrap);
     updatePagination();
 
-    // Toggle event
     function switchMode(toTime) {
       showTime = toTime;
       btnTime.classList.toggle("dmt-active", toTime);
       btnStatus.classList.toggle("dmt-active", !toTime);
       btnTime.setAttribute("aria-pressed", toTime ? "true" : "false");
       btnStatus.setAttribute("aria-pressed", toTime ? "false" : "true");
-      // Re-render semua sel
       var cells = table.querySelectorAll("td.dt-td-emp");
       var rowIndex = 0,
         colIndex = 0;
@@ -611,8 +590,12 @@
     if (elPageInfo) {
       var start = currentPage * PAGE_SIZE + 1;
       var end = Math.min(start + PAGE_SIZE - 1, total);
-      elPageInfo.textContent =
-        start + "–" + end + " dari " + total + " karyawan";
+      elPageInfo.textContent = (
+        I18N.rptPagination || "{start}–{end} dari {total} karyawan"
+      )
+        .replace("{start}", start)
+        .replace("{end}", end)
+        .replace("{total}", total);
     }
     if (elPrev) elPrev.disabled = currentPage === 0;
     if (elNext) elNext.disabled = currentPage >= pages - 1;
@@ -626,7 +609,8 @@
           id: "log-empty-state",
           className: "log-empty-state",
         });
-        e.textContent = "Tidak ada karyawan yang cocok dengan filter.";
+        e.textContent =
+          I18N.rptNoMatch || "Tidak ada karyawan yang cocok dengan filter.";
         elRoot.appendChild(e);
       }
     } else {
@@ -634,9 +618,9 @@
     }
   }
 
-  // ─── Export CSV — Log format ─────────────────────────────────────────────────
+  // ─── Export CSV ─────────────────────────────────────────────────────────────
   function exportCSVLog() {
-    var headers = [
+    var headers = I18N.rptCsvHeadersLog || [
       "Nama",
       "Departemen",
       "Tanggal",
@@ -674,20 +658,21 @@
           STATUS_LABEL[lg.status] || lg.status,
           lg.check_out || "",
           lg.duration || "",
-          SOURCE_LABEL[lg.source] || lg.source || "GPS",
+          SOURCE_LABEL[lg.source] || lg.source || SOURCE_LABEL.gps,
           lg.corrector || "",
         ]);
       });
     });
     downloadCSV(
       rows,
-      "log_absensi_" + new Date().toISOString().slice(0, 10) + ".csv",
+      (I18N.rptCsvFileLog || "log_absensi") +
+        "_" +
+        new Date().toISOString().slice(0, 10) +
+        ".csv",
     );
   }
 
-  // ─── Export CSV — Harian format (pivot) ─────────────────────────────────────
   function exportCSVDaily() {
-    // Kumpulkan semua tanggal
     var dateSet = {};
     filtered.forEach(function (emp) {
       var logs = filterSt
@@ -700,9 +685,9 @@
       });
     });
     var allDates = Object.keys(dateSet).sort();
-
-    // Header: Tanggal, Hari, [nama karyawan …]
-    var headers = ["Tanggal", "Hari"].concat(
+    var colDate = I18N.rptColDate || "Tanggal";
+    var colDay = I18N.rptColDay || "Hari";
+    var headers = [colDate, colDay].concat(
       filtered.map(function (e) {
         return e.name;
       }),
@@ -727,7 +712,6 @@
           }
         }
         if (lg) {
-          // Tampilkan jam masuk jika ada, lalu status dalam kurung
           var cell = lg.check_in ? lg.check_in : "";
           if (lg.late_min > 0) cell += " (+" + lg.late_min + "m)";
           if (!lg.check_in) cell = STATUS_LABEL[lg.status] || lg.status;
@@ -739,25 +723,26 @@
       rows.push(row);
     });
 
-    // Baris summary per karyawan
-    rows.push([]); // baris kosong
-    var sumRow = ["RINGKASAN", ""];
+    rows.push([]);
+    var sumRow = [I18N.rptCsvSummaryLabel || "RINGKASAN", ""];
     filtered.forEach(function (emp) {
-      var stats = emp.stats;
+      var s = emp.stats;
       sumRow.push(
         "H:" +
-          (stats.present || 0) +
+          (s.present || 0) +
           " TL:" +
-          (stats.late || 0) +
+          (s.late || 0) +
           " AB:" +
-          (stats.absent || 0),
+          (s.absent || 0),
       );
     });
     rows.push(sumRow);
-
     downloadCSV(
       rows,
-      "absensi_harian_" + new Date().toISOString().slice(0, 10) + ".csv",
+      (I18N.rptCsvFileDaily || "absensi_harian") +
+        "_" +
+        new Date().toISOString().slice(0, 10) +
+        ".csv",
     );
   }
 
@@ -817,7 +802,7 @@
       default:
         return null;
     }
-    return { from: from, to: to };
+    return { from, to };
   }
 
   // ─── DOM helpers ────────────────────────────────────────────────────────────
@@ -879,7 +864,6 @@
     });
   }
 
-  // View toggle
   if (btnViewLog) {
     btnViewLog.addEventListener("click", function () {
       if (viewMode === "log") return;
@@ -890,6 +874,7 @@
       btnViewDaily.setAttribute("aria-pressed", "false");
       if (elSubtitle)
         elSubtitle.textContent =
+          I18N.rptLogSubtitle ||
           "Rincian harian: jam masuk, keluar, durasi, sumber data";
       currentPage = 0;
       renderPage();
@@ -906,6 +891,7 @@
       btnViewLog.setAttribute("aria-pressed", "false");
       if (elSubtitle)
         elSubtitle.textContent =
+          I18N.rptDailySubtitle ||
           "Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari";
       currentPage = 0;
       renderPage();
@@ -913,7 +899,6 @@
     });
   }
 
-  // Export dropdown
   if (btnExportTrigger) {
     btnExportTrigger.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -947,7 +932,6 @@
     if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  // Quick-range pills
   document.querySelectorAll(".qr-pill").forEach(function (pill) {
     pill.addEventListener("click", function () {
       var r = calcRange(this.dataset.range);
@@ -969,7 +953,6 @@
     });
   }
 
-  // ─── Init ───────────────────────────────────────────────────────────────────
   if (window.requestIdleCallback) requestIdleCallback(loadData);
   else setTimeout(loadData, 0);
 })();

@@ -1,5 +1,5 @@
-{% extends "base.html" %} {% block title %}Koreksi Absensi{% endblock %} {%
-block head %}
+{% extends "base.html" %} {% block title %}{{ _('Koreksi Absensi') }}{% endblock
+%} {% block head %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/corrections.css') }}"
@@ -8,8 +8,8 @@ block head %}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
-      <div class="page-header-sub">Manajemen</div>
-      <div class="page-header-name">Koreksi Absensi</div>
+      <div class="page-header-sub">{{ _('Manajemen') }}</div>
+      <div class="page-header-name">{{ _('Koreksi Absensi') }}</div>
     </div>
     <div class="page-header-right">
       <button class="btn-corr-add" id="btnOpenCorr">
@@ -26,14 +26,13 @@ block head %}
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
-        <span>Koreksi Baru</span>
+        <span>{{ _('Koreksi Baru') }}</span>
       </button>
     </div>
   </div>
 </div>
 
 <div class="container">
-  <!-- ── Filter bar ─────────────────────────────────────── -->
   <div class="corr-filter-bar">
     <div class="corr-search-wrap">
       <svg
@@ -53,45 +52,47 @@ block head %}
         type="text"
         id="corrSearch"
         class="corr-search-input"
-        placeholder="Cari nama karyawan…"
+        placeholder="{{ _('Cari nama karyawan…') }}"
         autocomplete="off"
       />
     </div>
     <select id="corrStatusFilter" class="corr-select form-input form-select">
-      <option value="">Semua Status</option>
-      <option value="present">Hadir</option>
-      <option value="late">Terlambat</option>
-      <option value="absent">Tidak Hadir</option>
-      <option value="sick">Sakit</option>
-      <option value="day_off">Libur</option>
-      <option value="extra_off">Izin</option>
-      <option value="remote">Remote</option>
+      <option value="">{{ _('Semua Status') }}</option>
+      <option value="present">{{ _('Hadir') }}</option>
+      <option value="late">{{ _('Terlambat') }}</option>
+      <option value="absent">{{ _('Tidak Hadir') }}</option>
+      <option value="sick">{{ _('Sakit') }}</option>
+      <option value="day_off">{{ _('Libur') }}</option>
+      <option value="extra_off">{{ _('Izin') }}</option>
+      <option value="remote">{{ _('Remote') }}</option>
     </select>
   </div>
 
-  <!-- ── Riwayat koreksi ────────────────────────────────── -->
   <div class="corr-table-card">
     <div class="corr-table-header">
-      <span class="corr-table-title">Riwayat Koreksi</span>
+      <span class="corr-table-title">{{ _('Riwayat Koreksi') }}</span>
       <span class="corr-count" id="corrCount"
-        >{{ corrections|length }} entri</span
+        >{{ corrections|length }} {{ _('entri') }}</span
       >
     </div>
     <div class="table-wrap">
       <table class="corr-table" id="corrTable">
         <thead>
           <tr>
-            <th>Karyawan</th>
-            <th>Tanggal</th>
-            <th class="th-hide-sm">Sebelum</th>
-            <th class="th-hide-sm">Sesudah</th>
-            <th>Status</th>
-            <th>Oleh</th>
-            <th class="th-action">Detail</th>
+            <th>{{ _('Karyawan') }}</th>
+            <th>{{ _('Tanggal') }}</th>
+            <th class="th-hide-sm">{{ _('Sebelum') }}</th>
+            <th class="th-hide-sm">{{ _('Sesudah') }}</th>
+            <th>{{ _('Status') }}</th>
+            <th>{{ _('Oleh') }}</th>
+            <th class="th-action">{{ _('Detail') }}</th>
           </tr>
         </thead>
         <tbody id="corrBody">
-          {% if corrections %} {% for c in corrections %}
+          {% set STATUS_MAP = { 'present': _('Hadir'), 'late': _('Terlambat'),
+          'absent': _('Absen'), 'sick': _('Sakit'), 'day_off': _('Libur'),
+          'extra_off': _('Izin'), 'remote': _('Remote') } %} {% if corrections
+          %} {% for c in corrections %}
           <tr
             data-name="{{ c.attendance_log.user.full_name | lower }}"
             data-status="{{ c.new_status or c.attendance_log.status }}"
@@ -124,9 +125,7 @@ block head %}
                 {% if c.old_status %}
                 <span
                   class="status-pill pill-{{ c.old_status | replace('_','-') }}"
-                  >{{
-                  {'present':'Hadir','late':'Terlambat','absent':'Absen','sick':'Sakit','day_off':'Libur','extra_off':'Izin','remote':'Remote'}.get(c.old_status,
-                  c.old_status) }}</span
+                  >{{ STATUS_MAP.get(c.old_status, c.old_status) }}</span
                 >
                 {% endif %}
               </div>
@@ -141,9 +140,7 @@ block head %}
                 {% if c.new_status %}
                 <span
                   class="status-pill pill-{{ c.new_status | replace('_','-') }}"
-                  >{{
-                  {'present':'Hadir','late':'Terlambat','absent':'Absen','sick':'Sakit','day_off':'Libur','extra_off':'Izin','remote':'Remote'}.get(c.new_status,
-                  c.new_status) }}</span
+                  >{{ STATUS_MAP.get(c.new_status, c.new_status) }}</span
                 >
                 {% endif %}
               </div>
@@ -151,9 +148,7 @@ block head %}
             <td>
               {% set st = c.new_status or c.attendance_log.status %}
               <span class="status-pill pill-{{ st | replace('_','-') }}"
-                >{{
-                {'present':'Hadir','late':'Terlambat','absent':'Absen','sick':'Sakit','day_off':'Libur','extra_off':'Izin','remote':'Remote'}.get(st,
-                st) }}</span
+                >{{ STATUS_MAP.get(st, st) }}</span
               >
             </td>
             <td class="mgr-td-muted">{{ c.corrector.full_name.split()[0] }}</td>
@@ -171,7 +166,7 @@ block head %}
                 data-new-in="{{ c.new_check_in_at | format_time }}"
                 data-new-out="{{ c.new_check_out_at | format_time }}"
                 data-new-status="{{ c.new_status or '—' }}"
-                title="Lihat detail"
+                title="{{ _('Lihat detail') }}"
               >
                 <svg
                   width="13"
@@ -186,7 +181,7 @@ block head %}
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
-                <span>Detail</span>
+                <span>{{ _('Detail') }}</span>
               </button>
             </td>
           </tr>
@@ -212,7 +207,7 @@ block head %}
                     d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
                   />
                 </svg>
-                Belum ada riwayat koreksi.
+                {{ _('Belum ada riwayat koreksi.') }}
               </div>
             </td>
           </tr>
@@ -221,14 +216,12 @@ block head %}
       </table>
     </div>
     <div id="noResults" class="corr-empty" style="display: none">
-      Tidak ada hasil yang cocok.
+      {{ _('Tidak ada hasil yang cocok.') }}
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════
-     MODAL: Koreksi Baru
-════════════════════════════════════════════ -->
+<!-- MODAL: Koreksi Baru -->
 <div
   class="modal-overlay"
   id="modalCorr"
@@ -238,22 +231,27 @@ block head %}
 >
   <div class="modal-box">
     <div class="modal-header">
-      <span class="modal-title" id="modalCorrTitle">Koreksi Absensi</span>
-      <button class="modal-close" id="btnCloseCorr" aria-label="Tutup">
+      <span class="modal-title" id="modalCorrTitle"
+        >{{ _('Koreksi Absensi') }}</span
+      >
+      <button
+        class="modal-close"
+        id="btnCloseCorr"
+        aria-label="{{ _('Tutup') }}"
+      >
         &times;
       </button>
     </div>
-
     <div class="modal-body">
-      <!-- STEP 1: Pilih karyawan & tanggal -->
+      <!-- STEP 1 -->
       <div id="step1">
         <div class="form-grid">
           <div class="form-group form-full">
             <label class="form-label" for="corrEmployee"
-              >Karyawan <span class="req">*</span></label
+              >{{ _('Karyawan') }} <span class="req">*</span></label
             >
             <select id="corrEmployee" class="form-input form-select">
-              <option value="">— Pilih karyawan —</option>
+              <option value="">— {{ _('Pilih karyawan') }} —</option>
               {% for emp in employees %}
               <option value="{{ emp.id }}">
                 {{ emp.full_name }}{% if emp.department %} · {{ emp.department
@@ -264,7 +262,7 @@ block head %}
           </div>
           <div class="form-group form-full">
             <label class="form-label" for="corrDate"
-              >Tanggal Absensi <span class="req">*</span></label
+              >{{ _('Tanggal Absensi') }} <span class="req">*</span></label
             >
             <input
               type="date"
@@ -290,34 +288,32 @@ block head %}
               d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
             />
           </svg>
-          Cari Data Absensi
+          {{ _('Cari Data Absensi') }}
         </button>
       </div>
 
       <!-- STEP 2A: Koreksi log yang sudah ada -->
       <div id="step2" style="display: none">
         <div class="corr-preview-card">
-          <div class="corr-preview-label">Data saat ini</div>
+          <div class="corr-preview-label">{{ _('Data saat ini') }}</div>
           <div class="corr-preview-row">
             <div class="corr-preview-item">
-              <span class="corr-preview-key">Check-in</span>
-              <span class="corr-preview-val" id="previewIn">—</span>
+              <span class="corr-preview-key">Check-in</span
+              ><span class="corr-preview-val" id="previewIn">—</span>
             </div>
             <div class="corr-preview-divider"></div>
             <div class="corr-preview-item">
-              <span class="corr-preview-key">Check-out</span>
-              <span class="corr-preview-val" id="previewOut">—</span>
+              <span class="corr-preview-key">Check-out</span
+              ><span class="corr-preview-val" id="previewOut">—</span>
             </div>
             <div class="corr-preview-divider"></div>
             <div class="corr-preview-item">
-              <span class="corr-preview-key">Status</span>
-              <span class="corr-preview-val" id="previewStatus">—</span>
+              <span class="corr-preview-key">{{ _('Status') }}</span
+              ><span class="corr-preview-val" id="previewStatus">—</span>
             </div>
           </div>
         </div>
-
         <input type="hidden" id="corrAttendanceId" />
-
         <div class="corr-office-info" id="officeInfo" style="display: none">
           <svg
             width="13"
@@ -335,37 +331,44 @@ block head %}
           </svg>
           <span id="officeInfoText"></span>
         </div>
-
         <div class="form-grid mt-2">
           <div class="form-group">
-            <label class="form-label" for="corrNewIn">Check-in Baru</label>
+            <label class="form-label" for="corrNewIn"
+              >{{ _('Check-in Baru') }}</label
+            >
             <input type="time" id="corrNewIn" class="form-input" />
-            <span class="form-hint">Kosongkan jika tidak diubah</span>
+            <span class="form-hint"
+              >{{ _('Kosongkan jika tidak diubah') }}</span
+            >
           </div>
           <div class="form-group">
-            <label class="form-label" for="corrNewOut">Check-out Baru</label>
+            <label class="form-label" for="corrNewOut"
+              >{{ _('Check-out Baru') }}</label
+            >
             <input type="time" id="corrNewOut" class="form-input" />
-            <span class="form-hint">Kosongkan jika tidak diubah</span>
+            <span class="form-hint"
+              >{{ _('Kosongkan jika tidak diubah') }}</span
+            >
           </div>
           <div class="form-group form-full">
             <label class="form-label" for="corrNewStatus">
-              Status Baru
+              {{ _('Status Baru') }}
               <span
                 class="corr-auto-badge"
                 id="autoStatusBadge"
                 style="display: none"
-                >otomatis</span
+                >{{ _('otomatis') }}</span
               >
             </label>
             <select id="corrNewStatus" class="form-input form-select">
-              <option value="">— Tidak diubah —</option>
-              <option value="present">Hadir</option>
-              <option value="late">Terlambat</option>
-              <option value="absent">Tidak Hadir</option>
-              <option value="sick">Sakit</option>
-              <option value="day_off">Libur</option>
-              <option value="extra_off">Izin</option>
-              <option value="remote">Remote</option>
+              <option value="">— {{ _('Tidak diubah') }} —</option>
+              <option value="present">{{ _('Hadir') }}</option>
+              <option value="late">{{ _('Terlambat') }}</option>
+              <option value="absent">{{ _('Tidak Hadir') }}</option>
+              <option value="sick">{{ _('Sakit') }}</option>
+              <option value="day_off">{{ _('Libur') }}</option>
+              <option value="extra_off">{{ _('Izin') }}</option>
+              <option value="remote">{{ _('Remote') }}</option>
             </select>
             <span
               class="form-hint"
@@ -375,13 +378,13 @@ block head %}
           </div>
           <div class="form-group form-full">
             <label class="form-label" for="corrReason"
-              >Alasan Koreksi <span class="req">*</span></label
+              >{{ _('Alasan Koreksi') }} <span class="req">*</span></label
             >
             <textarea
               id="corrReason"
               class="form-input"
               rows="3"
-              placeholder="Jelaskan alasan koreksi ini…"
+              placeholder="{{ _('Jelaskan alasan koreksi ini…') }}"
               style="resize: vertical; min-height: 72px"
             ></textarea>
           </div>
@@ -389,7 +392,7 @@ block head %}
         <div class="form-error" id="corrError" style="display: none"></div>
       </div>
 
-      <!-- STEP 2B: Buat absensi baru (tidak ada data) -->
+      <!-- STEP 2B: Buat absensi baru -->
       <div id="step2b" style="display: none">
         <div class="notice notice-warning" style="margin-bottom: 1rem">
           <svg
@@ -408,11 +411,11 @@ block head %}
             <line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
           <span
-            >Karyawan ini tidak memiliki data absensi pada tanggal tersebut. Isi
-            formulir di bawah untuk membuat catatan kehadiran manual.</span
+            >{{ _('Karyawan ini tidak memiliki data absensi pada tanggal
+            tersebut. Isi formulir di bawah untuk membuat catatan kehadiran
+            manual.') }}</span
           >
         </div>
-
         <div class="corr-office-info" id="officeInfoB" style="display: none">
           <svg
             width="13"
@@ -430,7 +433,6 @@ block head %}
           </svg>
           <span id="officeInfoTextB"></span>
         </div>
-
         <div class="form-grid mt-2">
           <div class="form-group">
             <label class="form-label" for="newLogIn"
@@ -441,26 +443,28 @@ block head %}
           <div class="form-group">
             <label class="form-label" for="newLogOut">Check-out</label>
             <input type="time" id="newLogOut" class="form-input" />
-            <span class="form-hint">Kosongkan jika belum check-out</span>
+            <span class="form-hint"
+              >{{ _('Kosongkan jika belum check-out') }}</span
+            >
           </div>
           <div class="form-group form-full">
             <label class="form-label" for="newLogStatus">
-              Status
+              {{ _('Status') }}
               <span
                 class="corr-auto-badge"
                 id="autoStatusBadgeB"
                 style="display: none"
-                >otomatis</span
+                >{{ _('otomatis') }}</span
               >
             </label>
             <select id="newLogStatus" class="form-input form-select">
-              <option value="present">Hadir</option>
-              <option value="late">Terlambat</option>
-              <option value="absent">Tidak Hadir</option>
-              <option value="sick">Sakit</option>
-              <option value="day_off">Libur</option>
-              <option value="extra_off">Izin</option>
-              <option value="remote">Remote</option>
+              <option value="present">{{ _('Hadir') }}</option>
+              <option value="late">{{ _('Terlambat') }}</option>
+              <option value="absent">{{ _('Tidak Hadir') }}</option>
+              <option value="sick">{{ _('Sakit') }}</option>
+              <option value="day_off">{{ _('Libur') }}</option>
+              <option value="extra_off">{{ _('Izin') }}</option>
+              <option value="remote">{{ _('Remote') }}</option>
             </select>
             <span
               class="form-hint"
@@ -470,13 +474,13 @@ block head %}
           </div>
           <div class="form-group form-full">
             <label class="form-label" for="newLogReason"
-              >Alasan / Keterangan <span class="req">*</span></label
+              >{{ _('Alasan / Keterangan') }} <span class="req">*</span></label
             >
             <textarea
               id="newLogReason"
               class="form-input"
               rows="3"
-              placeholder="Contoh: karyawan lupa check-in, telah hadir secara fisik…"
+              placeholder="{{ _('Contoh: karyawan lupa check-in, telah hadir secara fisik…') }}"
               style="resize: vertical; min-height: 72px"
             ></textarea>
           </div>
@@ -484,7 +488,6 @@ block head %}
         <div class="form-error" id="newLogError" style="display: none"></div>
       </div>
 
-      <!-- Error global (misal karyawan tidak punya kantor) -->
       <div
         id="notFoundNotice"
         class="notice notice-warning mt-2"
@@ -504,13 +507,14 @@ block head %}
           <line x1="12" y1="8" x2="12" y2="12" />
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
-        <span id="notFoundMsg">Terjadi kesalahan.</span>
+        <span id="notFoundMsg">{{ _('Terjadi kesalahan.') }}</span>
       </div>
     </div>
-    <!-- /modal-body -->
 
     <div class="modal-footer">
-      <button class="btn-modal-cancel" id="btnCancelCorr">Batal</button>
+      <button class="btn-modal-cancel" id="btnCancelCorr">
+        {{ _('Batal') }}
+      </button>
       <button
         class="btn-modal-submit"
         id="btnSubmitCorr"
@@ -532,7 +536,7 @@ block head %}
             d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
           />
         </svg>
-        Simpan Koreksi
+        {{ _('Simpan Koreksi') }}
       </button>
       <button
         class="btn-modal-submit btn-submit-add"
@@ -555,15 +559,13 @@ block head %}
             d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
           />
         </svg>
-        Buat Absensi Manual
+        {{ _('Buat Absensi Manual') }}
       </button>
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════
-     MODAL: Detail Koreksi
-════════════════════════════════════════════ -->
+<!-- MODAL: Detail Koreksi -->
 <div
   class="modal-overlay"
   id="modalDetail"
@@ -573,33 +575,39 @@ block head %}
 >
   <div class="modal-box modal-box-sm">
     <div class="modal-header">
-      <span class="modal-title" id="modalDetailTitle">Detail Koreksi</span>
-      <button class="modal-close" id="btnCloseDetail" aria-label="Tutup">
+      <span class="modal-title" id="modalDetailTitle"
+        >{{ _('Detail Koreksi') }}</span
+      >
+      <button
+        class="modal-close"
+        id="btnCloseDetail"
+        aria-label="{{ _('Tutup') }}"
+      >
         &times;
       </button>
     </div>
     <div class="modal-body">
       <div class="corr-detail-meta">
         <div class="corr-detail-row">
-          <span class="corr-detail-key">Karyawan</span
+          <span class="corr-detail-key">{{ _('Karyawan') }}</span
           ><span class="corr-detail-val" id="detEmployee">—</span>
         </div>
         <div class="corr-detail-row">
-          <span class="corr-detail-key">Tanggal</span
+          <span class="corr-detail-key">{{ _('Tanggal') }}</span
           ><span class="corr-detail-val" id="detDate">—</span>
         </div>
         <div class="corr-detail-row">
-          <span class="corr-detail-key">Dikoreksi oleh</span
+          <span class="corr-detail-key">{{ _('Dikoreksi oleh') }}</span
           ><span class="corr-detail-val" id="detCorrector">—</span>
         </div>
         <div class="corr-detail-row">
-          <span class="corr-detail-key">Waktu koreksi</span
+          <span class="corr-detail-key">{{ _('Waktu koreksi') }}</span
           ><span class="corr-detail-val" id="detCreated">—</span>
         </div>
       </div>
       <div class="corr-diff-block">
         <div class="corr-diff-col corr-diff-old">
-          <div class="corr-diff-head">Sebelum</div>
+          <div class="corr-diff-head">{{ _('Sebelum') }}</div>
           <div class="corr-diff-row">
             <span class="corr-diff-key">Check-in</span
             ><span class="corr-diff-val" id="detOldIn">—</span>
@@ -609,7 +617,7 @@ block head %}
             ><span class="corr-diff-val" id="detOldOut">—</span>
           </div>
           <div class="corr-diff-row">
-            <span class="corr-diff-key">Status</span
+            <span class="corr-diff-key">{{ _('Status') }}</span
             ><span class="corr-diff-val" id="detOldStatus">—</span>
           </div>
         </div>
@@ -629,7 +637,7 @@ block head %}
           </svg>
         </div>
         <div class="corr-diff-col corr-diff-new">
-          <div class="corr-diff-head">Sesudah</div>
+          <div class="corr-diff-head">{{ _('Sesudah') }}</div>
           <div class="corr-diff-row">
             <span class="corr-diff-key">Check-in</span
             ><span class="corr-diff-val" id="detNewIn">—</span>
@@ -639,22 +647,50 @@ block head %}
             ><span class="corr-diff-val" id="detNewOut">—</span>
           </div>
           <div class="corr-diff-row">
-            <span class="corr-diff-key">Status</span
+            <span class="corr-diff-key">{{ _('Status') }}</span
             ><span class="corr-diff-val" id="detNewStatus">—</span>
           </div>
         </div>
       </div>
       <div class="corr-reason-block">
-        <div class="corr-reason-label">Alasan Koreksi</div>
+        <div class="corr-reason-label">{{ _('Alasan Koreksi') }}</div>
         <div class="corr-reason-text" id="detReason">—</div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn-modal-cancel" id="btnCloseDetail2">Tutup</button>
+      <button class="btn-modal-cancel" id="btnCloseDetail2">
+        {{ _('Tutup') }}
+      </button>
     </div>
   </div>
 </div>
 
 {% endblock %} {% block scripts %}
+<script>
+  const I18N = {
+    corrStatusPresent  : "{{ _('Hadir') }}",
+    corrStatusLate     : "{{ _('Terlambat') }}",
+    corrStatusAbsent   : "{{ _('Tidak Hadir') }}",
+    corrStatusSick     : "{{ _('Sakit') }}",
+    corrStatusDayOff   : "{{ _('Libur') }}",
+    corrStatusExtraOff : "{{ _('Izin') }}",
+    corrStatusRemote   : "{{ _('Remote') }}",
+    corrError          : "{{ _('Terjadi kesalahan.') }}",
+    corrFetchFailed    : "{{ _('Gagal mengambil data. Periksa koneksi Anda.') }}",
+    corrSubmitFailed   : "{{ _('Gagal mengirim. Periksa koneksi Anda.') }}",
+    {#
+       Template: {start} = jam kerja (mis. "08.00"), {tol} = menit toleransi
+    #}
+    corrOfficeHoursLabel : "{{ _('Jam kerja kantor: {start} — toleransi telat {tol} menit') }}",
+    corrAutoStatus       : "{{ _('Status dihitung otomatis') }}",
+    corrLateSuffix       : "{{ _('(terlambat dari jam {start} + {tol}m toleransi)') }}",
+    corrOnTimeSuffix     : "{{ _('(tepat waktu, masuk sebelum {start} + {tol}m)') }}",
+    corrRequiredFields   : "{{ _('Karyawan, tanggal, jam check-in, dan alasan wajib diisi.') }}",
+    {#
+       Template: {n} = jumlah entri
+    #}
+    corrEntries          : "{{ _('Menampilkan {n} entri') }}",
+  };
+</script>
 <script src="{{ url_for('static', filename='js/corrections.js') }}"></script>
 {% endblock %}

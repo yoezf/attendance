@@ -1,16 +1,17 @@
-{% extends "base.html" %} {% block title %}Pengajuan Izin — Absensi{% endblock
-%} {% block head %}
+{% extends "base.html" %} {% block title %}{{ _('Pengajuan Izin') }} — {{
+_('Absensi') }}{% endblock %} {% block head %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/leave.css') }}"
 />
 {% endblock %} {% block content %}
 <div class="leave-page">
-  <!-- ── Header ──────────────────────────────────────────────── -->
   <div class="page-header">
     <div>
-      <h1 class="page-title">Pengajuan Izin</h1>
-      <p class="page-sub">Ajukan libur mingguan, izin tambahan atau sakit</p>
+      <h1 class="page-title">{{ _('Pengajuan Izin') }}</h1>
+      <p class="page-sub">
+        {{ _('Ajukan libur mingguan, izin tambahan atau sakit') }}
+      </p>
     </div>
     <button class="btn btn-primary" id="btnOpenModal" aria-haspopup="dialog">
       <svg
@@ -26,11 +27,10 @@
         <line x1="12" y1="5" x2="12" y2="19" />
         <line x1="5" y1="12" x2="19" y2="12" />
       </svg>
-      Ajukan Izin
+      {{ _('Ajukan Izin') }}
     </button>
   </div>
 
-  <!-- ── Info jenis izin ─────────────────────────────────────── -->
   <div class="leave-types-grid">
     <div class="leave-type-card leave-type-dayoff">
       <div class="leave-type-icon">
@@ -49,8 +49,10 @@
         </svg>
       </div>
       <div>
-        <div class="leave-type-name">Libur Mingguan</div>
-        <div class="leave-type-desc">Menggeser hari libur ke hari lain</div>
+        <div class="leave-type-name">{{ _('Libur Mingguan') }}</div>
+        <div class="leave-type-desc">
+          {{ _('Menggeser hari libur ke hari lain') }}
+        </div>
       </div>
     </div>
     <div class="leave-type-card leave-type-extraoff">
@@ -69,8 +71,8 @@
         </svg>
       </div>
       <div>
-        <div class="leave-type-name">Izin Tambahan</div>
-        <div class="leave-type-desc">Butuh persetujuan manajer</div>
+        <div class="leave-type-name">{{ _('Izin Tambahan') }}</div>
+        <div class="leave-type-desc">{{ _('Butuh persetujuan manajer') }}</div>
       </div>
     </div>
     <div class="leave-type-card leave-type-sick">
@@ -87,16 +89,17 @@
         </svg>
       </div>
       <div>
-        <div class="leave-type-name">Sakit</div>
-        <div class="leave-type-desc">Surat sakit perlu dikirim ke Manajer</div>
+        <div class="leave-type-name">{{ _('Sakit') }}</div>
+        <div class="leave-type-desc">
+          {{ _('Surat sakit perlu dikirim ke Manajer') }}
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- ── Riwayat pengajuan ───────────────────────────────────── -->
   <div class="table-card">
     <div class="table-card-header">
-      <h2 class="section-title">Riwayat Pengajuan</h2>
+      <h2 class="section-title">{{ _('Riwayat Pengajuan') }}</h2>
       <div class="tabs" id="statusTabs" role="tablist">
         <button
           class="tab active"
@@ -104,7 +107,7 @@
           role="tab"
           aria-selected="true"
         >
-          Semua
+          {{ _('Semua') }}
         </button>
         <button
           class="tab"
@@ -112,7 +115,7 @@
           role="tab"
           aria-selected="false"
         >
-          Menunggu
+          {{ _('Menunggu') }}
         </button>
         <button
           class="tab"
@@ -120,7 +123,7 @@
           role="tab"
           aria-selected="false"
         >
-          Disetujui
+          {{ _('Disetujui') }}
         </button>
         <button
           class="tab"
@@ -128,7 +131,7 @@
           role="tab"
           aria-selected="false"
         >
-          Ditolak
+          {{ _('Ditolak') }}
         </button>
       </div>
     </div>
@@ -138,12 +141,12 @@
       <table class="leave-table" id="leaveTable">
         <thead>
           <tr>
-            <th>Jenis</th>
-            <th>Tanggal</th>
-            <th>Durasi</th>
-            <th>Alasan</th>
-            <th>Status</th>
-            <th>Catatan Manajer</th>
+            <th>{{ _('Jenis') }}</th>
+            <th>{{ _('Tanggal') }}</th>
+            <th>{{ _('Durasi') }}</th>
+            <th>{{ _('Alasan') }}</th>
+            <th>{{ _('Status') }}</th>
+            <th>{{ _('Catatan Manajer') }}</th>
             <th></th>
           </tr>
         </thead>
@@ -154,8 +157,9 @@
               <span
                 class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
               >
-                {% if req.leave_type == 'day_off' %}Libur {% elif req.leave_type
-                == 'extra_off' %}Izin Tambahan {% else %}Sakit{% endif %}
+                {% if req.leave_type == 'day_off' %}{{ _('Libur') }} {% elif
+                req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }} {% else
+                %}{{ _('Sakit') }}{% endif %}
               </span>
             </td>
             <td>
@@ -167,34 +171,37 @@
               </span>
             </td>
             <td>
-              <span class="duration-badge">{{ req.total_days }} hari</span>
+              <span class="duration-badge"
+                >{{ req.total_days }} {{ _('hari') }}</span
+              >
             </td>
             <td class="reason-cell">
-              {% if req.reason %} {{ req.reason }} {% else %}
-              <span class="text-muted">—</span>
-              {% endif %}
+              {% if req.reason %}{{ req.reason }}{% else %}<span
+                class="text-muted"
+                >—</span
+              >{% endif %}
             </td>
             <td>
               <span class="badge badge-{{ req.status }}">
-                {% if req.status == 'pending' %}Menunggu {% elif req.status ==
-                'approved' %}Disetujui {% elif req.status == 'rejected'
-                %}Ditolak {% else %}Dibatalkan{% endif %}
+                {% if req.status == 'pending' %}{{ _('Menunggu') }} {% elif
+                req.status == 'approved' %}{{ _('Disetujui') }} {% elif
+                req.status == 'rejected' %}{{ _('Ditolak') }} {% else %}{{
+                _('Dibatalkan') }}{% endif %}
               </span>
             </td>
             <td class="manager-note-cell">
-              {% if req.manager_note %}
-              <span class="manager-note">{{ req.manager_note }}</span>
-              {% else %}
-              <span class="text-muted">—</span>
-              {% endif %}
+              {% if req.manager_note %}<span class="manager-note"
+                >{{ req.manager_note }}</span
+              >
+              {% else %}<span class="text-muted">—</span>{% endif %}
             </td>
             <td>
               {% if req.status == 'pending' %}
               <button
                 class="btn-cancel-leave"
                 data-id="{{ req.id }}"
-                data-type="{% if req.leave_type == 'day_off' %}Libur{% elif req.leave_type == 'extra_off' %}Izin Tambahan{% else %}Sakit{% endif %}"
-                aria-label="Batalkan pengajuan"
+                data-type="{% if req.leave_type == 'day_off' %}{{ _('Libur') }}{% elif req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }}{% else %}{{ _('Sakit') }}{% endif %}"
+                aria-label="{{ _('Batalkan pengajuan') }}"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -209,7 +216,7 @@
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
-                Batalkan
+                {{ _('Batalkan') }}
               </button>
               {% endif %}
             </td>
@@ -234,16 +241,17 @@
           <line x1="9" y1="13" x2="15" y2="13" />
         </svg>
       </div>
-      <p class="empty-title">Belum ada pengajuan</p>
+      <p class="empty-title">{{ _('Belum ada pengajuan') }}</p>
       <p class="empty-sub">
-        Klik <strong>Ajukan Izin</strong> untuk membuat pengajuan baru.
+        {{ _('Klik') }} <strong>{{ _('Ajukan Izin') }}</strong> {{ _('untuk
+        membuat pengajuan baru.') }}
       </p>
     </div>
     {% endif %}
   </div>
 </div>
 
-<!-- ── Modal Pengajuan ──────────────────────────────────────── -->
+<!-- Modal Pengajuan -->
 <div
   class="modal-overlay"
   id="modalOverlay"
@@ -253,8 +261,12 @@
 >
   <div class="modal" id="leaveModal">
     <div class="modal-header">
-      <h2 class="modal-title" id="modalTitle">Ajukan Izin</h2>
-      <button class="modal-close" id="btnCloseModal" aria-label="Tutup">
+      <h2 class="modal-title" id="modalTitle">{{ _('Ajukan Izin') }}</h2>
+      <button
+        class="modal-close"
+        id="btnCloseModal"
+        aria-label="{{ _('Tutup') }}"
+      >
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -270,16 +282,14 @@
         </svg>
       </button>
     </div>
-
     <div class="modal-body">
-      <!-- Pilih jenis izin -->
       <div class="form-group">
-        <label>Jenis Izin <span class="required">*</span></label>
+        <label>{{ _('Jenis Izin') }} <span class="required">*</span></label>
         <div
           class="leave-type-selector"
           id="leaveTypeSelector"
           role="group"
-          aria-label="Pilih jenis izin"
+          aria-label="{{ _('Pilih jenis izin') }}"
         >
           <label class="type-option" data-type="day_off">
             <input type="radio" name="leave_type" value="day_off" />
@@ -301,8 +311,10 @@
                   <line x1="3" y1="10" x2="21" y2="10" />
                 </svg>
               </span>
-              <span class="type-option-label">Libur Mingguan</span>
-              <span class="type-option-desc">Menggeser hari libur</span>
+              <span class="type-option-label">{{ _('Libur Mingguan') }}</span>
+              <span class="type-option-desc"
+                >{{ _('Menggeser hari libur') }}</span
+              >
             </span>
           </label>
           <label class="type-option" data-type="extra_off">
@@ -326,8 +338,8 @@
                   <line x1="9" y1="13" x2="15" y2="13" />
                 </svg>
               </span>
-              <span class="type-option-label">Izin Tambahan</span>
-              <span class="type-option-desc">Perlu persetujuan</span>
+              <span class="type-option-label">{{ _('Izin Tambahan') }}</span>
+              <span class="type-option-desc">{{ _('Perlu persetujuan') }}</span>
             </span>
           </label>
           <label class="type-option" data-type="sick">
@@ -347,21 +359,22 @@
                   <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
                 </svg>
               </span>
-              <span class="type-option-label">Sakit</span>
-              <span class="type-option-desc">Surat sakit perlu dikirim</span>
+              <span class="type-option-label">{{ _('Sakit') }}</span>
+              <span class="type-option-desc"
+                >{{ _('Surat sakit perlu dikirim') }}</span
+              >
             </span>
           </label>
         </div>
         <p class="field-error" id="typeError" hidden>
-          Pilih jenis izin terlebih dahulu.
+          {{ _('Pilih jenis izin terlebih dahulu.') }}
         </p>
       </div>
 
-      <!-- Tanggal -->
       <div class="form-row form-row-2">
         <div class="form-group">
           <label for="startDate"
-            >Tanggal Mulai <span class="required">*</span></label
+            >{{ _('Tanggal Mulai') }} <span class="required">*</span></label
           >
           <input
             type="date"
@@ -370,11 +383,13 @@
             required
             min="{{ now.date().isoformat() }}"
           />
-          <p class="field-error" id="startError" hidden>Pilih tanggal mulai.</p>
+          <p class="field-error" id="startError" hidden>
+            {{ _('Pilih tanggal mulai.') }}
+          </p>
         </div>
         <div class="form-group">
           <label for="endDate"
-            >Tanggal Selesai <span class="required">*</span></label
+            >{{ _('Tanggal Selesai') }} <span class="required">*</span></label
           >
           <input
             type="date"
@@ -384,12 +399,11 @@
             min="{{ now.date().isoformat() }}"
           />
           <p class="field-error" id="endError" hidden>
-            Tanggal selesai tidak valid.
+            {{ _('Tanggal selesai tidak valid.') }}
           </p>
         </div>
       </div>
 
-      <!-- Ringkasan durasi -->
       <div class="duration-summary" id="durationSummary" hidden>
         <svg
           viewBox="0 0 24 24"
@@ -407,21 +421,21 @@
         <span id="durationText">—</span>
       </div>
 
-      <!-- Alasan -->
       <div class="form-group" id="reasonGroup">
-        <label for="reason">
-          Alasan
-          <span class="label-hint" id="reasonHint">(opsional untuk sakit)</span>
-        </label>
+        <label for="reason"
+          >{{ _('Alasan') }}
+          <span class="label-hint" id="reasonHint"
+            >({{ _('opsional untuk sakit') }})</span
+          ></label
+        >
         <textarea
           id="reason"
           name="reason"
           rows="3"
-          placeholder="Tuliskan alasan pengajuan..."
+          placeholder="{{ _('Tuliskan alasan pengajuan...') }}"
         ></textarea>
       </div>
 
-      <!-- Info extra_off -->
       <div class="info-banner info-banner--warning" id="extraOffInfo" hidden>
         <svg
           viewBox="0 0 24 24"
@@ -438,22 +452,25 @@
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
         <span
-          >Izin tambahan membutuhkan persetujuan manajer sebelum berlaku.</span
+          >{{ _('Izin tambahan membutuhkan persetujuan manajer sebelum
+          berlaku.') }}</span
         >
       </div>
     </div>
 
     <div class="modal-footer">
-      <button class="btn btn-ghost" id="btnCancelModal">Batal</button>
+      <button class="btn btn-ghost" id="btnCancelModal">
+        {{ _('Batal') }}
+      </button>
       <button class="btn btn-primary" id="btnSubmitLeave">
-        <span id="submitText">Kirim Pengajuan</span>
+        <span id="submitText">{{ _('Kirim Pengajuan') }}</span>
         <span id="submitSpinner" class="spinner" hidden></span>
       </button>
     </div>
   </div>
 </div>
 
-<!-- ── Konfirmasi Batalkan ─────────────────────────────────── -->
+<!-- Konfirmasi Batalkan -->
 <div
   class="modal-overlay"
   id="cancelOverlay"
@@ -463,8 +480,14 @@
 >
   <div class="modal modal--sm" id="cancelModal">
     <div class="modal-header">
-      <h2 class="modal-title" id="cancelTitle">Batalkan Pengajuan?</h2>
-      <button class="modal-close" id="btnCloseCancelModal" aria-label="Tutup">
+      <h2 class="modal-title" id="cancelTitle">
+        {{ _('Batalkan Pengajuan?') }}
+      </h2>
+      <button
+        class="modal-close"
+        id="btnCloseCancelModal"
+        aria-label="{{ _('Tutup') }}"
+      >
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -482,19 +505,33 @@
     </div>
     <div class="modal-body">
       <p>
-        Batalkan pengajuan <strong id="cancelTypeName"></strong> ini? Tindakan
-        ini tidak dapat diurungkan.
+        {{ _('Batalkan pengajuan') }} <strong id="cancelTypeName"></strong>{{
+        _('? Tindakan ini tidak dapat diurungkan.') }}
       </p>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-ghost" id="btnKeepLeave">Jangan</button>
+      <button class="btn btn-ghost" id="btnKeepLeave">{{ _('Jangan') }}</button>
       <button class="btn btn-danger" id="btnConfirmCancel">
-        <span id="cancelText">Ya, Batalkan</span>
+        <span id="cancelText">{{ _('Ya, Batalkan') }}</span>
         <span id="cancelSpinner" class="spinner" hidden></span>
       </button>
     </div>
   </div>
 </div>
 {% endblock %} {% block scripts %}
+<script>
+  const I18N = {
+    leaveOptional: "{{ _('(opsional)') }}",
+    leaveDay: "{{ _('hari') }}",
+    leaveSubmitSuccess: "{{ _('Pengajuan berhasil dikirim.') }}",
+    leaveErrorRetry: "{{ _('Terjadi kesalahan. Silakan coba lagi.') }}",
+    leaveTimeout: "{{ _('Permintaan timeout. Periksa koneksi internet.') }}",
+    leaveConnFailed: "{{ _('Gagal terhubung ke server.') }}",
+    leaveCancelSuccess: "{{ _('Pengajuan dibatalkan.') }}",
+    leaveCancelFailed: "{{ _('Gagal membatalkan pengajuan.') }}",
+    leaveClose: "{{ _('Tutup') }}",
+    leaveDefaultType: "{{ _('izin') }}",
+  };
+</script>
 <script src="{{ url_for('static', filename='js/leave.js') }}"></script>
 {% endblock %}

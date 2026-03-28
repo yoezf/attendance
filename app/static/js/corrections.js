@@ -1,20 +1,26 @@
 /**
  * corrections.js — Koreksi Absensi (Manager)
  *
- * Fitur baru:
- *  1. Status otomatis: dihitung dari jam check-in vs jam kerja kantor
- *     (work_start + late_tolerance_minutes). Badge "otomatis" muncul.
- *  2. Absensi manual: jika log tidak ada, tampilkan step2b untuk
- *     membuat AttendanceLog baru via POST /manager/corrections/create-log
+ * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
+ *   corrStatusPresent, corrStatusLate, corrStatusAbsent, corrStatusSick,
+ *   corrStatusDayOff, corrStatusExtraOff, corrStatusRemote
+ *   corrError, corrFetchFailed, corrSubmitFailed
+ *   corrOfficeHoursLabel  (template: "{start} — toleransi telat {tol} menit")
+ *   corrAutoStatus        ("Status dihitung otomatis")
+ *   corrLateSuffix        (template: "(terlambat dari jam {start} + {tol}m toleransi)")
+ *   corrOnTimeSuffix      (template: "(tepat waktu, masuk sebelum {start} + {tol}m)")
+ *   corrRequiredFields
+ *   corrEntries           (template: "{n} entri")
  */
 
 (function () {
   "use strict";
 
+  const I18N = window.I18N || {};
+
   /* ── Helpers ────────────────────────────────────────────── */
   const CSRF = () =>
     document.querySelector('meta[name="csrf-token"]')?.content || "";
-
   const qs = (sel, ctx = document) => ctx.querySelector(sel);
   const show = (el) => {
     el.style.display = "";
@@ -24,35 +30,25 @@
   };
 
   const STATUS_LABEL = {
-    present: "Hadir",
-    late: "Terlambat",
-    absent: "Tidak Hadir",
-    sick: "Sakit",
-    day_off: "Libur",
-    extra_off: "Izin",
-    remote: "Remote",
+    present: I18N.corrStatusPresent || "Hadir",
+    late: I18N.corrStatusLate || "Terlambat",
+    absent: I18N.corrStatusAbsent || "Tidak Hadir",
+    sick: I18N.corrStatusSick || "Sakit",
+    day_off: I18N.corrStatusDayOff || "Libur",
+    extra_off: I18N.corrStatusExtraOff || "Izin",
+    remote: I18N.corrStatusRemote || "Remote",
   };
 
-  /* ── Hitung status otomatis dari jam check-in ───────────
-   *  work_start: "HH:MM", late_tolerance: menit (integer)
-   *  check_in:   "HH:MM"
-   *  Return: "present" | "late" | null (jika input tidak valid)
-   */
+  /* ── Hitung status otomatis ──────────────────────────────── */
   function calcAutoStatus(checkIn, workStart, lateTolerance) {
     if (!checkIn || !workStart) return null;
-
     const [ciH, ciM] = checkIn.split(":").map(Number);
     const [wsH, wsM] = workStart.split(":").map(Number);
     if (isNaN(ciH) || isNaN(wsH)) return null;
-
-    const ciMinutes = ciH * 60 + ciM;
-    const wsMinutes = wsH * 60 + wsM;
     const tol = parseInt(lateTolerance) || 0;
-
-    return ciMinutes <= wsMinutes + tol ? "present" : "late";
+    return ciH * 60 + ciM <= wsH * 60 + wsM + tol ? "present" : "late";
   }
 
-  /* Format "HH:MM" → "08.00" untuk label */
   function fmtTime(t) {
     return t ? t.replace(":", ".") : "—";
   }
@@ -76,7 +72,6 @@
   const notFoundNotice = qs("#notFoundNotice");
   const notFoundMsg = qs("#notFoundMsg");
 
-  // Step 2 (koreksi)
   const previewIn = qs("#previewIn");
   const previewOut = qs("#previewOut");
   const previewStatus = qs("#previewStatus");
@@ -93,7 +88,6 @@
   const btnSubmitCorr = qs("#btnSubmitCorr");
   const submitSpinner = qs("#submitSpinner");
 
-  // Step 2b (buat baru)
   const officeInfoB = qs("#officeInfoB");
   const officeInfoTextB = qs("#officeInfoTextB");
   const newLogIn = qs("#newLogIn");
@@ -106,28 +100,21 @@
   const btnSubmitNew = qs("#btnSubmitNew");
   const submitNewSpinner = qs("#submitNewSpinner");
 
-  // State kantor aktif
-  let _officeWorkStart = null; // "HH:MM"
-  let _officeTolerance = 0; // menit
-  let _officeUserId = null; // user_id yg sedang dicari
+  let _officeWorkStart = null;
+  let _officeTolerance = 0;
 
-  /* ── Enable "Cari" saat keduanya terisi ──────────────── */
   function updateLoadBtn() {
     btnLoadLog.disabled = !(corrEmployee.value && corrDate.value);
   }
   corrEmployee.addEventListener("change", updateLoadBtn);
   corrDate.addEventListener("input", updateLoadBtn);
-
-  /* ── Set max date = today ─────────────────────────────── */
   corrDate.max = new Date().toISOString().split("T")[0];
 
-  /* ── Open / Close ─────────────────────────────────────── */
   function openModal() {
     resetModal();
     modalCorr.classList.add("open");
     corrEmployee.focus();
   }
-
   function closeModal() {
     modalCorr.classList.remove("open");
   }
@@ -193,11 +180,15 @@
       );
       const data = await res.json();
 
-      // Simpan info kantor untuk kalkulasi status otomatis
       if (data.work_start) {
         _officeWorkStart = data.work_start;
         _officeTolerance = data.late_tolerance || 0;
-        const label = `Jam kerja kantor: ${fmtTime(data.work_start)} — toleransi telat ${_officeTolerance} menit`;
+        const label = (
+          I18N.corrOfficeHoursLabel ||
+          "Jam kerja kantor: {start} — toleransi telat {tol} menit"
+        )
+          .replace("{start}", fmtTime(data.work_start))
+          .replace("{tol}", _officeTolerance);
         officeInfoText.textContent = label;
         officeInfoTextB.textContent = label;
         show(officeInfo);
@@ -205,14 +196,12 @@
       }
 
       if (res.ok && data.id) {
-        // ── Log ditemukan → step 2 (koreksi) ──
         previewIn.textContent = data.check_in || "—";
         previewOut.textContent = data.check_out || "—";
         previewStatus.textContent =
           STATUS_LABEL[data.status] || data.status || "—";
         corrAttendanceId.value = data.id;
 
-        // Pre-fill & hitung status otomatis
         if (data.check_in && data.check_in !== "—") {
           corrNewIn.value = data.check_in;
           _applyAutoStatus(
@@ -227,24 +216,20 @@
 
         show(step2);
         show(btnSubmitCorr);
-        btnSubmitCorr.disabled = true; // aktif setelah alasan diisi
+        btnSubmitCorr.disabled = true;
       } else if (res.status === 404 && data.no_log) {
-        // ── Log tidak ada → step 2b (buat baru) ──
         show(step2b);
         show(btnSubmitNew);
         btnSubmitNew.disabled = true;
-
-        // Saran status default berdasarkan jam kerja
-        if (_officeWorkStart) {
-          newLogStatus.value = "present";
-        }
+        if (_officeWorkStart) newLogStatus.value = "present";
       } else {
-        // Error lain (karyawan tidak punya kantor, dsb)
-        notFoundMsg.textContent = data.message || "Terjadi kesalahan.";
+        notFoundMsg.textContent =
+          data.message || I18N.corrError || "Terjadi kesalahan.";
         show(notFoundNotice);
       }
     } catch {
-      notFoundMsg.textContent = "Gagal mengambil data. Periksa koneksi Anda.";
+      notFoundMsg.textContent =
+        I18N.corrFetchFailed || "Gagal mengambil data. Periksa koneksi Anda.";
       show(notFoundNotice);
     } finally {
       loadSpinner.style.display = "none";
@@ -252,17 +237,15 @@
     }
   });
 
-  /* ── Auto-status saat check-in berubah (step2) ────────── */
-  corrNewIn.addEventListener("input", () => {
+  /* ── Auto-status ──────────────────────────────────────── */
+  corrNewIn.addEventListener("input", () =>
     _applyAutoStatus(
       corrNewIn.value,
       corrNewStatus,
       autoStatusBadge,
       autoStatusHint,
-    );
-  });
-
-  /* ── Auto-status saat check-in berubah (step2b) ──────── */
+    ),
+  );
   newLogIn.addEventListener("input", () => {
     _applyAutoStatus(
       newLogIn.value,
@@ -270,7 +253,6 @@
       autoStatusBadgeB,
       autoStatusHintB,
     );
-    // Aktifkan tombol hanya jika jam diisi
     btnSubmitNew.disabled = !newLogIn.value || !newLogReason.value.trim();
   });
 
@@ -284,11 +266,22 @@
     if (auto) {
       statusSelect.value = auto;
       show(badgeEl);
-      const late =
+      const suffix =
         auto === "late"
-          ? ` (terlambat dari jam ${fmtTime(_officeWorkStart)} + ${_officeTolerance}m toleransi)`
-          : ` (tepat waktu, masuk sebelum ${fmtTime(_officeWorkStart)} + ${_officeTolerance}m)`;
-      hintEl.textContent = `Status dihitung otomatis${late}`;
+          ? (
+              I18N.corrLateSuffix ||
+              "(terlambat dari jam {start} + {tol}m toleransi)"
+            )
+              .replace("{start}", fmtTime(_officeWorkStart))
+              .replace("{tol}", _officeTolerance)
+          : (
+              I18N.corrOnTimeSuffix ||
+              "(tepat waktu, masuk sebelum {start} + {tol}m)"
+            )
+              .replace("{start}", fmtTime(_officeWorkStart))
+              .replace("{tol}", _officeTolerance);
+      hintEl.textContent =
+        (I18N.corrAutoStatus || "Status dihitung otomatis") + " " + suffix;
       show(hintEl);
     } else {
       hide(badgeEl);
@@ -296,12 +289,9 @@
     }
   }
 
-  /* ── Aktifkan tombol simpan koreksi (step2) ──────────── */
   corrReason.addEventListener("input", () => {
     btnSubmitCorr.disabled = corrReason.value.trim().length === 0;
   });
-
-  /* ── Aktifkan tombol buat absensi baru (step2b) ──────── */
   newLogReason.addEventListener("input", () => {
     btnSubmitNew.disabled = !newLogIn.value || !newLogReason.value.trim();
   });
@@ -328,25 +318,26 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-
       if (res.ok && data.status === "ok") {
         closeModal();
         window.location.reload();
       } else {
-        corrError.textContent = data.message || "Terjadi kesalahan.";
+        corrError.textContent =
+          data.message || I18N.corrError || "Terjadi kesalahan.";
         corrError.style.display = "block";
         submitSpinner.style.display = "none";
         btnSubmitCorr.disabled = false;
       }
     } catch {
-      corrError.textContent = "Gagal mengirim. Periksa koneksi Anda.";
+      corrError.textContent =
+        I18N.corrSubmitFailed || "Gagal mengirim. Periksa koneksi Anda.";
       corrError.style.display = "block";
       submitSpinner.style.display = "none";
       btnSubmitCorr.disabled = false;
     }
   });
 
-  /* ── Submit: Buat absensi baru (log tidak ada) ────────── */
+  /* ── Submit: Buat absensi baru ────────────────────────── */
   btnSubmitNew.addEventListener("click", async () => {
     const userId = corrEmployee.value;
     const date = corrDate.value;
@@ -354,6 +345,7 @@
 
     if (!userId || !date || !newLogIn.value || !reason) {
       newLogError.textContent =
+        I18N.corrRequiredFields ||
         "Karyawan, tanggal, jam check-in, dan alasan wajib diisi.";
       newLogError.style.display = "block";
       return;
@@ -369,7 +361,7 @@
       check_in: newLogIn.value,
       check_out: newLogOut.value || null,
       status: newLogStatus.value,
-      reason: reason,
+      reason,
     };
 
     try {
@@ -379,25 +371,25 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-
       if (res.ok && data.status === "ok") {
         closeModal();
         window.location.reload();
       } else {
-        newLogError.textContent = data.message || "Terjadi kesalahan.";
+        newLogError.textContent =
+          data.message || I18N.corrError || "Terjadi kesalahan.";
         newLogError.style.display = "block";
         submitNewSpinner.style.display = "none";
         btnSubmitNew.disabled = false;
       }
     } catch {
-      newLogError.textContent = "Gagal mengirim. Periksa koneksi Anda.";
+      newLogError.textContent =
+        I18N.corrSubmitFailed || "Gagal mengirim. Periksa koneksi Anda.";
       newLogError.style.display = "block";
       submitNewSpinner.style.display = "none";
       btnSubmitNew.disabled = false;
     }
   });
 
-  /* ── Escape key ──────────────────────────────────────── */
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (modalCorr.classList.contains("open")) closeModal();
@@ -437,7 +429,6 @@
   modalDetail.addEventListener("click", (e) => {
     if (e.target === modalDetail) closeDetailModal();
   });
-
   qs("#corrBody").addEventListener("click", (e) => {
     const btn = e.target.closest(".btn-detail-corr");
     if (btn) openDetailModal(btn);
@@ -470,11 +461,19 @@
       }
     });
 
-    corrCount.textContent = `${visible} entri`;
+    corrCount.textContent = (I18N.corrEntries || "{n} entri").replace(
+      "{n}",
+      visible,
+    );
     visible === 0 && rows.length > 0 ? show(noResults) : hide(noResults);
   }
 
   corrSearch.addEventListener("input", filterTable);
   corrStatusFilter.addEventListener("change", filterTable);
-  corrCount.textContent = `${corrBody.querySelectorAll("tr[data-name]").length} entri`;
+
+  const totalRows = corrBody.querySelectorAll("tr[data-name]").length;
+  corrCount.textContent = (I18N.corrEntries || "{n} entri").replace(
+    "{n}",
+    totalRows,
+  );
 })();

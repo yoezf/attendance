@@ -1,0 +1,1422 @@
+# Chinese Simplified (zh_CN) translations for Absensi Digital
+# Copyright (C) 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: absensi-digital 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-03-27 11:23+0700\n"
+"PO-Revision-Date: 2026-03-27 12:00+0700\n"
+"Last-Translator: \n"
+"Language: zh_CN\n"
+"Language-Team: Chinese Simplified\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# ── routes.py ────────────────────────────────────────────────
+msgid "Selamat pagi"
+msgstr "早上好"
+
+msgid "Selamat siang"
+msgstr "下午好"
+
+msgid "Selamat sore"
+msgstr "傍晚好"
+
+msgid "Email dan kata sandi wajib diisi."
+msgstr "请输入邮箱和密码。"
+
+msgid "Email atau kata sandi salah."
+msgstr "邮箱或密码错误。"
+
+msgid "Akun Anda dinonaktifkan. Hubungi manajer."
+msgstr "您的账号已停用，请联系主管。"
+
+msgid "Anda telah keluar."
+msgstr "您已退出登录。"
+
+msgid "Koordinat GPS tidak diterima."
+msgstr "未收到 GPS 坐标。"
+
+msgid "Anda belum di-assign ke kantor."
+msgstr "您尚未分配到任何办公室。"
+
+#, python-format
+msgid "Anda di luar radius semua kantor. Jarak terdekat %(dist)s m."
+msgstr "您不在任何办公室范围内。最近距离 %(dist)s 米。"
+
+msgid "Anda sudah check-in hari ini."
+msgstr "您今天已打卡上班。"
+
+#, python-format
+msgid "Check-in berhasil. Terlambat %(menit)s menit."
+msgstr "上班打卡成功，迟到 %(menit)s 分钟。"
+
+msgid "Check-in berhasil."
+msgstr "上班打卡成功。"
+
+msgid "Anda sudah check-out hari ini."
+msgstr "您今天已打卡下班。"
+
+msgid "Anda belum check-in hari ini."
+msgstr "您今天还未打卡上班。"
+
+#, python-format
+msgid "Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm."
+msgstr "下班打卡成功，工作时长 %(jam)s 小时 %(menit)s 分钟。"
+
+msgid "Jenis izin tidak valid."
+msgstr "请假类型无效。"
+
+msgid "Tanggal tidak valid."
+msgstr "日期无效。"
+
+msgid "Tanggal selesai harus setelah tanggal mulai."
+msgstr "结束日期必须晚于开始日期。"
+
+msgid "Sudah ada pengajuan izin di tanggal tersebut."
+msgstr "该日期已有请假申请。"
+
+msgid "Pengajuan izin berhasil dikirim."
+msgstr "请假申请提交成功。"
+
+msgid "Pengajuan dibatalkan."
+msgstr "申请已取消。"
+
+#, python-format
+msgid "Field wajib: %(fields)s"
+msgstr "必填项：%(fields)s"
+
+msgid "Email sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+msgid "Kantor tidak ditemukan."
+msgstr "未找到该办公室。"
+
+#, python-format
+msgid "Karyawan %(name)s berhasil ditambahkan."
+msgstr "员工 %(name)s 添加成功。"
+
+msgid "Data karyawan diperbarui."
+msgstr "员工信息已更新。"
+
+#, python-format
+msgid "%(name)s telah dinonaktifkan."
+msgstr "%(name)s 已停用。"
+
+msgid "Password minimal 6 karakter."
+msgstr "密码至少需要 6 个字符。"
+
+msgid "Password berhasil direset."
+msgstr "密码重置成功。"
+
+msgid "Anda tidak dapat menyetujui pengajuan izin milik sendiri."
+msgstr "您无法审批自己的请假申请。"
+
+msgid "Pengajuan izin disetujui."
+msgstr "请假申请已批准。"
+
+msgid "Anda tidak dapat menolak pengajuan izin milik sendiri."
+msgstr "您无法拒绝自己的请假申请。"
+
+msgid "Alasan penolakan wajib diisi."
+msgstr "请填写拒绝原因。"
+
+msgid "Pengajuan izin ditolak."
+msgstr "请假申请已拒绝。"
+
+msgid "Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."
+msgstr "请假申请已提交，等待其他主管审批。"
+
+msgid "attendance_id wajib diisi."
+msgstr "attendance_id 为必填项。"
+
+msgid "Alasan koreksi wajib diisi."
+msgstr "请填写更正原因。"
+
+msgid "Data absensi tidak ditemukan."
+msgstr "未找到考勤记录。"
+
+msgid "Status tidak valid."
+msgstr "状态无效。"
+
+msgid "Koreksi absensi berhasil disimpan."
+msgstr "考勤更正已保存。"
+
+msgid "Parameter user_id dan date wajib diisi."
+msgstr "user_id 和 date 为必填参数。"
+
+msgid "Format tanggal tidak valid. Gunakan YYYY-MM-DD."
+msgstr "日期格式无效，请使用 YYYY-MM-DD 格式。"
+
+msgid "Karyawan tidak ditemukan."
+msgstr "未找到该员工。"
+
+#, python-format
+msgid "Data absensi %(name)s pada %(date)s tidak ditemukan."
+msgstr "未找到 %(name)s 在 %(date)s 的考勤记录。"
+
+msgid "user_id wajib diisi."
+msgstr "user_id 为必填项。"
+
+msgid "work_date wajib diisi."
+msgstr "work_date 为必填项。"
+
+msgid "Jam check-in wajib diisi."
+msgstr "请填写上班打卡时间。"
+
+msgid "Alasan wajib diisi."
+msgstr "请填写原因。"
+
+msgid "Format tanggal tidak valid."
+msgstr "日期格式无效。"
+
+msgid ""
+"Data absensi sudah ada untuk tanggal tersebut. Gunakan fitur Koreksi "
+"biasa."
+msgstr "该日期的考勤记录已存在，请使用考勤更正功能。"
+
+msgid "Karyawan belum di-assign ke kantor."
+msgstr "该员工尚未分配到任何办公室。"
+
+#, python-format
+msgid "Absensi manual untuk %(name)s pada %(date)s berhasil dibuat."
+msgstr "已成功为 %(name)s 创建 %(date)s 的手动考勤记录。"
+
+msgid "Nama kantor wajib diisi."
+msgstr "请填写办公室名称。"
+
+msgid "Koordinat tidak valid."
+msgstr "坐标无效。"
+
+#, python-format
+msgid "Kantor '%(name)s' berhasil ditambahkan."
+msgstr "办公室"%(name)s"添加成功。"
+
+#, python-format
+msgid "Kantor '%(name)s' berhasil diaktifkan."
+msgstr "办公室"%(name)s"已启用。"
+
+#, python-format
+msgid "Kantor '%(name)s' berhasil dinonaktifkan."
+msgstr "办公室"%(name)s"已停用。"
+
+# ── base.html ────────────────────────────────────────────────
+msgid "Navigasi utama"
+msgstr "主导航"
+
+msgid "Absensi"
+msgstr "考勤"
+
+msgid "Riwayat"
+msgstr "历史记录"
+
+msgid "Pengajuan izin"
+msgstr "请假申请"
+
+msgid "Dashboard"
+msgstr "仪表盘"
+
+msgid "Karyawan"
+msgstr "员工"
+
+msgid "Koreksi"
+msgstr "更正"
+
+msgid "Laporan"
+msgstr "报告"
+
+msgid "Kantor"
+msgstr "办公室"
+
+msgid "Keluar"
+msgstr "退出"
+
+msgid "Tutup"
+msgstr "关闭"
+
+msgid "Navigasi bawah"
+msgstr "底部导航"
+
+msgid "Izin"
+msgstr "请假"
+
+# ── auth/login.html ──────────────────────────────────────────
+msgid "Email tidak boleh kosong."
+msgstr "邮箱不能为空。"
+
+msgid "Format email tidak valid."
+msgstr "邮箱格式无效。"
+
+msgid "Kata sandi tidak boleh kosong."
+msgstr "密码不能为空。"
+
+msgid "Email atau kata sandi salah. Silakan coba lagi."
+msgstr "邮箱或密码错误，请重试。"
+
+msgid "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
+msgstr "无法连接到服务器，请检查您的网络连接。"
+
+msgid "Sembunyikan kata sandi"
+msgstr "隐藏密码"
+
+msgid "Tampilkan kata sandi"
+msgstr "显示密码"
+
+# ── employee/dashboard.html ──────────────────────────────────
+msgid "Mendeteksi lokasi..."
+msgstr "正在获取位置..."
+
+msgid "Sudah selesai bekerja"
+msgstr "今日已完成考勤"
+
+msgid "Sedang bekerja"
+msgstr "上班中"
+
+msgid "Belum absen hari ini"
+msgstr "今日尚未打卡"
+
+msgid "Masuk"
+msgstr "上班打卡"
+
+msgid "Durasi"
+msgstr "时长"
+
+msgid "Hadir bulan ini"
+msgstr "本月出勤"
+
+msgid "hari"
+msgstr "天"
+
+msgid "Terlambat"
+msgstr "迟到"
+
+msgid "kali bulan ini"
+msgstr "次（本月）"
+
+msgid "Izin disetujui"
+msgstr "已批准请假"
+
+msgid "hari bulan ini"
+msgstr "天（本月）"
+
+msgid "Absensi selesai"
+msgstr "考勤完成"
+
+msgid "Selesai hari ini"
+msgstr "今日已完成"
+
+msgid "Check-out sekarang"
+msgstr "立即打卡下班"
+
+msgid "Check-in sekarang"
+msgstr "立即打卡上班"
+
+msgid "Menunggu sinyal GPS..."
+msgstr "正在等待 GPS 信号..."
+
+msgid "Pengajuan izin Anda sedang menunggu persetujuan manajer."
+msgstr "您的请假申请正在等待主管审批。"
+
+msgid "Kantor belum dikonfigurasi. Hubungi manajer."
+msgstr "办公室尚未配置，请联系主管。"
+
+msgid "Kantor tidak ditemukan"
+msgstr "未找到办公室"
+
+msgid "Tap untuk check-out"
+msgstr "点击打卡下班"
+
+msgid "Tap untuk check-in"
+msgstr "点击打卡上班"
+
+msgid "Dalam area"
+msgstr "在范围内"
+
+msgid "Di luar area"
+msgstr "在范围外"
+
+msgid "jarak tidak diketahui"
+msgstr "距离未知"
+
+msgid "m dari kantor"
+msgstr "米（距办公室）"
+
+msgid "km dari kantor"
+msgstr "公里（距办公室）"
+
+msgid "Izin GPS ditolak. Aktifkan di pengaturan browser."
+msgstr "GPS 权限被拒绝，请在浏览器设置中开启。"
+
+msgid "Sinyal GPS tidak tersedia. Coba di luar ruangan."
+msgstr "GPS 信号不可用，请尝试移至室外。"
+
+msgid "Waktu deteksi GPS habis. Coba lagi."
+msgstr "GPS 定位超时，请重试。"
+
+msgid "GPS tidak tersedia."
+msgstr "GPS 不可用。"
+
+msgid "Anda di luar area kantor"
+msgstr "您不在办公室范围内"
+
+msgid "Browser tidak mendukung GPS."
+msgstr "浏览器不支持 GPS。"
+
+msgid "GPS tidak didukung"
+msgstr "不支持 GPS"
+
+msgid "GPS belum siap. Tunggu sebentar."
+msgstr "GPS 尚未就绪，请稍候。"
+
+msgid "Memproses..."
+msgstr "处理中..."
+
+msgid "Memperbarui halaman..."
+msgstr "正在刷新页面..."
+
+msgid "Koneksi bermasalah. Periksa internet Anda."
+msgstr "网络连接异常，请检查您的网络。"
+
+# ── employee/history.html ────────────────────────────────────
+msgid "Riwayat Kehadiran"
+msgstr "考勤历史"
+
+msgid "Hadir"
+msgstr "出勤"
+
+msgid "Alpa"
+msgstr "缺勤"
+
+msgid "Izin / libur"
+msgstr "请假 / 休假"
+
+msgid "Bulan sebelumnya"
+msgstr "上个月"
+
+msgid "Memuat..."
+msgstr "加载中..."
+
+msgid "Bulan berikutnya"
+msgstr "下个月"
+
+msgid "Semua"
+msgstr "全部"
+
+msgid "Tanggal"
+msgstr "日期"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Memuat data..."
+msgstr "加载数据中..."
+
+msgid "Libur"
+msgstr "休假"
+
+msgid "Sakit"
+msgstr "病假"
+
+msgid "Remote"
+msgstr "远程办公"
+
+msgid "Tidak ada data"
+msgstr "暂无数据"
+
+msgid "Januari"
+msgstr "1月"
+
+msgid "Februari"
+msgstr "2月"
+
+msgid "Maret"
+msgstr "3月"
+
+msgid "April"
+msgstr "4月"
+
+msgid "Mei"
+msgstr "5月"
+
+msgid "Juni"
+msgstr "6月"
+
+msgid "Juli"
+msgstr "7月"
+
+msgid "Agustus"
+msgstr "8月"
+
+msgid "September"
+msgstr "9月"
+
+msgid "Oktober"
+msgstr "10月"
+
+msgid "November"
+msgstr "11月"
+
+msgid "Desember"
+msgstr "12月"
+
+msgid "Minggu"
+msgstr "周日"
+
+msgid "Senin"
+msgstr "周一"
+
+msgid "Selasa"
+msgstr "周二"
+
+msgid "Rabu"
+msgstr "周三"
+
+msgid "Kamis"
+msgstr "周四"
+
+msgid "Jumat"
+msgstr "周五"
+
+msgid "Sabtu"
+msgstr "周六"
+
+msgid "Tidak ada data untuk ditampilkan"
+msgstr "没有可显示的数据"
+
+msgid "Belum ada catatan kehadiran untuk bulan ini"
+msgstr "本月暂无考勤记录"
+
+msgid "GPS"
+msgstr "GPS"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Dikoreksi"
+msgstr "已更正"
+
+msgid "Sistem"
+msgstr "系统"
+
+# ── employee/leave.html ──────────────────────────────────────
+msgid "Pengajuan Izin"
+msgstr "请假申请"
+
+msgid "Ajukan libur mingguan, izin tambahan atau sakit"
+msgstr "申请每周休假、额外请假或病假"
+
+msgid "Ajukan Izin"
+msgstr "提交申请"
+
+msgid "Libur Mingguan"
+msgstr "每周休假"
+
+msgid "Menggeser hari libur ke hari lain"
+msgstr "将休假日调换到其他日期"
+
+msgid "Izin Tambahan"
+msgstr "额外请假"
+
+msgid "Butuh persetujuan manajer"
+msgstr "需要主管审批"
+
+msgid "Surat sakit perlu dikirim ke Manajer"
+msgstr "病假证明需发送给主管"
+
+msgid "Riwayat Pengajuan"
+msgstr "申请历史"
+
+msgid "Menunggu"
+msgstr "待审批"
+
+msgid "Disetujui"
+msgstr "已批准"
+
+msgid "Ditolak"
+msgstr "已拒绝"
+
+msgid "Jenis"
+msgstr "类型"
+
+msgid "Alasan"
+msgstr "原因"
+
+msgid "Catatan Manajer"
+msgstr "主管备注"
+
+msgid "Dibatalkan"
+msgstr "已取消"
+
+msgid "Batalkan pengajuan"
+msgstr "取消申请"
+
+msgid "Batalkan"
+msgstr "取消"
+
+msgid "Belum ada pengajuan"
+msgstr "暂无申请记录"
+
+msgid "Klik"
+msgstr "点击"
+
+msgid ""
+"untuk\n"
+"        membuat pengajuan baru."
+msgstr ""
+"以\n"
+"        创建新申请。"
+
+msgid "Jenis Izin"
+msgstr "请假类型"
+
+msgid "Pilih jenis izin"
+msgstr "选择请假类型"
+
+msgid "Menggeser hari libur"
+msgstr "调换休假日"
+
+msgid "Perlu persetujuan"
+msgstr "需要审批"
+
+msgid "Surat sakit perlu dikirim"
+msgstr "需提交病假证明"
+
+msgid "Pilih jenis izin terlebih dahulu."
+msgstr "请先选择请假类型。"
+
+msgid "Tanggal Mulai"
+msgstr "开始日期"
+
+msgid "Pilih tanggal mulai."
+msgstr "请选择开始日期。"
+
+msgid "Tanggal Selesai"
+msgstr "结束日期"
+
+msgid "Tanggal selesai tidak valid."
+msgstr "结束日期无效。"
+
+msgid "opsional untuk sakit"
+msgstr "病假可选填"
+
+msgid "Tuliskan alasan pengajuan..."
+msgstr "请填写申请原因..."
+
+msgid ""
+"Izin tambahan membutuhkan persetujuan manajer sebelum\n"
+"          berlaku."
+msgstr ""
+"额外请假需要主管审批后\n"
+"          方可生效。"
+
+msgid "Batal"
+msgstr "取消"
+
+msgid "Kirim Pengajuan"
+msgstr "提交申请"
+
+msgid "Batalkan Pengajuan?"
+msgstr "确认取消申请？"
+
+msgid "? Tindakan ini tidak dapat diurungkan."
+msgstr "？此操作无法撤销。"
+
+msgid "Jangan"
+msgstr "保留申请"
+
+msgid "Ya, Batalkan"
+msgstr "确认取消"
+
+msgid "(opsional)"
+msgstr "（可选）"
+
+msgid "Pengajuan berhasil dikirim."
+msgstr "申请提交成功。"
+
+msgid "Terjadi kesalahan. Silakan coba lagi."
+msgstr "发生错误，请重试。"
+
+msgid "Permintaan timeout. Periksa koneksi internet."
+msgstr "请求超时，请检查网络连接。"
+
+msgid "Gagal terhubung ke server."
+msgstr "无法连接到服务器。"
+
+msgid "Gagal membatalkan pengajuan."
+msgstr "取消申请失败。"
+
+msgid "izin"
+msgstr "请假"
+
+# ── manager/corrections.html ─────────────────────────────────
+msgid "Koreksi Absensi"
+msgstr "考勤更正"
+
+msgid "Manajemen"
+msgstr "管理"
+
+msgid "Koreksi Baru"
+msgstr "新建更正"
+
+msgid "Cari nama karyawan…"
+msgstr "搜索员工姓名…"
+
+msgid "Semua Status"
+msgstr "全部状态"
+
+msgid "Tidak Hadir"
+msgstr "缺勤"
+
+msgid "Riwayat Koreksi"
+msgstr "更正历史"
+
+msgid "entri"
+msgstr "条记录"
+
+msgid "Sebelum"
+msgstr "更正前"
+
+msgid "Sesudah"
+msgstr "更正后"
+
+msgid "Oleh"
+msgstr "操作人"
+
+msgid "Detail"
+msgstr "详情"
+
+msgid "Absen"
+msgstr "缺勤"
+
+msgid "Lihat detail"
+msgstr "查看详情"
+
+msgid "Belum ada riwayat koreksi."
+msgstr "暂无更正记录。"
+
+msgid "Tidak ada hasil yang cocok."
+msgstr "未找到匹配结果。"
+
+msgid "Pilih karyawan"
+msgstr "选择员工"
+
+msgid "Tanggal Absensi"
+msgstr "考勤日期"
+
+msgid "Cari Data Absensi"
+msgstr "查询考勤记录"
+
+msgid "Data saat ini"
+msgstr "当前数据"
+
+msgid "Check-in Baru"
+msgstr "新上班时间"
+
+msgid "Kosongkan jika tidak diubah"
+msgstr "不修改则留空"
+
+msgid "Check-out Baru"
+msgstr "新下班时间"
+
+msgid "Status Baru"
+msgstr "新状态"
+
+msgid "otomatis"
+msgstr "自动"
+
+msgid "Tidak diubah"
+msgstr "不修改"
+
+msgid "Alasan Koreksi"
+msgstr "更正原因"
+
+msgid "Jelaskan alasan koreksi ini…"
+msgstr "请说明更正原因…"
+
+msgid ""
+"Karyawan ini tidak memiliki data absensi pada tanggal\n"
+"            tersebut. Isi formulir di bawah untuk membuat catatan kehadiran\n"
+"            manual."
+msgstr ""
+"该员工在该日期没有考勤记录。\n"
+"            请填写以下表单以手动创建考勤记录。"
+
+msgid "Kosongkan jika belum check-out"
+msgstr "未下班打卡则留空"
+
+msgid "Alasan / Keterangan"
+msgstr "原因 / 备注"
+
+msgid "Contoh: karyawan lupa check-in, telah hadir secara fisik…"
+msgstr "例如：员工忘记打卡，但实际已到岗…"
+
+msgid "Terjadi kesalahan."
+msgstr "发生错误。"
+
+msgid "Simpan Koreksi"
+msgstr "保存更正"
+
+msgid "Buat Absensi Manual"
+msgstr "创建手动考勤"
+
+msgid "Detail Koreksi"
+msgstr "更正详情"
+
+msgid "Dikoreksi oleh"
+msgstr "更正人"
+
+msgid "Waktu koreksi"
+msgstr "更正时间"
+
+msgid "Gagal mengambil data. Periksa koneksi Anda."
+msgstr "获取数据失败，请检查您的网络连接。"
+
+msgid "Gagal mengirim. Periksa koneksi Anda."
+msgstr "提交失败，请检查您的网络连接。"
+
+#, python-brace-format
+msgid "Jam kerja kantor: {start} — toleransi telat {tol} menit"
+msgstr "办公室上班时间：{start} — 迟到容忍时间 {tol} 分钟"
+
+msgid "Status dihitung otomatis"
+msgstr "状态自动计算"
+
+#, python-brace-format
+msgid "(terlambat dari jam {start} + {tol}m toleransi)"
+msgstr "（{start} + {tol} 分钟容忍时间后算迟到）"
+
+#, python-brace-format
+msgid "(tepat waktu, masuk sebelum {start} + {tol}m)"
+msgstr "（准时，在 {start} + {tol} 分钟内打卡）"
+
+msgid "Karyawan, tanggal, jam check-in, dan alasan wajib diisi."
+msgstr "员工、日期、上班时间和原因为必填项。"
+
+#, python-brace-format
+msgid "Menampilkan {n} entri"
+msgstr "显示 {n} 条记录"
+
+# ── manager/dashboard.html ───────────────────────────────────
+msgid "Dashboard Manajer"
+msgstr "主管仪表盘"
+
+msgid "Absensi saya hari ini"
+msgstr "我今日的考勤"
+
+msgid "Selesai"
+msgstr "已完成"
+
+msgid "Check-out"
+msgstr "下班打卡"
+
+msgid "Check-in"
+msgstr "上班打卡"
+
+msgid "Tim hari ini"
+msgstr "今日团队"
+
+msgid "Total karyawan"
+msgstr "员工总数"
+
+msgid "Sudah hadir"
+msgstr "已出勤"
+
+msgid "Belum absen"
+msgstr "未打卡"
+
+msgid "Kehadiran hari ini"
+msgstr "今日出勤情况"
+
+msgid "Belum"
+msgstr "待处理"
+
+msgid "Belum ada data hari ini"
+msgstr "今日暂无数据"
+
+msgid "Menunggu persetujuan"
+msgstr "待审批"
+
+msgid "Setuju"
+msgstr "批准"
+
+msgid "Tolak"
+msgstr "拒绝"
+
+msgid "Setujui pengajuan ini?"
+msgstr "确认批准此申请？"
+
+msgid "Tolak pengajuan ini?"
+msgstr "确认拒绝此申请？"
+
+# ── manager/employees.html ───────────────────────────────────
+msgid ""
+"Dashboard\n"
+"Manajer"
+msgstr ""
+"主管\n"
+"仪表盘"
+
+msgid "Data Karyawan"
+msgstr "员工信息"
+
+msgid "Cari nama, email, departemen..."
+msgstr "搜索姓名、邮箱、部门..."
+
+msgid "Hapus pencarian"
+msgstr "清除搜索"
+
+msgid "Tambah Karyawan"
+msgstr "添加员工"
+
+msgid "karyawan"
+msgstr "名员工"
+
+msgid "ditemukan"
+msgstr "已找到"
+
+msgid "Departemen"
+msgstr "部门"
+
+msgid "Email"
+msgstr "邮箱"
+
+msgid "Telepon"
+msgstr "电话"
+
+msgid "Aksi"
+msgstr "操作"
+
+msgid "Aktif"
+msgstr "启用"
+
+msgid "Nonaktif"
+msgstr "停用"
+
+msgid "Edit data"
+msgstr "编辑信息"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Reset password"
+msgstr "重置密码"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid "Nonaktifkan"
+msgstr "停用"
+
+msgid "Tidak ada karyawan yang cocok dengan"
+msgstr "没有符合条件的员工"
+
+msgid "Lihat semua karyawan"
+msgstr "查看全部员工"
+
+msgid "Belum ada karyawan. Tambah karyawan pertama."
+msgstr "暂无员工，请添加第一位员工。"
+
+msgid "Nama Lengkap"
+msgstr "全名"
+
+msgid "Contoh: Budi Santoso"
+msgstr "例如：张三"
+
+msgid "Min. 6 karakter"
+msgstr "至少 6 个字符"
+
+msgid "Contoh: Operations"
+msgstr "例如：运营部"
+
+msgid "Nomor Telepon"
+msgstr "电话号码"
+
+msgid "Kantor Utama"
+msgstr "主要办公室"
+
+msgid "Pilih kantor"
+msgstr "选择办公室"
+
+msgid "Simpan"
+msgstr "保存"
+
+msgid "Edit Karyawan"
+msgstr "编辑员工"
+
+msgid "Status Akun"
+msgstr "账号状态"
+
+msgid "Simpan Perubahan"
+msgstr "保存更改"
+
+msgid "Reset Password"
+msgstr "重置密码"
+
+msgid "Reset password untuk"
+msgstr "重置密码："
+
+msgid "Password Baru"
+msgstr "新密码"
+
+msgid "Nonaktifkan Karyawan"
+msgstr "停用员工"
+
+msgid "Yakin ingin menonaktifkan"
+msgstr "确认停用"
+
+msgid "Data absensi tidak akan dihapus."
+msgstr "考勤数据不会被删除。"
+
+msgid "Nama, email, password, dan kantor wajib diisi."
+msgstr "姓名、邮箱、密码和办公室为必填项。"
+
+msgid "Nama tidak boleh kosong."
+msgstr "姓名不能为空。"
+
+msgid "Gagal menyimpan."
+msgstr "保存失败。"
+
+msgid "Koneksi bermasalah."
+msgstr "网络连接异常。"
+
+# ── manager/leaves.html ──────────────────────────────────────
+msgid "Izin Saya"
+msgstr "我的请假"
+
+msgid "Pengajuan izin Anda akan berstatus"
+msgstr "您的请假申请状态将为"
+
+msgid "dan harus disetujui oleh"
+msgstr "且须由"
+
+msgid "manajer lain"
+msgstr "其他主管"
+
+msgid ""
+"Anda tidak dapat\n"
+"      menyetujui izin milik sendiri."
+msgstr ""
+"您无法\n"
+"      审批自己的请假申请。"
+
+msgid "Butuh persetujuan manajer lain"
+msgstr "需要其他主管审批"
+
+msgid "Riwayat Pengajuan Saya"
+msgstr "我的申请历史"
+
+msgid "Catatan Reviewer"
+msgstr "审批人备注"
+
+msgid ""
+"Izin tambahan membutuhkan persetujuan manajer lain sebelum\n"
+"          berlaku."
+msgstr ""
+"额外请假需要其他主管审批后\n"
+"          方可生效。"
+
+msgid "Setujui Pengajuan"
+msgstr "批准申请"
+
+msgid "Setujui izin"
+msgstr "批准请假"
+
+msgid "Catatan"
+msgstr "备注"
+
+msgid "opsional"
+msgstr "可选"
+
+msgid "Catatan untuk pengaju..."
+msgstr "给申请人的备注..."
+
+msgid "Ya, Setujui"
+msgstr "确认批准"
+
+msgid "Tolak Pengajuan"
+msgstr "拒绝申请"
+
+msgid "Tolak izin"
+msgstr "拒绝请假"
+
+msgid "Alasan Penolakan"
+msgstr "拒绝原因"
+
+msgid "Wajib diisi..."
+msgstr "必填..."
+
+msgid "Ya, Tolak"
+msgstr "确认拒绝"
+
+msgid "Permintaan timeout."
+msgstr "请求超时。"
+
+msgid "Gagal terhubung."
+msgstr "连接失败。"
+
+msgid "Gagal membatalkan."
+msgstr "取消失败。"
+
+msgid "Pengajuan disetujui."
+msgstr "申请已批准。"
+
+msgid "Gagal menyetujui."
+msgstr "批准失败。"
+
+msgid "Pengajuan ditolak."
+msgstr "申请已拒绝。"
+
+msgid "Gagal menolak."
+msgstr "拒绝失败。"
+
+msgid "karyawan ini"
+msgstr "该员工"
+
+# ── manager/offices.html ─────────────────────────────────────
+msgid "Terdaftar"
+msgstr "已注册"
+
+msgid "aktif"
+msgstr "启用中"
+
+msgid "Jam Kerja"
+msgstr "工作时间"
+
+msgid "Toleransi"
+msgstr "容忍时间"
+
+msgid "menit"
+msgstr "分钟"
+
+msgid "Radius GPS"
+msgstr "GPS 范围"
+
+msgid "Koordinat"
+msgstr "坐标"
+
+msgid "Lihat karyawan"
+msgstr "查看员工"
+
+msgid "Buka di Google Maps"
+msgstr "在 Google 地图中打开"
+
+msgid "Edit kantor"
+msgstr "编辑办公室"
+
+msgid "Aktifkan"
+msgstr "启用"
+
+msgid "Tambah Kantor Baru"
+msgstr "添加新办公室"
+
+msgid "Tambah Kantor"
+msgstr "添加办公室"
+
+msgid "Nama Kantor"
+msgstr "办公室名称"
+
+msgid "cth. Kantor Utama Jakarta"
+msgstr "例如：雅加达总部"
+
+msgid "Alamat"
+msgstr "地址"
+
+msgid "Jl. ... No. ..., Jakarta"
+msgstr "详细地址..."
+
+msgid "Lokasi GPS"
+msgstr "GPS 位置"
+
+msgid "Negatif = selatan khatulistiwa"
+msgstr "负值 = 赤道以南"
+
+msgid "Radius Toleransi GPS (meter)"
+msgstr "GPS 容忍范围（米）"
+
+msgid ""
+"Karyawan dianggap hadir jika dalam radius ini dari titik\n"
+"          kantor"
+msgstr ""
+"员工在此范围内打卡\n"
+"          则视为出勤"
+
+msgid "Jam Masuk"
+msgstr "上班时间"
+
+msgid "Jam Pulang"
+msgstr "下班时间"
+
+msgid "Toleransi Keterlambatan (menit)"
+msgstr "迟到容忍时间（分钟）"
+
+msgid ""
+"0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +\n"
+"          toleransi ini."
+msgstr ""
+"0 = 不允许迟到。员工在上班时间 +\n"
+"          容忍时间后打卡即视为迟到。"
+
+msgid "Memuat…"
+msgstr "加载中…"
+
+msgid "Tambah"
+msgstr "添加"
+
+msgid "Edit Kantor"
+msgstr "编辑办公室"
+
+msgid "Menyimpan…"
+msgstr "保存中…"
+
+msgid "Koordinat latitude/longitude wajib diisi."
+msgstr "纬度/经度坐标为必填项。"
+
+msgid "Koneksi gagal. Coba lagi."
+msgstr "连接失败，请重试。"
+
+#, python-brace-format
+msgid "Yakin ingin {action} kantor ini?"
+msgstr "确认要{action}该办公室吗？"
+
+msgid "nonaktifkan"
+msgstr "停用"
+
+msgid "aktifkan"
+msgstr "启用"
+
+msgid "Gagal mengubah status kantor."
+msgstr "更改办公室状态失败。"
+
+msgid "Gagal memuat data."
+msgstr "加载数据失败。"
+
+msgid "Karyawan — "
+msgstr "员工 — "
+
+msgid "Belum ada karyawan yang di-assign ke kantor ini."
+msgstr "暂无员工分配到该办公室。"
+
+# ══════════════════════════════════════════════════════════════
+# manager/reports.html + reports.js
+# ══════════════════════════════════════════════════════════════
+
+msgid "Laporan Kehadiran"
+msgstr "考勤报告"
+
+msgid "Ekspor CSV Ringkasan"
+msgstr "导出摘要 CSV"
+
+msgid "Periode"
+msgstr "时间段"
+
+msgid "Minggu Ini"
+msgstr "本周"
+
+msgid "Minggu Lalu"
+msgstr "上周"
+
+msgid "Bulan Ini"
+msgstr "本月"
+
+msgid "Bulan Lalu"
+msgstr "上月"
+
+msgid "Rentang cepat"
+msgstr "快速选择"
+
+msgid "Semua Kantor"
+msgstr "全部办公室"
+
+msgid "Terapkan"
+msgstr "应用"
+
+msgid "dalam periode ini"
+msgstr "本时间段内"
+
+msgid "Tingkat Kehadiran"
+msgstr "出勤率"
+
+msgid "hadir + terlambat"
+msgstr "出勤 + 迟到"
+
+msgid "Hadir Tepat Waktu"
+msgstr "准时出勤"
+
+msgid "total hari-orang"
+msgstr "总人次"
+
+msgid "Rata-rata Jam"
+msgstr "平均工时"
+
+msgid "per hari hadir"
+msgstr "每出勤日"
+
+msgid "Heatmap Kehadiran"
+msgstr "考勤热力图"
+
+msgid "Pola kehadiran per orang per hari — hover untuk detail"
+msgstr "每人每日出勤情况 — 悬停查看详情"
+
+msgid "Legenda status"
+msgstr "状态图例"
+
+msgid "Heatmap kehadiran"
+msgstr "考勤热力图"
+
+msgid "Akhir pekan"
+msgstr "周末"
+
+msgid "Absensi Per Karyawan"
+msgstr "员工考勤明细"
+
+msgid "Rincian harian: jam masuk, keluar, durasi, sumber data"
+msgstr "每日明细：上班时间、下班时间、时长、数据来源"
+
+msgid "Pilih tampilan"
+msgstr "选择视图"
+
+msgid "Log"
+msgstr "日志视图"
+
+msgid "Harian"
+msgstr "每日视图"
+
+msgid "Ekspor CSV"
+msgstr "导出 CSV"
+
+msgid "Ekspor Format Log"
+msgstr "导出日志格式"
+
+msgid "Ekspor Format Harian"
+msgstr "导出每日格式"
+
+msgid "Cari nama atau departemen…"
+msgstr "搜索姓名或部门…"
+
+msgid "Cari karyawan"
+msgstr "搜索员工"
+
+msgid "Filter status"
+msgstr "筛选状态"
+
+msgid "Memuat data…"
+msgstr "加载数据中…"
+
+msgid "Sebelumnya"
+msgstr "上一页"
+
+msgid "Berikutnya"
+msgstr "下一页"
+
+# ── Hari singkat ─────────────────────────────────────────────
+msgid "Sen"
+msgstr "一"
+
+msgid "Sel"
+msgstr "二"
+
+msgid "Rab"
+msgstr "三"
+
+msgid "Kam"
+msgstr "四"
+
+msgid "Jum"
+msgstr "五"
+
+msgid "Sab"
+msgstr "六"
+
+msgid "Min"
+msgstr "日"
+
+# ── I18N reports.js ──────────────────────────────────────────
+msgid "Koreksi"
+msgstr "更正"
+
+msgid "Hari"
+msgstr "星期"
+
+msgid "Jam Keluar"
+msgstr "下班时间"
+
+msgid "Sumber"
+msgstr "数据来源"
+
+msgid "Menit Terlambat"
+msgstr "迟到分钟数"
+
+msgid "Durasi (menit)"
+msgstr "时长（分钟）"
+
+msgid "Dikoreksi Oleh"
+msgstr "更正人"
+
+msgid "Tidak ada log pada periode ini."
+msgstr "本时间段内暂无日志。"
+
+msgid "Tidak ada data pada periode ini."
+msgstr "本时间段内暂无数据。"
+
+msgid "Tidak ada karyawan yang cocok dengan filter."
+msgstr "没有符合筛选条件的员工。"
+
+#, python-brace-format
+msgid "{emp} karyawan · {total} log"
+msgstr "{emp} 名员工 · {total} 条日志"
+
+#, python-brace-format
+msgid "{start}–{end} dari {total} karyawan"
+msgstr "第 {start}–{end} 条，共 {total} 名员工"
+
+msgid "Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari"
+msgstr "透视视图：每列为一名员工，每行为一天"
+
+msgid "RINGKASAN"
+msgstr "汇总"
+
+msgid "log_absensi"
+msgstr "考勤日志"
+
+msgid "absensi_harian"
+msgstr "每日考勤"
+
+msgid "Nama"
+msgstr "姓名"
+
+# ══════════════════════════════════════════════════
+# auth/login.html
+# ══════════════════════════════════════════════════
+
+msgid "Masuk — Absensi"
+msgstr "登录 — 考勤系统"
+
+msgid "Selamat datang"
+msgstr "欢迎回来"
+
+msgid "Masuk dengan akun yang diberikan oleh manajer Anda."
+msgstr "请使用主管提供的账号登录。"
+
+msgid "Kata Sandi"
+msgstr "密码"
+
+msgid "nama@perusahaan.com"
+msgstr "name@company.com"
+
+msgid "Ingat saya"
+msgstr "记住我"
+
+msgid "Lupa kata sandi?"
+msgstr "忘记密码？"
+
+msgid "Masuk"
+msgstr "登录"
+
+msgid "Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda."
+msgstr "需要帮助？请联系您的 <strong>IT 主管</strong>。"
+
+msgid "Sistem Absensi Digital"
+msgstr "数字考勤系统"

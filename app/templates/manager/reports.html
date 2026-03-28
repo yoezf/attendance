@@ -1,164 +1,154 @@
-{% extends "manager/base.html" %} {% block title %}Laporan · Absensi{% endblock
-%} {% block head_extra %}
-<link
-  rel="stylesheet"
-  href="{{ url_for('static', filename='css/reports.css') }}"
-/>
-{% endblock %} {% block content %} {# ── Konstanta template ── #} {% set
-STATUS_CSS = { 'present':'s-present','late':'s-late','absent':'s-absent',
-'day_off':'s-dayoff','extra_off':'s-extoff','sick':'s-sick','remote':'s-remote'
-} %} {% set STATUS_SHORT = { 'present':'H','late':'TL','absent':'–',
-'day_off':'L','extra_off':'IZ','sick':'SK','remote':'RM' } %} {% set
-STATUS_LABEL = { 'present':'Hadir','late':'Terlambat','absent':'Tidak Hadir',
-'day_off':'Libur','extra_off':'Izin','sick':'Sakit','remote':'Remote' } %} {%
-set STATUS_STYLE = { 'present': 'background:#DCFCE7;color:#15803D', 'late':
-'background:#FEF3C7;color:#B45309', 'absent':
-'background:#FEE2E2;color:#B91C1C', 'day_off':
-'background:#EDE9FE;color:#6D28D9',
-'extra_off':'background:#CFFAFE;color:#0E7490', 'sick':
-'background:#FCE7F3;color:#BE185D', 'remote': 'background:#D1FAE5;color:#047857'
-} %} {% set DAY_SHORT = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'] %} {% set
-DAY_FULL = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'] %} {#
-Kumpulkan semua tanggal unik dari log #} {% set all_days = [] %} {% for row in
-report_rows %} {% for log in row.logs %} {% if log.work_date not in all_days %}
-{% set _ = all_days.append(log.work_date) %} {% endif %} {% endfor %} {% endfor
-%} {% set all_days = all_days | sort %} {# ── Header ── #}
+{% extends "manager/base.html" %}
+{% block title %}{{ _('Laporan') }} · {{ _('Absensi') }}{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css') }}" />
+{% endblock %}
+
+{% block content %}
+{# ── Konstanta template ── #}
+{% set STATUS_CSS = {
+  'present':'s-present','late':'s-late','absent':'s-absent',
+  'day_off':'s-dayoff','extra_off':'s-extoff','sick':'s-sick','remote':'s-remote'
+} %}
+{% set STATUS_SHORT = {
+  'present':'H','late':'TL','absent':'–',
+  'day_off':'L','extra_off':'IZ','sick':'SK','remote':'RM'
+} %}
+{% set STATUS_LABEL = {
+  'present': _('Hadir'), 'late': _('Terlambat'), 'absent': _('Tidak Hadir'),
+  'day_off': _('Libur'), 'extra_off': _('Izin'), 'sick': _('Sakit'), 'remote': _('Remote')
+} %}
+{% set STATUS_STYLE = {
+  'present':'background:#DCFCE7;color:#15803D',
+  'late':'background:#FEF3C7;color:#B45309',
+  'absent':'background:#FEE2E2;color:#B91C1C',
+  'day_off':'background:#EDE9FE;color:#6D28D9',
+  'extra_off':'background:#CFFAFE;color:#0E7490',
+  'sick':'background:#FCE7F3;color:#BE185D',
+  'remote':'background:#D1FAE5;color:#047857'
+} %}
+{% set DAY_SHORT = [_('Sen'),_('Sel'),_('Rab'),_('Kam'),_('Jum'),_('Sab'),_('Min')] %}
+{% set DAY_FULL  = [_('Senin'),_('Selasa'),_('Rabu'),_('Kamis'),_('Jumat'),_('Sabtu'),_('Minggu')] %}
+
+{# Kumpulkan semua tanggal unik dari log #}
+{% set all_days = [] %}
+{% for row in report_rows %}
+  {% for log in row.logs %}
+    {% if log.work_date not in all_days %}{% set _ = all_days.append(log.work_date) %}{% endif %}
+  {% endfor %}
+{% endfor %}
+{% set all_days = all_days | sort %}
+
+{# ── Header ── #}
 <div class="rp-header">
   <div>
-    <h1>Laporan Kehadiran</h1>
-    <p>{{ month_label }}&nbsp;·&nbsp;{{ report_rows | length }} karyawan</p>
+    <h1>{{ _('Laporan Kehadiran') }}</h1>
+    <p>{{ month_label }}&nbsp;·&nbsp;{{ report_rows | length }} {{ _('karyawan') }}</p>
   </div>
-  <a
-    href="{{ url_for('manager.reports_download',
+  <a href="{{ url_for('manager.reports_download',
       month=selected_year ~ '-' ~ '%02d' | format(selected_month),
       office_id=filter_office_id) }}"
-    class="btn-export"
-  >
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      aria-hidden="true"
-    >
+     class="btn-export">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
       <polyline points="7 10 12 15 17 10" />
       <line x1="12" y1="15" x2="12" y2="3" />
     </svg>
-    Ekspor CSV Ringkasan
+    {{ _('Ekspor CSV Ringkasan') }}
   </a>
 </div>
 
 {# ── Filter form ── #}
 <form method="GET" action="{{ url_for('manager.reports') }}">
   <div class="filter-bar">
-    <span class="filter-label">Periode</span>
+    <span class="filter-label">{{ _('Periode') }}</span>
     <div class="dr-widget">
       <div class="dr-input">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#9CA3AF"
-          stroke-width="2"
-          aria-hidden="true"
-        >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" aria-hidden="true">
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <line x1="16" y1="2" x2="16" y2="6" />
           <line x1="8" y1="2" x2="8" y2="6" />
           <line x1="3" y1="10" x2="21" y2="10" />
         </svg>
-        <input
-          type="date"
-          name="date_from"
-          id="dateFrom"
-          value="{{ date_from_str or (selected_year ~ '-' ~ '%02d' | format(selected_month) ~ '-01') }}"
-        />
+        <input type="date" name="date_from" id="dateFrom"
+          value="{{ date_from_str or (selected_year ~ '-' ~ '%02d' | format(selected_month) ~ '-01') }}" />
       </div>
       <div class="dr-sep"></div>
       <span class="dr-arrow" aria-hidden="true">→</span>
       <div class="dr-sep"></div>
       <div class="dr-input">
-        <input
-          type="date"
-          name="date_to"
-          id="dateTo"
-          value="{{ date_to_str or (selected_year ~ '-' ~ '%02d' | format(selected_month) ~ '-31') }}"
-        />
+        <input type="date" name="date_to" id="dateTo"
+          value="{{ date_to_str or (selected_year ~ '-' ~ '%02d' | format(selected_month) ~ '-31') }}" />
       </div>
     </div>
-    <div class="quick-ranges" role="group" aria-label="Rentang cepat">
-      <button type="button" class="qr-pill" data-range="thisweek">
-        Minggu Ini
-      </button>
-      <button type="button" class="qr-pill" data-range="lastweek">
-        Minggu Lalu
-      </button>
-      <button type="button" class="qr-pill" data-range="thismonth">
-        Bulan Ini
-      </button>
-      <button type="button" class="qr-pill" data-range="lastmonth">
-        Bulan Lalu
-      </button>
+    <div class="quick-ranges" role="group" aria-label="{{ _('Rentang cepat') }}">
+      <button type="button" class="qr-pill" data-range="thisweek">{{ _('Minggu Ini') }}</button>
+      <button type="button" class="qr-pill" data-range="lastweek">{{ _('Minggu Lalu') }}</button>
+      <button type="button" class="qr-pill" data-range="thismonth">{{ _('Bulan Ini') }}</button>
+      <button type="button" class="qr-pill" data-range="lastmonth">{{ _('Bulan Lalu') }}</button>
     </div>
-    <input
-      type="hidden"
-      name="month"
-      value="{{ selected_year }}-{{ '%02d' | format(selected_month) }}"
-    />
-    <select
-      name="office_id"
-      class="filter-select"
-      onchange="this.form.submit()"
-    >
-      <option value="">Semua Kantor</option>
+    <input type="hidden" name="month" value="{{ selected_year }}-{{ '%02d' | format(selected_month) }}" />
+    <select name="office_id" class="filter-select" onchange="this.form.submit()">
+      <option value="">{{ _('Semua Kantor') }}</option>
       {% for office in all_offices %}
-      <option
-        value="{{ office.id }}"
-        {% if filter_office_id and filter_office_id == office.id | string %}selected{% endif %}
-      >
+      <option value="{{ office.id }}"
+        {% if filter_office_id and filter_office_id == office.id | string %}selected{% endif %}>
         {{ office.name }}
       </option>
       {% endfor %}
     </select>
-    <button type="submit" class="btn-apply">Terapkan</button>
+    <button type="submit" class="btn-apply">{{ _('Terapkan') }}</button>
   </div>
 </form>
 
-{# ── Hitung aggregate ── #} {% set tp = namespace(v=0) %} {% set tl =
-namespace(v=0) %} {% set ta = namespace(v=0) %} {% set td_v = namespace(v=0) %}
-{% set te = namespace(v=0) %} {% set ts = namespace(v=0) %} {% set tr_v =
-namespace(v=0) %} {% set twmin = namespace(v=0) %} {% set twdays= namespace(v=0)
-%} {% for row in report_rows %} {% set s = row.stats %} {% set tp.v = tp.v +
-s.present %} {% set tl.v = tl.v + s.late %} {% set ta.v = ta.v + s.absent %} {%
-set td_v.v = td_v.v + s.day_off %} {% set te.v = te.v + s.extra_off %} {% set
-ts.v = ts.v + s.sick %} {% set tr_v.v = tr_v.v + s.remote %} {% for log in
-row.logs %} {% if log.working_minutes %} {% set twmin.v = twmin.v +
-log.working_minutes %} {% set twdays.v = twdays.v + 1 %} {% endif %} {% endfor
-%} {% endfor %} {% set n_emp = report_rows | length %} {% set n_days = all_days
-| length %} {% set avg_h = (twmin.v / twdays.v / 60) | round(1) if twdays.v > 0
-else 0 %} {% set att_rate = ((tp.v + tl.v) / (n_emp * n_days) * 100) | round |
-int if (n_emp > 0 and n_days > 0) else 0 %} {# ── Summary cards ── #}
+{# ── Hitung aggregate ── #}
+{% set tp    = namespace(v=0) %}
+{% set tl    = namespace(v=0) %}
+{% set ta    = namespace(v=0) %}
+{% set td_v  = namespace(v=0) %}
+{% set te    = namespace(v=0) %}
+{% set ts    = namespace(v=0) %}
+{% set tr_v  = namespace(v=0) %}
+{% set twmin = namespace(v=0) %}
+{% set twdays= namespace(v=0) %}
+{% for row in report_rows %}
+  {% set s = row.stats %}
+  {% set tp.v   = tp.v   + s.present %}
+  {% set tl.v   = tl.v   + s.late %}
+  {% set ta.v   = ta.v   + s.absent %}
+  {% set td_v.v = td_v.v + s.day_off %}
+  {% set te.v   = te.v   + s.extra_off %}
+  {% set ts.v   = ts.v   + s.sick %}
+  {% set tr_v.v = tr_v.v + s.remote %}
+  {% for log in row.logs %}
+    {% if log.working_minutes %}
+      {% set twmin.v  = twmin.v  + log.working_minutes %}
+      {% set twdays.v = twdays.v + 1 %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+{% set n_emp    = report_rows | length %}
+{% set n_days   = all_days | length %}
+{% set avg_h    = (twmin.v / twdays.v / 60) | round(1) if twdays.v > 0 else 0 %}
+{% set att_rate = ((tp.v + tl.v) / (n_emp * n_days) * 100) | round | int if (n_emp > 0 and n_days > 0) else 0 %}
+
+{# ── Summary cards ── #}
 <div class="summary-grid">
-  {% for val, lbl, sub, clr in [ (n_emp, 'Karyawan', 'dalam periode ini',
-  '#2563EB'), (att_rate ~ '%', 'Tingkat Kehadiran', 'hadir + terlambat',
-  '#16A34A'), (tp.v, 'Hadir Tepat Waktu', 'total hari-orang', '#16A34A'), (tl.v,
-  'Terlambat', 'total hari-orang', '#D97706'), (ta.v, 'Tidak Hadir', 'total
-  hari-orang', '#DC2626'), (td_v.v, 'Libur', 'total hari-orang', '#7C3AED'),
-  (te.v, 'Izin', 'total hari-orang', '#0891B2'), (ts.v, 'Sakit', 'total
-  hari-orang', '#DB2777'), (avg_h ~ 'j', 'Rata-rata Jam', 'per hari hadir',
-  '#6B7280') ] %}
+  {% for val, lbl, sub, clr in [
+    (n_emp,        _('Karyawan'),          _('dalam periode ini'),  '#2563EB'),
+    (att_rate~'%', _('Tingkat Kehadiran'), _('hadir + terlambat'),  '#16A34A'),
+    (tp.v,         _('Hadir Tepat Waktu'), _('total hari-orang'),   '#16A34A'),
+    (tl.v,         _('Terlambat'),         _('total hari-orang'),   '#D97706'),
+    (ta.v,         _('Tidak Hadir'),       _('total hari-orang'),   '#DC2626'),
+    (td_v.v,       _('Libur'),             _('total hari-orang'),   '#7C3AED'),
+    (te.v,         _('Izin'),              _('total hari-orang'),   '#0891B2'),
+    (ts.v,         _('Sakit'),             _('total hari-orang'),   '#DB2777'),
+    (avg_h~'j',    _('Rata-rata Jam'),     _('per hari hadir'),     '#6B7280')
+  ] %}
   <div class="scard">
     <div class="scard-dot" style="background:{{ clr }}"></div>
-    <div
-      class="scard-val"
-      style="color:{{ clr if loop.index == 2 else 'inherit' }}"
-    >
-      {{ val }}
-    </div>
+    <div class="scard-val" style="color:{{ clr if loop.index == 2 else 'inherit' }}">{{ val }}</div>
     <div class="scard-lbl">{{ lbl }}</div>
     <div class="scard-sub">{{ sub }}</div>
   </div>
@@ -169,110 +159,92 @@ int if (n_emp > 0 and n_days > 0) else 0 %} {# ── Summary cards ── #}
 <div class="rp-section" style="margin-top: 24px">
   <div class="rp-section-header">
     <div>
-      <h2>Heatmap Kehadiran</h2>
-      <p>Pola kehadiran per orang per hari — hover untuk detail</p>
+      <h2>{{ _('Heatmap Kehadiran') }}</h2>
+      <p>{{ _('Pola kehadiran per orang per hari — hover untuk detail') }}</p>
     </div>
-    <div class="legend" role="list" aria-label="Legenda status">
-      {% for lbl, bg, fg in [ ('Hadir', '#DCFCE7','#15803D'), ('Terlambat',
-      '#FEF3C7','#B45309'), ('Tidak Hadir', '#FEE2E2','#B91C1C'), ('Libur',
-      '#EDE9FE','#6D28D9'), ('Izin', '#CFFAFE','#0E7490'), ('Sakit',
-      '#FCE7F3','#BE185D'), ('Remote', '#D1FAE5','#047857') ] %}
+    <div class="legend" role="list" aria-label="{{ _('Legenda status') }}">
+      {% for lbl, bg, fg in [
+        (_('Hadir'),      '#DCFCE7','#15803D'),
+        (_('Terlambat'),  '#FEF3C7','#B45309'),
+        (_('Tidak Hadir'),'#FEE2E2','#B91C1C'),
+        (_('Libur'),      '#EDE9FE','#6D28D9'),
+        (_('Izin'),       '#CFFAFE','#0E7490'),
+        (_('Sakit'),      '#FCE7F3','#BE185D'),
+        (_('Remote'),     '#D1FAE5','#047857')
+      ] %}
       <div class="legend-item" role="listitem">
-        <div
-          class="legend-dot"
-          style="background:{{ bg }};border-color:{{ fg }}"
-        ></div>
+        <div class="legend-dot" style="background:{{ bg }};border-color:{{ fg }}"></div>
         <span>{{ lbl }}</span>
       </div>
       {% endfor %}
     </div>
   </div>
   <div class="hm-scroll">
-    <table class="hm-table" role="grid" aria-label="Heatmap kehadiran">
+    <table class="hm-table" role="grid" aria-label="{{ _('Heatmap kehadiran') }}">
       <thead>
         <tr>
           <th class="hm-name-th" scope="col"></th>
-          {% for d in all_days %} {% set dow = d.weekday() %}
-          <th
-            class="hm-date-th {% if dow >= 5 %}hm-wkend{% endif %}"
-            scope="col"
-          >
+          {% for d in all_days %}{% set dow = d.weekday() %}
+          <th class="hm-date-th {% if dow >= 5 %}hm-wkend{% endif %}" scope="col">
             <span class="hm-date-num">{{ d.day }}</span>
             <span class="hm-date-day">{{ DAY_SHORT[dow] }}</span>
           </th>
           {% endfor %}
           <th class="hm-sep-th"></th>
-          <th class="hm-sum-th" title="Hadir">H</th>
-          <th class="hm-sum-th" title="Terlambat">TL</th>
-          <th class="hm-sum-th" title="Tidak Hadir">AB</th>
+          <th class="hm-sum-th" title="{{ _('Hadir') }}">H</th>
+          <th class="hm-sum-th" title="{{ _('Terlambat') }}">TL</th>
+          <th class="hm-sum-th" title="{{ _('Tidak Hadir') }}">AB</th>
           <th class="hm-sum-th">%</th>
         </tr>
       </thead>
       <tbody>
-        {% for row in report_rows %} {% set emp = row.user %} {% set ep =
-        row.stats.present %} {% set el = row.stats.late %} {% set ea =
-        row.stats.absent %} {% set wdc = namespace(v=0) %} {% for d in all_days
-        %}{% if d.weekday() < 5 %}{% set wdc.v = wdc.v + 1 %}{% endif %}{%
-        endfor %} {% set rate = ((ep + el) / wdc.v * 100) | round | int if wdc.v
-        > 0 else 0 %} {% set rc = '#16A34A' if rate >= 90 else ('#D97706' if
-        rate >= 75 else '#DC2626') %}
+        {% for row in report_rows %}
+        {% set emp = row.user %}
+        {% set ep  = row.stats.present %}
+        {% set el  = row.stats.late %}
+        {% set ea  = row.stats.absent %}
+        {% set wdc = namespace(v=0) %}
+        {% for d in all_days %}{% if d.weekday() < 5 %}{% set wdc.v = wdc.v + 1 %}{% endif %}{% endfor %}
+        {% set rate = ((ep + el) / wdc.v * 100) | round | int if wdc.v > 0 else 0 %}
+        {% set rc = '#16A34A' if rate >= 90 else ('#D97706' if rate >= 75 else '#DC2626') %}
         <tr>
           <td class="hm-name-cell">
-            <div class="hm-emp-name">
-              {{ emp.full_name | truncate(15, true, '…') }}
-            </div>
-            <div class="hm-emp-role">
-              {{ emp.department if emp.department else emp.role }}
-            </div>
+            <div class="hm-emp-name">{{ emp.full_name | truncate(15, true, '…') }}</div>
+            <div class="hm-emp-role">{{ emp.department if emp.department else emp.role }}</div>
           </td>
-          {% for d in all_days %} {% set dow = d.weekday() %} {% if dow >= 5 %}
-          <td class="hm-cell s-weekend" aria-label="Akhir pekan">
+          {% for d in all_days %}{% set dow = d.weekday() %}
+          {% if dow >= 5 %}
+          <td class="hm-cell s-weekend" aria-label="{{ _('Akhir pekan') }}">
             <div class="hm-cell-in" aria-hidden="true">·</div>
           </td>
-          {% else %} {% set found = namespace(log=none) %} {% for lg in row.logs
-          %}{% if lg.work_date == d %}{% set found.log = lg %}{% endif %}{%
-          endfor %} {% if found.log %} {% set lg = found.log %} {% set t1 =
-          emp.full_name ~ ' · ' ~ DAY_FULL[dow] ~ ' ' ~ d.day ~ '/' ~ d.month %}
-          {% set t2 = STATUS_LABEL.get(lg.status, lg.status) %} {% set t3 =
-          'Masuk ' ~ lg.check_in_str if lg.check_in_at else '' %} {% set t4 =
-          lg.working_hours_label if lg.working_minutes else '' %} {% set tip =
-          t1 ~ '\n' ~ t2 ~ ('\n' ~ t3 if t3 else '') ~ ('\n' ~ t4 if t4 else '')
-          %}
-          <td
-            class="hm-cell {{ STATUS_CSS.get(lg.status, 's-none') }}"
-            data-tip="{{ tip }}"
-            aria-label="{{ t2 }}"
-          >
+          {% else %}
+          {% set found = namespace(log=none) %}
+          {% for lg in row.logs %}{% if lg.work_date == d %}{% set found.log = lg %}{% endif %}{% endfor %}
+          {% if found.log %}
+          {% set lg = found.log %}
+          {% set t1 = emp.full_name ~ ' · ' ~ DAY_FULL[dow] ~ ' ' ~ d.day ~ '/' ~ d.month %}
+          {% set t2 = STATUS_LABEL.get(lg.status, lg.status) %}
+          {% set t3 = _('Masuk') ~ ' ' ~ lg.check_in_str if lg.check_in_at else '' %}
+          {% set t4 = lg.working_hours_label if lg.working_minutes else '' %}
+          {% set tip = t1 ~ '\n' ~ t2 ~ ('\n' ~ t3 if t3 else '') ~ ('\n' ~ t4 if t4 else '') %}
+          <td class="hm-cell {{ STATUS_CSS.get(lg.status, 's-none') }}" data-tip="{{ tip }}" aria-label="{{ t2 }}">
             <div class="hm-cell-in">{{ STATUS_SHORT.get(lg.status, '?') }}</div>
           </td>
-          {% else %} {% set tip0 = emp.full_name ~ ' · ' ~ DAY_FULL[dow] ~ ' ' ~
-          d.day ~ '/' ~ d.month ~ '\nTidak ada data' %}
-          <td
-            class="hm-cell s-none"
-            data-tip="{{ tip0 }}"
-            aria-label="Tidak ada data"
-          >
+          {% else %}
+          {% set tip0 = emp.full_name ~ ' · ' ~ DAY_FULL[dow] ~ ' ' ~ d.day ~ '/' ~ d.month ~ '\n' ~ _('Tidak ada data') %}
+          <td class="hm-cell s-none" data-tip="{{ tip0 }}" aria-label="{{ _('Tidak ada data') }}">
             <div class="hm-cell-in">—</div>
           </td>
-          {% endif %} {% endif %} {% endfor %}
+          {% endif %}
+          {% endif %}
+          {% endfor %}
           <td class="hm-sep-th"></td>
-          <td class="hm-sum-td {{ 'hm-zero' if ep == 0 else 'hm-present' }}">
-            {{ ep }}
-          </td>
-          <td class="hm-sum-td {{ 'hm-zero' if el == 0 else 'hm-late' }}">
-            {{ el }}
-          </td>
-          <td class="hm-sum-td {{ 'hm-zero' if ea == 0 else 'hm-absent' }}">
-            {{ ea }}
-          </td>
+          <td class="hm-sum-td {{ 'hm-zero' if ep == 0 else 'hm-present' }}">{{ ep }}</td>
+          <td class="hm-sum-td {{ 'hm-zero' if el == 0 else 'hm-late' }}">{{ el }}</td>
+          <td class="hm-sum-td {{ 'hm-zero' if ea == 0 else 'hm-absent' }}">{{ ea }}</td>
           <td class="hm-pct-td">
             <div class="hm-pct-val" style="color:{{ rc }}">{{ rate }}%</div>
-            <div class="hm-bar">
-              <div
-                class="hm-bar-fill"
-                style="width:{{ rate }}%;background:{{ rc }}"
-              ></div>
-            </div>
+            <div class="hm-bar"><div class="hm-bar-fill" style="width:{{ rate }}%;background:{{ rc }}"></div></div>
           </td>
         </tr>
         {% endfor %}
@@ -282,9 +254,8 @@ int if (n_emp > 0 and n_days > 0) else 0 %} {# ── Summary cards ── #}
 </div>
 
 {# ═══════════════════════════════════════════════════════════════════════════
-DATA JSON — embed server-side, dikonsumsi JS Tidak ada DOM yang dibuat dari sini
-— hanya data mentah. Untuk 200 karyawan × 30 hari = ~6000 baris log. JSON
-~200–300 KB (gzip ~30–50 KB), render JS O(n) sangat cepat.
+DATA JSON — embed server-side, dikonsumsi JS. Field-by-field manual (aman,
+TIDAK menggunakan | tojson pada objek SQLAlchemy secara langsung).
 ═══════════════════════════════════════════════════════════════════════════ #}
 <script id="rpt-log-data" type="application/json">
   [{% for row in report_rows %}{"id":{{ loop.index }},"name":{{ row.user.full_name | tojson }},"dept":{{ (row.user.department or row.user.role) | tojson }},"initials":{{ row.user.full_name[:2].upper() | tojson }},"stats":{"present":{{ row.stats.present }},"late":{{ row.stats.late }},"absent":{{ row.stats.absent }},"day_off":{{ row.stats.day_off }},"extra_off":{{ row.stats.extra_off }},"sick":{{ row.stats.sick }},"remote":{{ row.stats.remote }}},"logs":[{% for lg in row.logs %}{"date":{{ lg.work_date.isoformat() | tojson }},"dow":{{ lg.work_date.weekday() }},"status":{{ lg.status | tojson }},"check_in":{{ (lg.check_in_str if lg.check_in_at else "") | tojson }},"check_out":{{ (lg.check_out_at.strftime("%H:%M") if lg.check_out_at else "") | tojson }},"duration":{{ lg.working_minutes or 0 }},"late_min":{{ lg.late_minutes or 0 }},"source":{{ (lg.source or "gps") | tojson }},"corrector":{{ (lg.corrector_name or "") | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]
@@ -294,139 +265,60 @@ DATA JSON — embed server-side, dikonsumsi JS Tidak ada DOM yang dibuat dari si
 <div class="rp-section" id="section-log" style="margin-top: 20px">
   <div class="rp-section-header">
     <div>
-      <h2>Absensi Per Karyawan</h2>
+      <h2>{{ _('Absensi Per Karyawan') }}</h2>
       <p id="section-log-subtitle">
-        Rincian harian: jam masuk, keluar, durasi, sumber data
+        {{ _('Rincian harian: jam masuk, keluar, durasi, sumber data') }}
       </p>
     </div>
     <div class="rp-section-actions">
-      <div class="view-toggle" role="group" aria-label="Pilih tampilan">
-        <button
-          id="btn-view-log"
-          class="vt-btn vt-active"
-          type="button"
-          aria-pressed="true"
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
-            <path
-              d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"
-            />
+      <div class="view-toggle" role="group" aria-label="{{ _('Pilih tampilan') }}">
+        <button id="btn-view-log" class="vt-btn vt-active" type="button" aria-pressed="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
             <rect x="9" y="3" width="6" height="4" rx="1" />
             <line x1="9" y1="12" x2="15" y2="12" />
             <line x1="9" y1="16" x2="13" y2="16" />
           </svg>
-          Log
+          {{ _('Log') }}
         </button>
-        <button
-          id="btn-view-daily"
-          class="vt-btn"
-          type="button"
-          aria-pressed="false"
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
+        <button id="btn-view-daily" class="vt-btn" type="button" aria-pressed="false">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" />
             <line x1="16" y1="2" x2="16" y2="6" />
             <line x1="8" y1="2" x2="8" y2="6" />
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
-          Harian
+          {{ _('Harian') }}
         </button>
       </div>
       <div class="export-dropdown" id="export-dropdown">
-        <button
-          id="btn-export-trigger"
-          class="btn-export"
-          type="button"
-          aria-haspopup="true"
-          aria-expanded="false"
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
+        <button id="btn-export-trigger" class="btn-export" type="button" aria-haspopup="true" aria-expanded="false">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
           </svg>
-          Ekspor CSV
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            class="exp-caret"
-            aria-hidden="true"
-          >
+          {{ _('Ekspor CSV') }}
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="exp-caret" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
         </button>
         <div class="export-menu" id="export-menu" hidden role="menu">
-          <button
-            class="export-menu-item"
-            id="btn-export-log"
-            type="button"
-            role="menuitem"
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <path
-                d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"
-              />
+          <button class="export-menu-item" id="btn-export-log" type="button" role="menuitem">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
               <rect x="9" y="3" width="6" height="4" rx="1" />
             </svg>
-            Ekspor Format Log
+            {{ _('Ekspor Format Log') }}
           </button>
-          <button
-            class="export-menu-item"
-            id="btn-export-daily"
-            type="button"
-            role="menuitem"
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
+          <button class="export-menu-item" id="btn-export-daily" type="button" role="menuitem">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <rect x="3" y="4" width="18" height="18" rx="2" />
               <line x1="16" y1="2" x2="16" y2="6" />
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-            Ekspor Format Harian
+            {{ _('Ekspor Format Harian') }}
           </button>
         </div>
       </div>
@@ -436,75 +328,45 @@ DATA JSON — embed server-side, dikonsumsi JS Tidak ada DOM yang dibuat dari si
   {# Toolbar: search + filter status + counter #}
   <div class="log-toolbar">
     <div class="log-search-wrap">
-      <svg
-        class="log-search-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
+      <svg class="log-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <circle cx="11" cy="11" r="8" />
         <path d="M21 21l-4.35-4.35" />
       </svg>
-      <input
-        type="text"
-        id="log-search"
-        class="log-search-input"
-        placeholder="Cari nama atau departemen…"
-        autocomplete="off"
-        spellcheck="false"
-        aria-label="Cari karyawan"
-      />
+      <input type="text" id="log-search" class="log-search-input"
+        placeholder="{{ _('Cari nama atau departemen…') }}"
+        autocomplete="off" spellcheck="false"
+        aria-label="{{ _('Cari karyawan') }}" />
     </div>
-    <select
-      id="log-filter-status"
-      class="filter-select"
-      aria-label="Filter status"
-    >
-      <option value="">Semua Status</option>
-      <option value="present">Hadir</option>
-      <option value="late">Terlambat</option>
-      <option value="absent">Tidak Hadir</option>
-      <option value="day_off">Libur</option>
-      <option value="extra_off">Izin</option>
-      <option value="sick">Sakit</option>
-      <option value="remote">Remote</option>
+    <select id="log-filter-status" class="filter-select" aria-label="{{ _('Filter status') }}">
+      <option value="">{{ _('Semua Status') }}</option>
+      <option value="present">{{ _('Hadir') }}</option>
+      <option value="late">{{ _('Terlambat') }}</option>
+      <option value="absent">{{ _('Tidak Hadir') }}</option>
+      <option value="day_off">{{ _('Libur') }}</option>
+      <option value="extra_off">{{ _('Izin') }}</option>
+      <option value="sick">{{ _('Sakit') }}</option>
+      <option value="remote">{{ _('Remote') }}</option>
     </select>
     <span class="log-count" id="log-count" aria-live="polite"></span>
   </div>
 
   {# Virtual list container — JS yang mengisi ini #}
   <div id="log-list-root">
-    <p class="log-loading" id="log-loading" aria-live="polite">Memuat data…</p>
+    <p class="log-loading" id="log-loading" aria-live="polite">{{ _('Memuat data…') }}</p>
   </div>
 
   {# Pagination per halaman karyawan #}
   <div class="log-pagination" id="log-pagination" hidden>
     <button class="log-page-btn" id="log-prev" type="button" disabled>
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-      >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M15 18l-6-6 6-6" />
       </svg>
-      Sebelumnya
+      {{ _('Sebelumnya') }}
     </button>
     <span class="log-page-info" id="log-page-info"></span>
     <button class="log-page-btn" id="log-next" type="button">
-      Berikutnya
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-      >
+      {{ _('Berikutnya') }}
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M9 18l6-6-6-6" />
       </svg>
     </button>
@@ -513,6 +375,50 @@ DATA JSON — embed server-side, dikonsumsi JS Tidak ada DOM yang dibuat dari si
 
 <div class="rp-spacer"></div>
 
-{% endblock %} {% block page_scripts %}
+{% endblock %}
+
+{% block page_scripts %}
+{# ── i18n strings untuk reports.js ── #}
+<script>
+  const I18N = {
+    rptDays: [
+      "{{ _('Senin') }}", "{{ _('Selasa') }}", "{{ _('Rabu') }}",
+      "{{ _('Kamis') }}", "{{ _('Jumat') }}", "{{ _('Sabtu') }}", "{{ _('Minggu') }}"
+    ],
+    rptStatusPresent  : "{{ _('Hadir') }}",
+    rptStatusLate     : "{{ _('Terlambat') }}",
+    rptStatusAbsent   : "{{ _('Tidak Hadir') }}",
+    rptStatusDayOff   : "{{ _('Libur') }}",
+    rptStatusExtraOff : "{{ _('Izin') }}",
+    rptStatusSick     : "{{ _('Sakit') }}",
+    rptStatusRemote   : "{{ _('Remote') }}",
+    rptSrcGps         : "{{ _('GPS') }}",
+    rptSrcCorrection  : "{{ _('Koreksi') }}",
+    rptSrcManual      : "{{ _('Manual') }}",
+    rptColDate        : "{{ _('Tanggal') }}",
+    rptColDay         : "{{ _('Hari') }}",
+    rptColCheckIn     : "{{ _('Jam Masuk') }}",
+    rptColStatus      : "{{ _('Status') }}",
+    rptColCheckOut    : "{{ _('Jam Keluar') }}",
+    rptColDuration    : "{{ _('Durasi') }}",
+    rptColSource      : "{{ _('Sumber') }}",
+    rptNoLog          : "{{ _('Tidak ada log pada periode ini.') }}",
+    rptNoData         : "{{ _('Tidak ada data pada periode ini.') }}",
+    rptNoMatch        : "{{ _('Tidak ada karyawan yang cocok dengan filter.') }}",
+    rptCount          : "{{ _('{emp} karyawan · {total} log') }}",
+    rptPagination     : "{{ _('{start}–{end} dari {total} karyawan') }}",
+    rptLogSubtitle    : "{{ _('Rincian harian: jam masuk, keluar, durasi, sumber data') }}",
+    rptDailySubtitle  : "{{ _('Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari') }}",
+    rptCsvHeadersLog  : [
+      "{{ _('Nama') }}", "{{ _('Departemen') }}", "{{ _('Tanggal') }}",
+      "{{ _('Hari') }}", "{{ _('Jam Masuk') }}", "{{ _('Menit Terlambat') }}",
+      "{{ _('Status') }}", "{{ _('Jam Keluar') }}", "{{ _('Durasi (menit)') }}",
+      "{{ _('Sumber') }}", "{{ _('Dikoreksi Oleh') }}"
+    ],
+    rptCsvSummaryLabel: "{{ _('RINGKASAN') }}",
+    rptCsvFileLog     : "{{ _('log_absensi') }}",
+    rptCsvFileDaily   : "{{ _('absensi_harian') }}",
+  };
+</script>
 <script src="{{ url_for('static', filename='js/reports.js') }}" defer></script>
 {% endblock %}
