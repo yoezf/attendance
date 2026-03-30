@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import math
 import uuid
 from datetime import date, datetime, timedelta
@@ -51,6 +52,7 @@ from .models import (
     AuditLog,
     CompanyDayOff,
     LeaveRequest,
+    Notification,
     Office,
     User,
     UserOffice,
@@ -1959,6 +1961,105 @@ def _last_n_months(n: int) -> list[dict]:
     return months
 
 
+def mark_absent_at_cutoff() -> int:
+    """
+    Dipanggil oleh scheduler setiap hari pukul 09:00 WIB.
+    Untuk setiap karyawan aktif yang belum punya AttendanceLog hari ini
+    (dan bukan hari libur/izin), buat record status='absent'.
+    Mengembalikan jumlah record yang dibuat.
+    """
+    today  = today_wib()
+    cutoff = WIB  # timezone saja, waktu sudah 09:00 saat dipanggil scheduler
+    count  = 0
+
+    employees = User.query.filter_by(
+        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
+    ).all()
+
+    for emp in employees:
+        # Sudah ada log hari ini? lewati
+        existing = AttendanceLog.query.filter_by(
+            user_id=emp.id, work_date=today
+        ).first()
+        if existing:
+            continue
+
+        # Cek apakah ada izin/libur yang disetujui untuk hari ini
+        approved_leave = LeaveRequest.query.filter(
+            LeaveRequest.user_id    == emp.id,
+            LeaveRequest.status     == "approved",
+            LeaveRequest.start_date <= today,
+            LeaveRequest.end_date   >= today,
+        ).first()
+        if approved_leave:
+            continue
+
+        # Cek libur perusahaan (CompanyDayOff)
+        company_off = CompanyDayOff.query.filter(
+            CompanyDayOff.date == today,
+            (CompanyDayOff.applies_to == "all") |
+            (CompanyDayOff.office_id.in_([
+                uo.office_id for uo in UserOffice.query.filter_by(user_id=emp.id).all()
+            ]))
+        ).first()
+        if company_off:
+            continue
+
+        # Cek jadwal kerja — apakah hari ini hari libur mingguan karyawan
+        schedule = WorkSchedule.query.filter(
+            WorkSchedule.user_id        == emp.id,
+            WorkSchedule.effective_from <= today,
+            (WorkSchedule.effective_until == None) | (WorkSchedule.effective_until >= today),
+        ).order_by(WorkSchedule.effective_from.desc()).first()
+
+        if schedule:
+            # work_days: list int, 1=Senin…7=Minggu (ISO weekday)
+            work_days = schedule.work_days or []
+            if today.isoweekday() not in work_days:
+                continue  # hari libur mingguan, jangan buat absent
+
+        # Ambil kantor utama
+        user_office = UserOffice.query.filter_by(
+            user_id=emp.id, is_primary=True
+        ).first()
+        if not user_office:
+            continue
+
+        log = AttendanceLog(
+            user_id   = emp.id,
+            office_id = user_office.office_id,
+            work_date = today,
+            status    = "absent",
+            source    = "system",
+        )
+        db.session.add(log)
+
+        # Kirim notifikasi in-app ke manager
+        _notify_managers_absent(emp, today)
+        count += 1
+
+    if count:
+        db.session.commit()
+    return count
+
+
+def _notify_managers_absent(employee: "User", work_date: date) -> None:
+    """Buat notifikasi in-app untuk semua manager aktif bahwa employee tidak hadir."""
+    managers = User.query.filter_by(
+        role=ROLE_MANAGER, is_active=True, deleted_at=None
+    ).all()
+    for mgr in managers:
+        notif = Notification(
+            user_id  = mgr.id,
+            type     = "absent_alert",
+            title    = f"{employee.full_name} tidak hadir",
+            body     = f"{employee.full_name} belum melakukan absensi pada {work_date.strftime('%d/%m/%Y')} dan telah ditandai Tidak Hadir.",
+            channel  = "in_app",
+            ref_type = "attendance",
+        )
+        db.session.add(notif)
+
+
 def _build_trend(offices, days: int = 30) -> list[dict]:
     today = today_wib()
     result = []
@@ -1984,3 +2085,123 @@ def _build_trend(offices, days: int = 30) -> list[dict]:
                 "pct":         round(present / total * 100) if total else 0,
             })
     return result
+
+
+# =============================================================================
+#  Push Notification Endpoints
+# =============================================================================
+
+@employee_bp.route("/notifications")
+@login_required
+def notifications_list():
+    """Ambil notifikasi in-app untuk user yang sedang login (max 30, unread dulu)."""
+    notifs = (
+        Notification.query
+        .filter_by(user_id=current_user.id)
+        .order_by(Notification.is_read.asc(), Notification.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    return jsonify({
+        "unread": sum(1 for n in notifs if not n.is_read),
+        "notifications": [
+            {
+                "id":         n.id,
+                "type":       n.type,
+                "title":      n.title,
+                "body":       n.body,
+                "is_read":    n.is_read,
+                "created_at": n.created_at.strftime("%d/%m/%Y %H:%M"),
+                "ref_type":   n.ref_type,
+                "ref_id":     n.ref_id,
+            }
+            for n in notifs
+        ],
+    })
+
+
+@employee_bp.route("/notifications/<notif_id>/read", methods=["POST"])
+@login_required
+def notification_read(notif_id):
+    notif = Notification.query.filter_by(id=notif_id, user_id=current_user.id).first_or_404()
+    notif.mark_read()
+    db.session.commit()
+    return jsonify({"status": "ok"})
+
+
+@employee_bp.route("/notifications/read-all", methods=["POST"])
+@login_required
+def notifications_read_all():
+    Notification.query.filter_by(user_id=current_user.id, is_read=False).update(
+        {"is_read": True, "read_at": now_wib()}
+    )
+    db.session.commit()
+    return jsonify({"status": "ok"})
+
+
+# Manager juga bisa akses endpoint notifikasi yang sama lewat manager_bp
+@manager_bp.route("/notifications")
+@login_required
+@role_required(ROLE_MANAGER)
+def manager_notifications_list():
+    notifs = (
+        Notification.query
+        .filter_by(user_id=current_user.id)
+        .order_by(Notification.is_read.asc(), Notification.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    return jsonify({
+        "unread": sum(1 for n in notifs if not n.is_read),
+        "notifications": [
+            {
+                "id":         n.id,
+                "type":       n.type,
+                "title":      n.title,
+                "body":       n.body,
+                "is_read":    n.is_read,
+                "created_at": n.created_at.strftime("%d/%m/%Y %H:%M"),
+                "ref_type":   n.ref_type,
+                "ref_id":     n.ref_id,
+            }
+            for n in notifs
+        ],
+    })
+
+
+@manager_bp.route("/notifications/<notif_id>/read", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def manager_notification_read(notif_id):
+    notif = Notification.query.filter_by(id=notif_id, user_id=current_user.id).first_or_404()
+    notif.mark_read()
+    db.session.commit()
+    return jsonify({"status": "ok"})
+
+
+@manager_bp.route("/notifications/read-all", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def manager_notifications_read_all():
+    Notification.query.filter_by(user_id=current_user.id, is_read=False).update(
+        {"is_read": True, "read_at": now_wib()}
+    )
+    db.session.commit()
+    return jsonify({"status": "ok"})
+
+
+# ── Internal endpoint dipanggil oleh scheduler (dilindungi secret key) ────────
+@employee_bp.route("/internal/run-absent-cutoff", methods=["POST"])
+def internal_absent_cutoff():
+    """
+    Dipanggil oleh APScheduler (atau cron eksternal) setiap hari 09:00 WIB.
+    Dilindungi header X-Internal-Key agar tidak bisa dipanggil sembarang orang.
+    """
+    from flask import current_app
+    key = request.headers.get("X-Internal-Key", "")
+    expected = current_app.config.get("INTERNAL_SCHEDULER_KEY", "")
+    if not expected or key != expected:
+        return jsonify({"error": "unauthorized"}), 401
+
+    count = mark_absent_at_cutoff()
+    return jsonify({"status": "ok", "marked_absent": count})

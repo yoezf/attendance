@@ -35,6 +35,10 @@ def create_app():
     app.config["BABEL_DEFAULT_LOCALE"]           = "id"
     app.config["BABEL_DEFAULT_TIMEZONE"]         = "Asia/Jakarta"
 
+    # Key untuk endpoint internal scheduler (isi di .env: INTERNAL_SCHEDULER_KEY=...)
+    import os
+    app.config["INTERNAL_SCHEDULER_KEY"] = os.environ.get("INTERNAL_SCHEDULER_KEY", "")
+
     db.init_app(app)
 
     # ── Flask-Babel ───────────────────────────────────────────────────────────
@@ -118,4 +122,51 @@ def create_app():
             session["lang"] = lang
         return redirect(request.referrer or "/")
 
+    # ── APScheduler: tandai absent jam 09:00 WIB setiap hari ─────────────────
+    _start_scheduler(app)
+
     return app
+
+
+def _start_scheduler(app):
+    """
+    Jalankan APScheduler in-process.
+    Setiap hari pukul 09:00 WIB, panggil mark_absent_at_cutoff() di dalam
+    application context agar bisa mengakses DB.
+
+    Tambahkan ke requirements.txt:
+        APScheduler==3.10.4
+    """
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.cron import CronTrigger
+        from .routes import mark_absent_at_cutoff
+
+        scheduler = BackgroundScheduler(timezone="Asia/Jakarta")
+
+        def _run_job():
+            with app.app_context():
+                try:
+                    count = mark_absent_at_cutoff()
+                    app.logger.info(f"[scheduler] auto-absent: {count} record dibuat.")
+                except Exception as exc:
+                    app.logger.error(f"[scheduler] auto-absent error: {exc}")
+
+        # Setiap hari pukul 09:00 WIB (timezone sudah diset ke Asia/Jakarta)
+        scheduler.add_job(
+            _run_job,
+            CronTrigger(hour=9, minute=0),
+            id="auto_absent",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=300,  # 5 menit toleransi jika server lambat start
+        )
+        scheduler.start()
+        app.logger.info("[scheduler] APScheduler started — auto-absent aktif pukul 09:00 WIB.")
+
+    except ImportError:
+        app.logger.warning(
+            "[scheduler] APScheduler tidak terinstall. "
+            "Tambahkan 'APScheduler==3.10.4' ke requirements.txt. "
+            "Auto-absent tidak akan berjalan otomatis."
+        )

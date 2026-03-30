@@ -434,11 +434,14 @@
           <span id="officeInfoTextB"></span>
         </div>
         <div class="form-grid mt-2">
-          <div class="form-group">
+          <div class="form-group" id="newLogInGroup">
             <label class="form-label" for="newLogIn"
-              >Check-in <span class="req">*</span></label
+              >Check-in <span class="req" id="newLogInReq">*</span></label
             >
             <input type="time" id="newLogIn" class="form-input" />
+            <span class="form-hint" id="newLogInHint" style="display: none"
+              >{{ _('Tidak diperlukan untuk status ini') }}</span
+            >
           </div>
           <div class="form-group">
             <label class="form-label" for="newLogOut">Check-out</label>
@@ -685,12 +688,35 @@
     corrAutoStatus       : "{{ _('Status dihitung otomatis') }}",
     corrLateSuffix       : "{{ _('(terlambat dari jam {start} + {tol}m toleransi)') }}",
     corrOnTimeSuffix     : "{{ _('(tepat waktu, masuk sebelum {start} + {tol}m)') }}",
-    corrRequiredFields   : "{{ _('Karyawan, tanggal, jam check-in, dan alasan wajib diisi.') }}",
+    corrRequiredFields   : "{{ _('Karyawan, tanggal, dan alasan wajib diisi.') }}",
+    corrRequiredFieldsWithIn : "{{ _('Karyawan, tanggal, jam check-in, dan alasan wajib diisi.') }}",
     {#
        Template: {n} = jumlah entri
     #}
     corrEntries          : "{{ _('Menampilkan {n} entri') }}",
   };
+
+  // Status yang tidak memerlukan jam check-in
+  const STATUS_NO_CHECKIN = new Set(['day_off', 'extra_off', 'sick', 'absent']);
+
+  function updateNewLogInRequired() {
+    const status = document.getElementById('newLogStatus')?.value || '';
+    const req    = document.getElementById('newLogInReq');
+    const hint   = document.getElementById('newLogInHint');
+    const input  = document.getElementById('newLogIn');
+    const isOptional = STATUS_NO_CHECKIN.has(status);
+    if (req)   req.style.display   = isOptional ? 'none'   : '';
+    if (hint)  hint.style.display  = isOptional ? 'inline' : 'none';
+    if (input) input.required      = !isOptional;
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const sel = document.getElementById('newLogStatus');
+    if (sel) {
+      sel.addEventListener('change', updateNewLogInRequired);
+      updateNewLogInRequired();
+    }
+  });
 </script>
 <script src="{{ url_for('static', filename='js/corrections.js') }}"></script>
 {% endblock %}

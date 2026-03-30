@@ -25,3 +25,5 @@ pytz==2024.1
 
 # Language support
 Flask-Babel >= 4.0.0
+# Scheduler — auto-absent jam 09:00 WIB
+APScheduler==3.10.4
