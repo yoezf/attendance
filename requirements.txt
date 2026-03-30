@@ -5,9 +5,11 @@ Flask-SQLAlchemy==3.1.1
 Flask-Migrate==4.0.7
 Flask-WTF==1.2.1
 
-# Database
-psycopg2-binary==2.9.9
+# Database — MySQL (PyMySQL sebagai driver murni Python, tidak perlu kompilasi)
+PyMySQL==1.1.1
 SQLAlchemy==2.0.31
+# Opsional: mysqlclient lebih cepat tapi butuh kompilasi C
+# mysqlclient==2.2.4
 
 # Security
 bcrypt==4.1.3

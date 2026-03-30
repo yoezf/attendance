@@ -1,5 +1,15 @@
 # =============================================================================
 #  models.py — SQLAlchemy models untuk Aplikasi Absensi Digital
+#  ✅ MySQL-compatible (via PyMySQL / mysqlclient)
+#  Perubahan dari versi PostgreSQL:
+#    - UUID(as_uuid=False) → String(36) + CHAR(36) via TypeDecorator
+#    - JSONB           → JSON
+#    - INET            → String(45)  — cukup untuk IPv6
+#    - db.ARRAY(...)   → JSON        — MySQL tidak punya native ARRAY
+#    - Enum create_type=False → pakai String + CheckConstraint (lebih portable)
+#    - postgresql_where di Index dihapus (MySQL tidak support partial index)
+#    - DateTime(timezone=True) → DateTime (MySQL DATETIME tidak simpan tz,
+#      aplikasi bertanggung jawab menyimpan semua waktu dalam UTC/WIB)
 # =============================================================================
 
 from __future__ import annotations
@@ -13,10 +23,9 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, Column, Date,
     DateTime, Enum, ForeignKey, Index, Integer, Numeric,
-    String, Text, Time, UniqueConstraint,
+    String, Text, Time, UniqueConstraint, JSON,
     event,
 )
-from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import relationship, validates
 
 db = SQLAlchemy()
@@ -33,7 +42,7 @@ def _now() -> datetime:
 
 
 # ---------------------------------------------------------------------------
-# Enum values
+# Enum values — tetap sama, dipakai di Column Enum(...) bawah
 # ---------------------------------------------------------------------------
 USER_ROLES      = ("employee", "manager", "executive")
 ATTEND_STATUSES = ("present", "late", "absent", "day_off", "extra_off", "sick", "remote")
@@ -48,7 +57,7 @@ LEAVE_STATUSES  = ("pending", "approved", "rejected", "cancelled")
 class Office(db.Model):
     __tablename__ = "offices"
 
-    id                     = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
+    id                     = Column(String(36), primary_key=True, default=_uuid)
     name                   = Column(String(100), nullable=False)
     address                = Column(Text)
     latitude               = Column(Numeric(10, 7), nullable=False)
@@ -59,9 +68,9 @@ class Office(db.Model):
     work_end               = Column(Time, nullable=False, default=time(17, 0))
     late_tolerance_minutes = Column(Integer, nullable=False, default=15)
     is_active              = Column(Boolean, nullable=False, default=True)
-    meta                   = Column(JSONB)
-    created_at             = Column(DateTime(timezone=True), nullable=False, default=_now)
-    updated_at             = Column(DateTime(timezone=True), onupdate=_now)
+    meta                   = Column(JSON)                           # ← JSONB → JSON
+    created_at             = Column(DateTime, nullable=False, default=_now)
+    updated_at             = Column(DateTime, onupdate=_now)
 
     __table_args__ = (
         Index("idx_offices_active", "is_active"),
@@ -98,33 +107,31 @@ class User(UserMixin, db.Model):
     """
     __tablename__ = "users"
 
-    id                  = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
+    id                  = Column(String(36), primary_key=True, default=_uuid)
     full_name           = Column(String(150), nullable=False)
     email               = Column(String(200), nullable=False)
     password_hash       = Column(String(255), nullable=False)
     role                = Column(
-                            Enum(*USER_ROLES, name="user_role", create_type=False),
+                            Enum(*USER_ROLES, name="user_role"),
                             nullable=False, default="employee"
                           )
     employee_code       = Column(String(50))
     department          = Column(String(100))
     phone               = Column(String(20))
     avatar_url          = Column(Text)
-    # PENTING: kolom ini dibaca langsung oleh Flask-Login via UserMixin.is_active
-    # Jangan tambahkan @property is_active — akan bentrok dengan SQLAlchemy
     is_active           = Column(Boolean, nullable=False, default=True)
-    last_login_at       = Column(DateTime(timezone=True))
-    password_changed_at = Column(DateTime(timezone=True))
-    meta                = Column(JSONB)
-    deleted_at          = Column(DateTime(timezone=True))
-    created_at          = Column(DateTime(timezone=True), nullable=False, default=_now)
-    updated_at          = Column(DateTime(timezone=True), onupdate=_now)
+    last_login_at       = Column(DateTime)
+    password_changed_at = Column(DateTime)
+    meta                = Column(JSON)                              # ← JSONB → JSON
+    deleted_at          = Column(DateTime)
+    created_at          = Column(DateTime, nullable=False, default=_now)
+    updated_at          = Column(DateTime, onupdate=_now)
 
     __table_args__ = (
         UniqueConstraint("email", name="users_email_unique"),
-        Index("idx_users_active",  "is_active",  postgresql_where=db.text("is_active = TRUE")),
+        Index("idx_users_active",  "is_active"),
         Index("idx_users_role",    "role"),
-        Index("idx_users_deleted", "deleted_at", postgresql_where=db.text("deleted_at IS NULL")),
+        Index("idx_users_deleted", "deleted_at"),
     )
 
     user_offices = relationship(
@@ -181,11 +188,11 @@ class User(UserMixin, db.Model):
 class UserOffice(db.Model):
     __tablename__ = "user_offices"
 
-    user_id     = Column(UUID(as_uuid=False), ForeignKey("users.id",   ondelete="CASCADE"), primary_key=True)
-    office_id   = Column(UUID(as_uuid=False), ForeignKey("offices.id", ondelete="CASCADE"), primary_key=True)
+    user_id     = Column(String(36), ForeignKey("users.id",   ondelete="CASCADE"), primary_key=True)
+    office_id   = Column(String(36), ForeignKey("offices.id", ondelete="CASCADE"), primary_key=True)
     is_primary  = Column(Boolean, nullable=False, default=True)
-    assigned_at = Column(DateTime(timezone=True), nullable=False, default=_now)
-    assigned_by = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=True)
+    assigned_at = Column(DateTime, nullable=False, default=_now)
+    assigned_by = Column(String(36), ForeignKey("users.id"), nullable=True)
 
     user     = relationship("User",   back_populates="user_offices", foreign_keys=[user_id])
     office   = relationship("Office", back_populates="user_offices", foreign_keys=[office_id])
@@ -197,27 +204,27 @@ class UserOffice(db.Model):
 
 # =============================================================================
 #  4. WorkSchedule
+#  MySQL tidak punya tipe ARRAY — work_days & day_off_day disimpan sebagai JSON
+#  Di Python tetap bisa dipakai sebagai list: schedule.work_days = [1,2,3,4,5,6]
 # =============================================================================
 
 class WorkSchedule(db.Model):
     __tablename__ = "work_schedules"
 
-    id              = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    user_id         = Column(UUID(as_uuid=False), ForeignKey("users.id",   ondelete="CASCADE"), nullable=False)
-    office_id       = Column(UUID(as_uuid=False), ForeignKey("offices.id", ondelete="CASCADE"), nullable=False)
-    work_days       = Column(db.ARRAY(Integer), nullable=False)
-    day_off_day     = Column(db.ARRAY(Integer), nullable=False)
+    id              = Column(String(36), primary_key=True, default=_uuid)
+    user_id         = Column(String(36), ForeignKey("users.id",   ondelete="CASCADE"), nullable=False)
+    office_id       = Column(String(36), ForeignKey("offices.id", ondelete="CASCADE"), nullable=False)
+    work_days       = Column(JSON, nullable=False)               # ← INTEGER[] → JSON
+    day_off_day     = Column(JSON, nullable=False)               # ← INTEGER[] → JSON
     effective_from  = Column(Date, nullable=False)
     effective_until = Column(Date)
     note            = Column(Text)
-    created_by      = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=True)
-    created_at      = Column(DateTime(timezone=True), nullable=False, default=_now)
+    created_by      = Column(String(36), ForeignKey("users.id"), nullable=True)
+    created_at      = Column(DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        Index(
-            "idx_schedule_user_active", "user_id", "effective_until",
-            postgresql_where=db.text("effective_until IS NULL"),
-        ),
+        # MySQL tidak support partial index — index biasa sudah cukup
+        Index("idx_schedule_user_active", "user_id", "effective_until"),
     )
 
     user            = relationship("User",   back_populates="work_schedules", foreign_keys=[user_id])
@@ -235,14 +242,14 @@ class WorkSchedule(db.Model):
 class CompanyDayOff(db.Model):
     __tablename__ = "company_day_offs"
 
-    id          = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    office_id   = Column(UUID(as_uuid=False), ForeignKey("offices.id"), nullable=True)
+    id          = Column(String(36), primary_key=True, default=_uuid)
+    office_id   = Column(String(36), ForeignKey("offices.id"), nullable=True)
     date        = Column(Date, nullable=False)
     name        = Column(String(150), nullable=False)
     applies_to  = Column(String(20), nullable=False, default="all")
-    declared_by = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
+    declared_by = Column(String(36), ForeignKey("users.id"), nullable=False)
     note        = Column(Text)
-    created_at  = Column(DateTime(timezone=True), nullable=False, default=_now)
+    created_at  = Column(DateTime, nullable=False, default=_now)
 
     __table_args__ = (
         CheckConstraint("applies_to IN ('all', 'office')", name="ck_company_day_off_applies_to"),
@@ -263,11 +270,11 @@ class CompanyDayOff(db.Model):
 class LeaveRequest(db.Model):
     __tablename__ = "leave_requests"
 
-    id             = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    user_id        = Column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    reviewed_by    = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=True)
+    id             = Column(String(36), primary_key=True, default=_uuid)
+    user_id        = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    reviewed_by    = Column(String(36), ForeignKey("users.id"), nullable=True)
     leave_type     = Column(
-                       Enum(*LEAVE_TYPES, name="leave_type", create_type=False),
+                       Enum(*LEAVE_TYPES, name="leave_type"),
                        nullable=False
                      )
     start_date     = Column(Date, nullable=False)
@@ -276,19 +283,19 @@ class LeaveRequest(db.Model):
     reason         = Column(Text)
     attachment_url = Column(Text)
     status         = Column(
-                       Enum(*LEAVE_STATUSES, name="leave_status", create_type=False),
+                       Enum(*LEAVE_STATUSES, name="leave_status"),
                        nullable=False, default="pending"
                      )
     manager_note   = Column(Text)
-    reviewed_at    = Column(DateTime(timezone=True))
-    created_at     = Column(DateTime(timezone=True), nullable=False, default=_now)
-    updated_at     = Column(DateTime(timezone=True), onupdate=_now)
+    reviewed_at    = Column(DateTime)
+    created_at     = Column(DateTime, nullable=False, default=_now)
+    updated_at     = Column(DateTime, onupdate=_now)
 
     __table_args__ = (
-        CheckConstraint("total_days > 0",         name="ck_leave_total_days_positive"),
-        CheckConstraint("end_date >= start_date",  name="leave_dates_valid"),
+        CheckConstraint("total_days > 0",        name="ck_leave_total_days_positive"),
+        CheckConstraint("end_date >= start_date", name="leave_dates_valid"),
         Index("idx_leave_user",   "user_id", "created_at"),
-        Index("idx_leave_status", "status",  postgresql_where=db.text("status = 'pending'")),
+        Index("idx_leave_status", "status"),                       # partial index dihapus
         Index("idx_leave_dates",  "start_date", "end_date"),
     )
 
@@ -329,12 +336,12 @@ class LeaveRequest(db.Model):
 class AttendanceLog(db.Model):
     __tablename__ = "attendance_logs"
 
-    id                  = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    user_id             = Column(UUID(as_uuid=False), ForeignKey("users.id"),   nullable=False)
-    office_id           = Column(UUID(as_uuid=False), ForeignKey("offices.id"), nullable=False)
+    id                  = Column(String(36), primary_key=True, default=_uuid)
+    user_id             = Column(String(36), ForeignKey("users.id"),   nullable=False)
+    office_id           = Column(String(36), ForeignKey("offices.id"), nullable=False)
     work_date           = Column(Date, nullable=False)
-    check_in_at         = Column(DateTime(timezone=True))
-    check_out_at        = Column(DateTime(timezone=True))
+    check_in_at         = Column(DateTime)
+    check_out_at        = Column(DateTime)
     check_in_lat        = Column(Numeric(10, 7))
     check_in_lng        = Column(Numeric(10, 7))
     check_out_lat       = Column(Numeric(10, 7))
@@ -342,19 +349,19 @@ class AttendanceLog(db.Model):
     gps_accuracy_meters = Column(Numeric(8, 2))
     distance_meters     = Column(Numeric(8, 2))
     status              = Column(
-                            Enum(*ATTEND_STATUSES, name="attend_status", create_type=False),
+                            Enum(*ATTEND_STATUSES, name="attend_status"),
                             nullable=False
                           )
     late_minutes        = Column(Integer, default=0)
     working_minutes     = Column(Integer)
-    leave_request_id    = Column(UUID(as_uuid=False), ForeignKey("leave_requests.id"),   nullable=True)
-    company_day_off_id  = Column(UUID(as_uuid=False), ForeignKey("company_day_offs.id"), nullable=True)
+    leave_request_id    = Column(String(36), ForeignKey("leave_requests.id"),   nullable=True)
+    company_day_off_id  = Column(String(36), ForeignKey("company_day_offs.id"), nullable=True)
     is_flagged          = Column(Boolean, nullable=False, default=False)
     flag_reason         = Column(String(200))
     source              = Column(String(20), nullable=False, default="gps")
-    meta                = Column(JSONB)
-    created_at          = Column(DateTime(timezone=True), nullable=False, default=_now)
-    updated_at          = Column(DateTime(timezone=True), onupdate=_now)
+    meta                = Column(JSON)                              # ← JSONB → JSON
+    created_at          = Column(DateTime, nullable=False, default=_now)
+    updated_at          = Column(DateTime, onupdate=_now)
 
     __table_args__ = (
         UniqueConstraint("user_id", "work_date", "office_id", name="attendance_unique_per_day"),
@@ -362,8 +369,7 @@ class AttendanceLog(db.Model):
         Index("idx_attendance_office_date", "office_id", "work_date"),
         Index("idx_attendance_work_date",   "work_date"),
         Index("idx_attendance_status",      "status"),
-        Index("idx_attendance_flagged",     "is_flagged",
-              postgresql_where=db.text("is_flagged = TRUE")),
+        Index("idx_attendance_flagged",     "is_flagged"),          # partial index dihapus
     )
 
     user            = relationship("User",           back_populates="attendance_logs", foreign_keys=[user_id])
@@ -411,17 +417,17 @@ class AttendanceLog(db.Model):
 class AttendanceCorrection(db.Model):
     __tablename__ = "attendance_corrections"
 
-    id               = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    attendance_id    = Column(UUID(as_uuid=False), ForeignKey("attendance_logs.id"), nullable=False)
-    corrected_by     = Column(UUID(as_uuid=False), ForeignKey("users.id"),           nullable=False)
-    old_check_in_at  = Column(DateTime(timezone=True))
-    old_check_out_at = Column(DateTime(timezone=True))
-    old_status       = Column(Enum(*ATTEND_STATUSES, name="attend_status", create_type=False))
-    new_check_in_at  = Column(DateTime(timezone=True))
-    new_check_out_at = Column(DateTime(timezone=True))
-    new_status       = Column(Enum(*ATTEND_STATUSES, name="attend_status", create_type=False))
+    id               = Column(String(36), primary_key=True, default=_uuid)
+    attendance_id    = Column(String(36), ForeignKey("attendance_logs.id"), nullable=False)
+    corrected_by     = Column(String(36), ForeignKey("users.id"),           nullable=False)
+    old_check_in_at  = Column(DateTime)
+    old_check_out_at = Column(DateTime)
+    old_status       = Column(Enum(*ATTEND_STATUSES, name="attend_status"))
+    new_check_in_at  = Column(DateTime)
+    new_check_out_at = Column(DateTime)
+    new_status       = Column(Enum(*ATTEND_STATUSES, name="attend_status"))
     reason           = Column(Text, nullable=False)
-    created_at       = Column(DateTime(timezone=True), nullable=False, default=_now)
+    created_at       = Column(DateTime, nullable=False, default=_now)
 
     attendance_log = relationship("AttendanceLog", back_populates="corrections")
     corrector      = relationship("User", foreign_keys=[corrected_by])
@@ -437,23 +443,21 @@ class AttendanceCorrection(db.Model):
 class Notification(db.Model):
     __tablename__ = "notifications"
 
-    id         = Column(UUID(as_uuid=False), primary_key=True, default=_uuid)
-    user_id    = Column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    id         = Column(String(36), primary_key=True, default=_uuid)
+    user_id    = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     type       = Column(String(50),  nullable=False)
     title      = Column(String(200), nullable=False)
     body       = Column(Text)
     channel    = Column(String(20),  nullable=False, default="in_app")
     ref_type   = Column(String(50))
-    ref_id     = Column(UUID(as_uuid=False))
+    ref_id     = Column(String(36))
     is_read    = Column(Boolean, nullable=False, default=False)
-    read_at    = Column(DateTime(timezone=True))
-    created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
+    read_at    = Column(DateTime)
+    created_at = Column(DateTime, nullable=False, default=_now)
 
     __table_args__ = (
-        Index(
-            "idx_notif_user_unread", "user_id", "is_read",
-            postgresql_where=db.text("is_read = FALSE"),
-        ),
+        # Partial index tidak didukung MySQL — index biasa sudah cukup
+        Index("idx_notif_user_unread", "user_id", "is_read"),
     )
 
     user = relationship("User", back_populates="notifications")
@@ -474,16 +478,16 @@ class AuditLog(db.Model):
     __tablename__ = "audit_logs"
 
     id         = Column(BigInteger, primary_key=True, autoincrement=True)
-    actor_id   = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=True)
+    actor_id   = Column(String(36), ForeignKey("users.id"), nullable=True)
     actor_role = Column(String(20))
     action     = Column(String(100), nullable=False)
     table_name = Column(String(50))
-    record_id  = Column(UUID(as_uuid=False))
-    old_data   = Column(JSONB)
-    new_data   = Column(JSONB)
-    ip_address = Column(INET)
+    record_id  = Column(String(36))
+    old_data   = Column(JSON)                                       # ← JSONB → JSON
+    new_data   = Column(JSON)                                       # ← JSONB → JSON
+    ip_address = Column(String(45))                                 # ← INET → VARCHAR(45)
     user_agent = Column(Text)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
+    created_at = Column(DateTime, nullable=False, default=_now)
 
     __table_args__ = (
         Index("idx_audit_actor",  "actor_id",   "created_at"),

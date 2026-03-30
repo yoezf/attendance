@@ -271,16 +271,11 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
 <script>
   window.OFFICES = [
     {% for o in offices %}
-    { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
+    { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius_meters: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
     {% endfor %}
   ];
   window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
   window.CSRF_TOKEN    = "{{ csrf_token() }}";
-
-  const I18N = {
-    confirmApprove: "{{ _('Setujui pengajuan ini?') }}",
-    confirmReject:  "{{ _('Tolak pengajuan ini?') }}",
-  };
 
   function filterTable(btn, status) {
     document.querySelectorAll('.mgr-filter-tab').forEach(b => b.classList.remove('active'));
@@ -291,7 +286,11 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
   }
 
   function approveLeave(id, action) {
-    if (!confirm(action === 'approved' ? I18N.confirmApprove : I18N.confirmReject)) return;
+    const I18N_confirm = {
+      approved: "{{ _('Setujui pengajuan ini?') }}",
+      rejected:  "{{ _('Tolak pengajuan ini?') }}",
+    };
+    if (!confirm(I18N_confirm[action])) return;
     fetch('/manager/leaves/' + id + '/review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
@@ -301,9 +300,10 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
     });
   }
 </script>
+
 {% endblock %} {% block scripts %}
 <script>
-  const I18N = {
+  window.I18N = {
     gpsOfficeNotConfigured:
       "{{ _('Kantor belum dikonfigurasi. Hubungi manajer.') }}",
     gpsOfficeNotFound: "{{ _('Kantor tidak ditemukan') }}",

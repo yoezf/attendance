@@ -2,6 +2,13 @@
  * GPS Check-in/out Handler
  * Dipakai di: employee/dashboard.html dan manager/dashboard.html
  *
+ * Perbaikan:
+ *  1. Office data di-fetch live dari API (/employee/offices.json atau
+ *     /manager/offices.json) setiap kali halaman dibuka — tidak lagi
+ *     bergantung pada window.OFFICES yang bisa stale setelah edit kantor.
+ *  2. window.OFFICES tetap sebagai fallback jika fetch gagal (offline, dsb).
+ *  3. setStatus() mempertahankan base class elemen (mgr-gps-status vs gps-status).
+ *
  * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
  *   gpsOfficeNotConfigured, gpsOfficeNotFound, gpsTapCheckOut, gpsTapCheckIn,
  *   gpsWaiting, gpsDetecting, gpsInsideArea, gpsOutsideArea, gpsDistanceUnknown,
@@ -24,12 +31,10 @@
   const accuracyEl = document.getElementById("gps-accuracy");
   const noteEl = document.getElementById("checkin-note");
 
-  const OFFICES =
-    window.OFFICES && window.OFFICES.length
-      ? window.OFFICES
-      : window.OFFICE && window.OFFICE.lat
-        ? [window.OFFICE]
-        : [];
+  // Preserve base class: employee uses "gps-status", manager uses "mgr-gps-status"
+  const GPS_BASE_CLASS = statusEl?.classList.contains("mgr-gps-status")
+    ? "mgr-gps-status"
+    : "gps-status";
 
   const STATE = window.CHECKIN_STATE || "out";
   const IS_MANAGER = window.location.pathname.startsWith("/manager");
@@ -37,14 +42,18 @@
 
   if (STATE === "done" || !btnMain) return;
 
-  let userLat = null,
-    userLng = null,
-    userAccuracy = null;
+  // ── State ──────────────────────────────────────────────────────────────────
+  let offices = []; // populated after API fetch (or fallback)
+  let userLat = null;
+  let userLng = null;
+  let userAccuracy = null;
   let gpsReady = false;
+  let positionReady = false;
 
+  // ── UI helpers ─────────────────────────────────────────────────────────────
   function setStatus(type, text) {
     if (!statusEl) return;
-    statusEl.className = "gps-status gps-" + type;
+    statusEl.className = GPS_BASE_CLASS + " gps-" + type;
     if (statusText) statusText.textContent = text;
   }
 
@@ -53,21 +62,20 @@
   }
 
   function enableButton() {
-    if (btnMain) {
-      btnMain.disabled = false;
-      setNote(STATE === "in" ? I18N.gpsTapCheckOut : I18N.gpsTapCheckIn);
-    }
+    if (!btnMain) return;
+    btnMain.disabled = false;
+    setNote(STATE === "in" ? I18N.gpsTapCheckOut : I18N.gpsTapCheckIn);
   }
 
   function disableButton(reason) {
-    if (btnMain) {
-      btnMain.disabled = true;
-      setNote(reason);
-    }
+    if (!btnMain) return;
+    btnMain.disabled = true;
+    setNote(reason);
   }
 
+  // ── Haversine ──────────────────────────────────────────────────────────────
   function haversine(lat1, lng1, lat2, lng2) {
-    const R = 6371000;
+    const R = 6_371_000;
     const toRad = (d) => (d * Math.PI) / 180;
     const dLat = toRad(lat2 - lat1);
     const dLng = toRad(lng2 - lng1);
@@ -77,14 +85,15 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  // ── Office proximity check ─────────────────────────────────────────────────
   function checkAllOffices(lat, lng) {
-    if (!OFFICES.length) return { inside: false, office: null, distance: null };
+    if (!offices.length) return { inside: false, office: null, distance: null };
 
     let nearestOffice = null;
     let nearestDistance = null;
 
-    for (const office of OFFICES) {
-      if (!office.lat || !office.lng) continue;
+    for (const office of offices) {
+      if (office.lat == null || office.lng == null) continue;
       const d = haversine(lat, lng, office.lat, office.lng);
 
       if (nearestDistance === null || d < nearestDistance) {
@@ -92,24 +101,19 @@
         nearestOffice = office;
       }
 
-      if (d <= office.radius) {
-        return { inside: true, office: office, distance: d };
+      if (d <= office.radius_meters) {
+        return { inside: true, office, distance: d };
       }
     }
 
     return { inside: false, office: nearestOffice, distance: nearestDistance };
   }
 
-  function onPosition(pos) {
-    userLat = pos.coords.latitude;
-    userLng = pos.coords.longitude;
-    userAccuracy = pos.coords.accuracy;
+  // ── Evaluate position against current offices ──────────────────────────────
+  function evaluatePosition() {
+    if (!positionReady) return;
 
-    if (accuracyEl) {
-      accuracyEl.textContent = "±" + Math.round(userAccuracy) + " m";
-    }
-
-    if (!OFFICES.length) {
+    if (!offices.length) {
       setStatus("error", I18N.gpsOfficeNotConfigured);
       disableButton(I18N.gpsOfficeNotFound);
       return;
@@ -135,6 +139,47 @@
     }
   }
 
+  // ── Fetch fresh office data from API ───────────────────────────────────────
+  function fetchOffices() {
+    return fetch(BASE_PATH + "/offices.json", { credentials: "same-origin" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (Array.isArray(data.offices) && data.offices.length > 0) {
+          offices = data.offices;
+        } else {
+          useFallbackOffices();
+        }
+      })
+      .catch(function () {
+        // Network/parse error — fallback to baked-in data silently
+        useFallbackOffices();
+      });
+  }
+
+  function useFallbackOffices() {
+    offices =
+      window.OFFICES && window.OFFICES.length
+        ? window.OFFICES
+        : window.OFFICE && window.OFFICE.lat
+          ? [window.OFFICE]
+          : [];
+  }
+
+  // ── GPS callbacks ──────────────────────────────────────────────────────────
+  function onPosition(pos) {
+    userLat = pos.coords.latitude;
+    userLng = pos.coords.longitude;
+    userAccuracy = pos.coords.accuracy;
+    positionReady = true;
+
+    if (accuracyEl) {
+      accuracyEl.textContent = "\u00b1" + Math.round(userAccuracy) + " m";
+    }
+  }
+
   function onError(err) {
     const msgs = {
       1: I18N.gpsPermissionDenied,
@@ -144,33 +189,58 @@
     const msg = msgs[err.code] || I18N.gpsError;
     setStatus("error", msg);
     disableButton(msg);
+    positionReady = false;
   }
 
-  if ("geolocation" in navigator) {
-    setStatus("detecting", I18N.gpsDetecting);
-    disableButton(I18N.gpsWaiting);
-
-    navigator.geolocation.getCurrentPosition(onPosition, onError, {
-      enableHighAccuracy: true,
-      timeout: GPS_TIMEOUT,
-      maximumAge: GPS_MAX_AGE,
-    });
-  } else {
+  // ── Bootstrap: run GPS + office fetch in parallel ─────────────────────────
+  if (!("geolocation" in navigator)) {
     setStatus("error", I18N.gpsBrowserNoSupport);
     disableButton(I18N.gpsNotSupported);
+    return;
   }
 
+  setStatus("detecting", I18N.gpsDetecting);
+  disableButton(I18N.gpsWaiting);
+
+  const geoPromise = new Promise(function (resolve) {
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        onPosition(pos);
+        resolve();
+      },
+      function (err) {
+        onError(err);
+        resolve();
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: GPS_TIMEOUT,
+        maximumAge: GPS_MAX_AGE,
+      },
+    );
+  });
+
+  const officesPromise = fetchOffices();
+
+  // Evaluate once BOTH are ready
+  Promise.all([geoPromise, officesPromise]).then(function () {
+    if (!positionReady) return; // GPS failed — onError() already handled UI
+    evaluatePosition();
+  });
+
+  // ── Checkin / checkout action ──────────────────────────────────────────────
   window.doCheckin = function (action) {
-    if (!gpsReady || !userLat) {
+    if (!gpsReady || userLat === null) {
       setNote(I18N.gpsNotReady);
       return;
     }
 
-    if (btnMain) btnMain.disabled = true;
+    btnMain.disabled = true;
     setNote(I18N.gpsProcessing);
 
     fetch(BASE_PATH + "/" + action, {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
         "X-CSRFToken": window.CSRF_TOKEN || "",
@@ -181,24 +251,28 @@
         accuracy: userAccuracy,
       }),
     })
-      .then((res) => res.json())
-      .then((data) => {
+      .then(function (res) {
+        return res.json();
+      })
+      .then(function (data) {
         if (data.status === "ok") {
           setStatus("ok", data.message || "OK");
           setNote(I18N.gpsUpdatingPage);
-          setTimeout(() => location.reload(), 1100);
+          setTimeout(function () {
+            location.reload();
+          }, 1100);
         } else if (data.status === "outside") {
           setStatus("outside", data.message || I18N.gpsOutsideOffice);
           setNote(data.message || I18N.gpsOutsideOffice);
-          if (btnMain && gpsReady) btnMain.disabled = false;
+          if (gpsReady) btnMain.disabled = false;
         } else {
           setNote(data.message || I18N.gpsError);
-          if (btnMain && gpsReady) btnMain.disabled = false;
+          if (gpsReady) btnMain.disabled = false;
         }
       })
-      .catch(() => {
+      .catch(function () {
         setNote(I18N.gpsConnectionError);
-        if (btnMain && gpsReady) btnMain.disabled = false;
+        if (gpsReady) btnMain.disabled = false;
       });
   };
 })();

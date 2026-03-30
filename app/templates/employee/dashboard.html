@@ -271,7 +271,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
   <script>
     window.OFFICES = [
       {% for o in offices %}
-      { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
+      { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius_meters: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
       {% endfor %}
     ];
     window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
@@ -280,7 +280,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
 </div>
 {% endblock %} {% block scripts %}
 <script>
-  const I18N = {
+  window.I18N = {
     gpsOfficeNotConfigured:
       "{{ _('Kantor belum dikonfigurasi. Hubungi manajer.') }}",
     gpsOfficeNotFound: "{{ _('Kantor tidak ditemukan') }}",

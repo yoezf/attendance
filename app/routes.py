@@ -293,7 +293,7 @@ def checkin():
     nearest_distance = None
 
     for uo in user_offices:
-        d = haversine(lat, lng, uo.office.lat, uo.office.lng)
+        d = haversine(lat, lng, float(uo.office.latitude), float(uo.office.longitude))
         if nearest_distance is None or d < nearest_distance:
             nearest_distance = d
         if d <= uo.office.radius_meters:
@@ -408,21 +408,25 @@ def checkout():
             return jsonify({"status": "error", "message": _("Anda sudah check-out hari ini.")}), 409
         return jsonify({"status": "error", "message": _("Anda belum check-in hari ini.")}), 400
 
-    working_minutes = int((now - log.check_in_at).total_seconds() / 60)
+    # MySQL menyimpan DATETIME tanpa timezone (naive). Pastikan keduanya naive
+    # sebelum dikurangi agar tidak crash "can't subtract offset-naive and offset-aware".
+    check_in_naive = log.check_in_at.replace(tzinfo=None) if log.check_in_at.tzinfo else log.check_in_at
+    now_naive      = now.replace(tzinfo=None)
+    working_minutes = max(0, int((now_naive - check_in_naive).total_seconds() / 60))
 
-    log.check_out_at     = now
+    log.check_out_at     = now_naive
     log.check_out_lat    = lat
     log.check_out_lng    = lng
     log.working_minutes  = working_minutes
 
     write_audit("attendance.checkout", table="attendance_logs", record_id=log.id,
-                new_data={"check_out_at": now.isoformat(), "working_minutes": working_minutes})
+                new_data={"check_out_at": now_naive.isoformat(), "working_minutes": working_minutes})
     db.session.commit()
 
     hours, mins = divmod(working_minutes, 60)
     return jsonify({
         "status":          "ok",
-        "check_out_at":    now.strftime("%H:%M"),
+        "check_out_at":    now_naive.strftime("%H:%M"),
         "working_minutes": working_minutes,
         "message":         _("Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm.", jam=hours, menit=mins),
     })
@@ -592,6 +596,26 @@ def leave_cancel(leave_id):
     db.session.commit()
 
     return jsonify({"status": "ok", "message": _("Pengajuan dibatalkan.")})
+
+
+@employee_bp.route("/offices.json")
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def employee_offices_json():
+    """Return current user's assigned offices as fresh JSON (used by GPS.js)."""
+    user_office_rows = UserOffice.query.filter_by(user_id=current_user.id).all()
+    offices = []
+    for uo in user_office_rows:
+        o = uo.office
+        if o and o.is_active:
+            offices.append({
+                "id":            str(o.id),
+                "name":          o.name,
+                "lat":           float(o.latitude),
+                "lng":           float(o.longitude),
+                "radius_meters": int(o.radius_meters),
+            })
+    return jsonify({"offices": offices})
 
 
 # =============================================================================
@@ -1429,20 +1453,22 @@ def manager_checkin():
     today = today_wib()
     now   = now_wib()
 
-    user_offices = UserOffice.query.filter_by(user_id=current_user.id).all()
-    if not user_offices:
-        return jsonify({"status": "error", "message": _("Anda belum di-assign ke kantor.")}), 400
+    # Fix 2: cek semua kantor aktif, bukan hanya kantor yang di-assign via UserOffice.
+    # Manager harus bisa check-in dari kantor manapun yang aktif.
+    all_active_offices = Office.query.filter_by(is_active=True).all()
+    if not all_active_offices:
+        return jsonify({"status": "error", "message": _("Belum ada kantor aktif yang terdaftar.")}), 400
 
     office = None
     distance = None
     nearest_distance = None
 
-    for uo in user_offices:
-        d = haversine(lat, lng, uo.office.lat, uo.office.lng)
+    for o in all_active_offices:
+        d = haversine(lat, lng, float(o.latitude), float(o.longitude))
         if nearest_distance is None or d < nearest_distance:
             nearest_distance = d
-        if d <= uo.office.radius_meters:
-            office = uo.office
+        if d <= o.radius_meters:
+            office = o
             distance = d
             break
 
@@ -1533,8 +1559,8 @@ def manager_checkout():
     today = today_wib()
     now   = now_wib()
 
-    if not UserOffice.query.filter_by(user_id=current_user.id).first():
-        return jsonify({"status": "error", "message": _("Anda belum di-assign ke kantor.")}), 400
+    # Fix 4: Guard UserOffice dihapus — checkout tidak butuh proximity check,
+    # cukup pastikan ada log check-in hari ini yang belum checkout.
 
     log = AttendanceLog.query.filter(
         AttendanceLog.user_id      == current_user.id,
@@ -1553,21 +1579,23 @@ def manager_checkout():
             return jsonify({"status": "error", "message": _("Anda sudah check-out hari ini.")}), 409
         return jsonify({"status": "error", "message": _("Anda belum check-in hari ini.")}), 400
 
-    working_minutes = int((now - log.check_in_at).total_seconds() / 60)
+    check_in_naive  = log.check_in_at.replace(tzinfo=None) if log.check_in_at.tzinfo else log.check_in_at
+    now_naive       = now.replace(tzinfo=None)
+    working_minutes = max(0, int((now_naive - check_in_naive).total_seconds() / 60))
 
-    log.check_out_at    = now
+    log.check_out_at    = now_naive
     log.check_out_lat   = lat
     log.check_out_lng   = lng
     log.working_minutes = working_minutes
 
     write_audit("attendance.checkout", table="attendance_logs", record_id=log.id,
-                new_data={"check_out_at": now.isoformat(), "working_minutes": working_minutes, "role": "manager"})
+                new_data={"check_out_at": now_naive.isoformat(), "working_minutes": working_minutes, "role": "manager"})
     db.session.commit()
 
     hours, mins = divmod(working_minutes, 60)
     return jsonify({
         "status":          "ok",
-        "check_out_at":    now.strftime("%H:%M"),
+        "check_out_at":    now_naive.strftime("%H:%M"),
         "working_minutes": working_minutes,
         "message":         _("Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm.", jam=hours, menit=mins),
     })
@@ -1645,6 +1673,30 @@ def offices_create():
             is_active              = True,
         )
         db.session.add(office)
+        db.session.flush()  # Dapatkan office.id sebelum commit
+
+        # Fix 3: Auto-assign semua user aktif (employee & manager) ke kantor baru.
+        # Ini memastikan UserOffice selalu sinkron ketika kantor baru dibuat.
+        all_active_users = User.query.filter(
+            User.deleted_at == None,  # noqa: E711
+            User.is_active  == True,
+            User.role.in_([ROLE_EMPLOYEE, ROLE_MANAGER]),
+        ).all()
+        for u in all_active_users:
+            already = UserOffice.query.filter_by(
+                user_id=u.id, office_id=office.id
+            ).first()
+            if not already:
+                has_primary = UserOffice.query.filter_by(
+                    user_id=u.id, is_primary=True
+                ).first()
+                db.session.add(UserOffice(
+                    user_id     = u.id,
+                    office_id   = office.id,
+                    is_primary  = not bool(has_primary),
+                    assigned_by = current_user.id,
+                ))
+
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -1744,6 +1796,28 @@ def offices_detail(office_id):
         "name":    office.name,
         "address": office.address or "",
     }, employees=employees)
+
+
+@manager_bp.route("/offices.json")
+@login_required
+@role_required("manager")
+def manager_offices_json():
+    """Return ALL active offices as fresh JSON (used by GPS.js).
+    Manager boleh check-in dari kantor manapun yang aktif — bukan hanya
+    kantor yang di-assign via UserOffice.
+    """
+    all_active = Office.query.filter_by(is_active=True).all()
+    offices = [
+        {
+            "id":            str(o.id),
+            "name":          o.name,
+            "lat":           float(o.latitude),
+            "lng":           float(o.longitude),
+            "radius_meters": int(o.radius_meters),
+        }
+        for o in all_active
+    ]
+    return jsonify({"offices": offices})
 
 
 # =============================================================================
