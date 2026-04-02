@@ -268,8 +268,179 @@ _('Absensi') }}{% endblock %} {% block head %}
     {% endif %}
   </div>
 
-  <!-- BAGIAN 2 — TIM (approval) — diisi dari leaves.html asli, bagian bawah -->
-  {% block team_leaves %}{% endblock %}
+  <!-- BAGIAN 2 — APPROVAL IZIN TIM -->
+  {% block team_leaves %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ _('Pengajuan Izin Tim') }}</h1>
+      <p class="page-sub">
+        {{ _('Tinjau dan setujui pengajuan izin karyawan') }}
+      </p>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-header">
+      <div
+        class="tabs"
+        id="reviewStatusTabs"
+        role="tablist"
+        aria-label="{{ _('Filter status') }}"
+      >
+        <button
+          class="tab active"
+          data-filter="pending"
+          role="tab"
+          aria-selected="true"
+        >
+          {{ _('Menunggu') }} {% set pending_count = leave_list |
+          selectattr('status','equalto','pending') | list | length %} {% if
+          pending_count %}<span class="badge-count">{{ pending_count }}</span>{%
+          endif %}
+        </button>
+        <button
+          class="tab"
+          data-filter="approved"
+          role="tab"
+          aria-selected="false"
+        >
+          {{ _('Disetujui') }}
+        </button>
+        <button
+          class="tab"
+          data-filter="rejected"
+          role="tab"
+          aria-selected="false"
+        >
+          {{ _('Ditolak') }}
+        </button>
+        <button
+          class="tab"
+          data-filter="cancelled"
+          role="tab"
+          aria-selected="false"
+        >
+          {{ _('Dibatalkan') }}
+        </button>
+      </div>
+    </div>
+
+    {% if leave_list %}
+    <div class="table-wrap">
+      <table class="leave-table" id="leaveListTable">
+        <thead>
+          <tr>
+            <th>{{ _('Karyawan') }}</th>
+            <th>{{ _('Jenis') }}</th>
+            <th>{{ _('Tanggal') }}</th>
+            <th>{{ _('Durasi') }}</th>
+            <th>{{ _('Alasan') }}</th>
+            <th>{{ _('Status') }}</th>
+            <th>{{ _('Catatan') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in leave_list %}
+          <tr
+            data-status="{{ req.status }}"
+            {%
+            if
+            req.status
+            !="pending"
+            %}class="row-hidden"
+            {%
+            endif
+            %}
+          >
+            <td>
+              <span class="leave-emp-name">{{ req.user.full_name }}</span>
+              {% if req.user.department %}<span class="leave-emp-dept"
+                >{{ req.user.department }}</span
+              >{% endif %}
+            </td>
+            <td>
+              <span
+                class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
+              >
+                {% if req.leave_type == 'day_off' %}{{ _('Libur') }} {% elif
+                req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }} {% else
+                %}{{ _('Sakit') }}{% endif %}
+              </span>
+            </td>
+            <td>
+              <span class="date-range">
+                {{ req.start_date | format_date }} {% if req.start_date !=
+                req.end_date %}
+                <span class="date-sep">→</span>{{ req.end_date | format_date }}
+                {% endif %}
+              </span>
+            </td>
+            <td>
+              <span class="duration-badge"
+                >{{ req.total_days }} {{ _('hari') }}</span
+              >
+            </td>
+            <td class="reason-cell">
+              {% if req.reason %}{{ req.reason }}{% else %}<span
+                class="text-muted"
+                >—</span
+              >{% endif %}
+            </td>
+            <td>
+              <span class="badge badge-{{ req.status }}">
+                {% if req.status == 'pending' %}{{ _('Menunggu') }} {% elif
+                req.status == 'approved' %}{{ _('Disetujui') }} {% elif
+                req.status == 'rejected' %}{{ _('Ditolak') }} {% else %}{{
+                _('Dibatalkan') }}{% endif %}
+              </span>
+            </td>
+            <td class="manager-note-cell">
+              {% if req.reviewer %}<span class="leave-reviewer-name"
+                >{{ req.reviewer.full_name }}</span
+              >{% endif %} {% if req.manager_note %}<span class="manager-note"
+                >{{ req.manager_note }}</span
+              >
+              {% elif not req.reviewer %}<span class="text-muted">—</span>{%
+              endif %}
+            </td>
+            <td>
+              {% if req.status == 'pending' %}
+              <div class="mgr-pending-actions">
+                <button
+                  class="btn-approve btn-review-approve"
+                  data-id="{{ req.id }}"
+                  data-name="{{ req.user.full_name }}"
+                  aria-label="{{ _('Setujui pengajuan') }} {{ req.user.full_name }}"
+                >
+                  ✓ {{ _('Setujui') }}
+                </button>
+                <button
+                  class="btn-reject btn-review-reject"
+                  data-id="{{ req.id }}"
+                  data-name="{{ req.user.full_name }}"
+                  aria-label="{{ _('Tolak pengajuan') }} {{ req.user.full_name }}"
+                >
+                  ✕ {{ _('Tolak') }}
+                </button>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p class="empty-title">
+        {{ _('Belum ada pengajuan izin dari karyawan') }}
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
+  {% endblock %}
 </div>
 
 <!-- Modal Pengajuan -->

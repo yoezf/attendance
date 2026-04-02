@@ -1977,6 +1977,24 @@ def mark_absent_at_cutoff() -> int:
     ).all()
 
     for emp in employees:
+        # ── Perlindungan karyawan baru ──────────────────────────────────────
+        # Jangan buat record absent untuk hari di mana akun belum ada.
+        # Scheduler berjalan jam 09:00 WIB untuk hari 'today'. Karyawan yang
+        # baru dibuat HARI INI (created_at.date() == today) tidak boleh di-absent
+        # karena mereka baru saja di-onboarding dan belum mengenal sistem.
+        # Absent hanya dibuat untuk karyawan yang akunnya dibuat SEBELUM today.
+        if emp.created_at:
+            emp_created_date = (
+                emp.created_at.date()
+                if not emp.created_at.tzinfo
+                else emp.created_at.astimezone(WIB).date()
+            )
+        else:
+            emp_created_date = today
+
+        if emp_created_date >= today:
+            continue  # akun baru dibuat hari ini atau lebih baru → skip, tidak absent
+
         # Sudah ada log hari ini? lewati
         existing = AttendanceLog.query.filter_by(
             user_id=emp.id, work_date=today

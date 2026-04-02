@@ -625,3 +625,43 @@
 tr[data-status].row-hidden {
   display: none;
 }
+
+/* ── Review section: tab badge counter ──────────────────────── */
+.badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 0.32rem;
+  border-radius: 9px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+
+/* ── Review section: employee name + department in table ─────── */
+.leave-emp-name {
+  display: block;
+  font-size: 0.845rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.leave-emp-dept {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+}
+
+/* ── Reviewer name inside manager-note-cell ─────────────────── */
+.leave-reviewer-name {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
