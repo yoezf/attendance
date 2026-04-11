@@ -1063,6 +1063,8 @@
 .daily-table-wrap {
   overflow-x: auto;
   padding: 0 0 4px;
+  /* Pastikan sticky bekerja di dalam overflow container */
+  position: relative;
 }
 .daily-table {
   width: 100%;
@@ -1089,11 +1091,48 @@
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
+/* ── Sticky: kolom Tanggal (kiri 0) ── */
 .dt-th-fixed {
-  min-width: 90px;
+  min-width: 100px;
+  width: 100px;
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: #fafafa;
+  box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.07);
 }
+.dt-td-date {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--rp-surface);
+  box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.07);
+}
+/* ── Sticky: kolom Hari (kiri setelah tanggal) ── */
 .dt-th-day {
-  min-width: 70px;
+  min-width: 76px;
+  width: 76px;
+  position: sticky;
+  left: 100px;
+  z-index: 4;
+  background: #fafafa;
+}
+.dt-td-day {
+  position: sticky;
+  left: 100px;
+  z-index: 2;
+  background: var(--rp-surface);
+}
+/* Weekend row: pertahankan sticky background */
+.dt-row-weekend .dt-td-date,
+.dt-row-weekend .dt-td-day {
+  background: #fafbfc;
+  color: var(--rp-text-faint);
+}
+/* Hover: sticky cells ikut highlight */
+.daily-table tbody tr:hover .dt-td-date,
+.daily-table tbody tr:hover .dt-td-day {
+  background: #f8f9ff;
 }
 .dt-th-emp {
   min-width: 110px;
@@ -1183,4 +1222,8 @@
 .dt-cell-none {
   color: var(--rp-text-faint);
   font-size: 12px;
+}
+.dt-cell-present {
+  background: #dcfce7;
+  color: #15803d;
 }

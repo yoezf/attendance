@@ -1362,6 +1362,31 @@ def reports():
         stats = _summarize_logs(logs)
         report_rows.append({"user": emp, "stats": stats, "logs": logs})
 
+    # ── Hitung hari kerja per karyawan (termasuk Sabtu/Minggu jika jadwal kerja) ──
+    # Ambil semua libur perusahaan dalam rentang sekali query
+    all_company_dayoffs = CompanyDayOff.query.filter(
+        CompanyDayOff.date >= range_start,
+        CompanyDayOff.date <= range_end,
+    ).all()
+
+    # Cache office_id per user agar tidak query berulang
+    all_user_ids = [row["user"].id for row in report_rows]
+    user_office_map: dict = {}
+    for uo in UserOffice.query.filter(UserOffice.user_id.in_(all_user_ids)).all():
+        user_office_map.setdefault(str(uo.user_id), set()).add(str(uo.office_id))
+
+    for row in report_rows:
+        emp_office_ids = user_office_map.get(str(row["user"].id), set())
+        # Libur yang berlaku untuk karyawan ini
+        dayoff_dates = {
+            do.date for do in all_company_dayoffs
+            if do.applies_to == "all"
+            or (do.office_id and str(do.office_id) in emp_office_ids)
+        }
+        row["working_days"] = _count_working_days(
+            row["user"], range_start, range_end, dayoff_dates
+        )
+
     if range_start.month == range_end.month and range_start.year == range_end.year:
         period_label = f"{MONTHS_ID[range_start.month]} {range_start.year}"
     else:
@@ -1943,6 +1968,47 @@ def _summarize_logs(logs) -> dict:
     return result
 
 
+def _count_working_days(user: "User",
+                        date_from: date,
+                        date_to: date,
+                        company_dayoff_dates: set) -> int:
+    """
+    Hitung jumlah hari kerja yang diharapkan untuk user dalam rentang
+    [date_from, date_to] (inklusif).
+
+    Hari yang DIKECUALIKAN:
+      • Hari libur mingguan — hari yang tidak ada dalam work_days pada
+        WorkSchedule aktif karyawan. Jika tidak ada schedule, default
+        Senin–Jumat (isoweekday 1–5).
+      • Hari libur perusahaan (CompanyDayOff) yang berlaku untuk karyawan
+        ini — diteruskan sebagai company_dayoff_dates.
+    """
+    # Ambil jadwal aktif
+    schedule = WorkSchedule.query.filter(
+        WorkSchedule.user_id        == user.id,
+        WorkSchedule.effective_from <= date_to,
+        db.or_(
+            WorkSchedule.effective_until == None,   # noqa: E711
+            WorkSchedule.effective_until >= date_from,
+        ),
+    ).order_by(WorkSchedule.effective_from.desc()).first()
+
+    # work_days: list of ISO weekday int, 1=Senin … 7=Minggu
+    if schedule and schedule.work_days:
+        work_days_set = set(schedule.work_days)
+    else:
+        work_days_set = {1, 2, 3, 4, 5}   # default Senin–Jumat
+
+    count  = 0
+    cursor = date_from
+    one_day = timedelta(days=1)
+    while cursor <= date_to:
+        if cursor.isoweekday() in work_days_set and cursor not in company_dayoff_dates:
+            count += 1
+        cursor += one_day
+    return count
+
+
 def _last_n_months(n: int) -> list[dict]:
     months = []
     now = today_wib()
@@ -2222,4 +2288,242 @@ def internal_absent_cutoff():
         return jsonify({"error": "unauthorized"}), 401
 
     count = mark_absent_at_cutoff()
-    return jsonify({"status": "ok", "marked_absent": count})
+    return jsonify({"status": "ok", "marked_absent": count})    
+
+# =============================================================================
+#  Manager Blueprint — /manager/company-dayoffs
+#  Libur perusahaan yang berlaku untuk seluruh karyawan (atau per-kantor)
+# =============================================================================
+
+@manager_bp.route("/company-dayoffs")
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs():
+    """Halaman daftar & kelola libur perusahaan."""
+    year_str = request.args.get("year", "")
+    try:
+        year = int(year_str)
+    except ValueError:
+        year = today_wib().year
+
+    all_offices  = Office.query.filter_by(is_active=True).order_by(Office.name).all()
+    dayoffs = (
+        CompanyDayOff.query
+        .filter(
+            db.extract("year", CompanyDayOff.date) == year
+        )
+        .order_by(CompanyDayOff.date.asc())
+        .all()
+    )
+
+    # Tahun tersedia (untuk dropdown navigasi)
+    current_year = today_wib().year
+    available_years = list(range(current_year - 1, current_year + 3))
+
+    return render_template(
+        "manager/company_dayoffs.html",
+        dayoffs         = dayoffs,
+        all_offices     = all_offices,
+        selected_year   = year,
+        available_years = available_years,
+    )
+
+
+@manager_bp.route("/company-dayoffs", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_create():
+    """Buat satu atau lebih hari libur perusahaan."""
+    data = request.get_json(silent=True) or {}
+
+    name       = (data.get("name") or "").strip()
+    dates_raw  = data.get("dates") or []       # list string ISO: ["2026-08-17"]
+    applies_to = data.get("applies_to", "all") # "all" atau "office"
+    office_id  = (data.get("office_id") or "").strip() or None
+    note       = (data.get("note") or "").strip() or None
+
+    if not name:
+        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
+    if not dates_raw:
+        return jsonify({"message": _("Pilih minimal satu tanggal.")}), 400
+    if applies_to not in ("all", "office"):
+        return jsonify({"message": _("applies_to tidak valid.")}), 400
+    if applies_to == "office" and not office_id:
+        return jsonify({"message": _("Pilih kantor untuk libur per-kantor.")}), 400
+    if applies_to == "office":
+        if not Office.query.get(office_id):
+            return jsonify({"message": _("Kantor tidak ditemukan.")}), 400
+
+    created = []
+    skipped = []
+    for ds in dates_raw:
+        try:
+            d = date.fromisoformat(ds)
+        except ValueError:
+            continue
+
+        # Cegah duplikat di tanggal + scope yang sama
+        existing = CompanyDayOff.query.filter(
+            CompanyDayOff.date       == d,
+            CompanyDayOff.applies_to == applies_to,
+            CompanyDayOff.office_id  == office_id,
+        ).first()
+        if existing:
+            skipped.append(ds)
+            continue
+
+        dayoff = CompanyDayOff(
+            date        = d,
+            name        = name,
+            applies_to  = applies_to,
+            office_id   = office_id if applies_to == "office" else None,
+            declared_by = current_user.id,
+            note        = note,
+        )
+        db.session.add(dayoff)
+        created.append(ds)
+
+    if not created:
+        return jsonify({
+            "message": _("Semua tanggal yang dipilih sudah terdaftar sebagai libur.")
+        }), 409
+
+    # Untuk setiap tanggal yang dibuat, tandai attendance_log karyawan
+    # yang belum punya log hari itu sebagai day_off (supaya absen otomatis
+    # tidak akan menimpa mereka).
+    for ds in created:
+        d = date.fromisoformat(ds)
+        _apply_company_dayoff_to_attendance(d, applies_to, office_id)
+
+    write_audit(
+        "company_dayoff.create",
+        table    = "company_day_offs",
+        new_data = {"name": name, "dates": created, "applies_to": applies_to},
+    )
+    db.session.commit()
+
+    msg = _("%(n)s hari libur berhasil ditambahkan.", n=len(created))
+    if skipped:
+        msg += " " + _("%(n)s tanggal dilewati (sudah ada).", n=len(skipped))
+    return jsonify({"status": "ok", "message": msg, "created": created})
+
+
+@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["DELETE"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_delete(dayoff_id):
+    """Hapus hari libur perusahaan."""
+    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
+
+    # Kembalikan attendance_log yang di-set day_off oleh libur ini
+    _revert_company_dayoff_attendance(dayoff)
+
+    write_audit(
+        "company_dayoff.delete",
+        table     = "company_day_offs",
+        record_id = dayoff.id,
+        old_data  = {"name": dayoff.name, "date": str(dayoff.date)},
+    )
+    db.session.delete(dayoff)
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Hari libur berhasil dihapus.")})
+
+
+@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_update(dayoff_id):
+    """Edit nama / catatan hari libur (tanggal tidak bisa diubah)."""
+    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
+    data   = request.get_json(silent=True) or {}
+
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
+
+    dayoff.name = name
+    dayoff.note = (data.get("note") or "").strip() or None
+    write_audit(
+        "company_dayoff.update",
+        table     = "company_day_offs",
+        record_id = dayoff.id,
+        new_data  = {"name": dayoff.name},
+    )
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Hari libur diperbarui.")})
+
+
+# ── Private helpers untuk sinkronisasi attendance ─────────────────────────────
+
+def _apply_company_dayoff_to_attendance(work_date: date,
+                                         applies_to: str,
+                                         office_id: str | None) -> None:
+    """
+    Untuk semua karyawan aktif yang tercakup libur ini:
+    - Kalau sudah ada log (hadir/terlambat/absent), update status-nya ke 'day_off'
+    - Kalau belum ada log, buat baru dengan status 'day_off'
+    Tidak menyentuh log yang sudah approved leave (sick/day_off/extra_off dari request).
+    """
+    employees = _get_affected_employees(applies_to, office_id)
+
+    for emp in employees:
+        log = AttendanceLog.query.filter_by(
+            user_id=emp.id, work_date=work_date
+        ).first()
+
+        if log:
+            # Jangan timpa jika sudah ada izin yang disetujui
+            if log.leave_request_id:
+                continue
+            log.status            = "day_off"
+            log.company_day_off_id = None   # field opsional, simpan referensi jika ada
+        else:
+            user_office = UserOffice.query.filter_by(
+                user_id=emp.id, is_primary=True
+            ).first()
+            if not user_office:
+                continue
+            new_log = AttendanceLog(
+                user_id   = emp.id,
+                office_id = user_office.office_id,
+                work_date = work_date,
+                status    = "day_off",
+                source    = "system",
+            )
+            db.session.add(new_log)
+
+
+def _revert_company_dayoff_attendance(dayoff: "CompanyDayOff") -> None:
+    """
+    Saat libur dihapus: kembalikan log karyawan yang status-nya 'day_off'
+    (karena libur ini, bukan izin pribadi) ke status 'absent',
+    agar scheduler / manajer bisa mengoreksi.
+    Hanya log dengan source='system' dan tanpa leave_request_id yang dibalik.
+    """
+    employees = _get_affected_employees(dayoff.applies_to, dayoff.office_id)
+    emp_ids   = [e.id for e in employees]
+
+    logs = AttendanceLog.query.filter(
+        AttendanceLog.user_id.in_(emp_ids),
+        AttendanceLog.work_date        == dayoff.date,
+        AttendanceLog.status           == "day_off",
+        AttendanceLog.leave_request_id == None,   # noqa: E711
+        AttendanceLog.source           == "system",
+    ).all()
+
+    for log in logs:
+        log.status = "absent"
+
+
+def _get_affected_employees(applies_to: str, office_id: str | None):
+    """Kembalikan list User karyawan aktif yang terdampak libur."""
+    query = User.query.filter_by(
+        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
+    )
+    if applies_to == "office" and office_id:
+        emp_ids_in_office = [
+            uo.user_id for uo in
+            UserOffice.query.filter_by(office_id=office_id, is_primary=True).all()
+        ]
+        query = query.filter(User.id.in_(emp_ids_in_office))
+    return query.all()

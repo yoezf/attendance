@@ -665,3 +665,106 @@ tr[data-status].row-hidden {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
+
+/* ── Company Day-off page ───────────────────────────────────── */
+
+/* Navigasi tahun */
+.dayoff-year-nav {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* Tanggal + hari singkat di tabel */
+.dayoff-date {
+  display: block;
+  font-size: 0.845rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.dayoff-weekday {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+}
+
+.dayoff-name {
+  font-size: 0.845rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* ── Modal tambah: baris input tanggal + tombol ─────────────── */
+.dayoff-date-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.dayoff-date-row input[type="date"] {
+  flex: 1;
+}
+
+/* ── Tag tanggal yang dipilih ───────────────────────────────── */
+.dayoff-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  min-height: 0;
+}
+
+.dayoff-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.55rem;
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  border-radius: var(--radius-xs);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.dayoff-tag-remove {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--brand);
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0.7;
+  font-family: inherit;
+}
+
+.dayoff-tag-remove:hover {
+  opacity: 1;
+}
+
+/* ── Radio scope (Semua / Kantor Tertentu) ──────────────────── */
+.dayoff-scope-row {
+  display: flex;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.dayoff-scope-option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.845rem;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.dayoff-scope-option input[type="radio"] {
+  width: auto;
+  accent-color: var(--brand);
+}

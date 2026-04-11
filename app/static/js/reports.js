@@ -414,8 +414,8 @@
     dHeader.appendChild(toggleWrap);
     wrap.appendChild(dHeader);
 
-    var start = currentPage * PAGE_SIZE;
-    var empSlice = filtered.slice(start, start + PAGE_SIZE);
+    // Tampilkan SEMUA karyawan sekaligus — kolom bisa di-scroll ke samping
+    var empSlice = filtered;
 
     var tableWrap = el("div", { className: "daily-table-wrap" });
     var table = el("table", { className: "daily-table" });
@@ -492,7 +492,8 @@
     tableWrap.appendChild(table);
     wrap.appendChild(tableWrap);
     elRoot.appendChild(wrap);
-    updatePagination();
+    // Daily view: semua karyawan tampil sekaligus, pagination disembunyikan
+    if (elPagination) elPagination.hidden = true;
 
     function switchMode(toTime) {
       showTime = toTime;
