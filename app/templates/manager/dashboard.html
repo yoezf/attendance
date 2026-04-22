@@ -1,6 +1,11 @@
-{% extends "base.html" %} {% block title %}{{ _('Dashboard Manajer') }} — {{
-current_user.full_name.split()[0] }}{% endblock %} {% block content %}
-
+{% extends "base.html" %} {% block title %}{{ _('Dashboard Manajer') }} · {{
+current_user.full_name.split()[0] }}{% endblock %} {% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/dashboard.css') }}"
+/>
+{% endblock %} {% block content %} {#
+═══════════════════════════════════════════════ PAGE HEADER ═══════════════ #}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
@@ -19,9 +24,110 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
 </div>
 
 <div class="dash-body">
-  <div class="mgr-checkin-section">
+  {# ═══════════════════════════════════════════════ NOTIFIKASI PANEL ═══════ #}
+  {% if notifications %}
+  <div class="dash-notif-panel" id="dash-notif-panel">
+    <div class="dash-notif-header">
+      <div class="dash-notif-title-row">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        <span>{{ _('Notifikasi') }}</span>
+        <span class="dash-notif-badge">{{ notifications|length }}</span>
+      </div>
+      <button class="dash-notif-read-all-btn" onclick="markAllNotifRead()">
+        {{ _('Tandai semua dibaca') }}
+      </button>
+    </div>
+    <div class="dash-notif-list" id="notif-list">
+      {% for n in notifications %}
+      <div class="dash-notif-item" id="notif-{{ n.id }}">
+        <div class="dash-notif-icon dash-notif-icon--{{ n.type or 'default' }}">
+          {% if n.type == 'absent_alert' %}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          {% elif n.type == 'leave_review' %}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          {% else %}
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="9 11 12 14 22 4" />
+          </svg>
+          {% endif %}
+        </div>
+        <div class="dash-notif-content">
+          <p class="dash-notif-item-title">{{ n.title }}</p>
+          {% if n.body %}
+          <p class="dash-notif-item-body">{{ n.body }}</p>
+          {% endif %}
+          <p class="dash-notif-item-time">{{ n.created_at | format_time }}</p>
+        </div>
+        <button
+          class="dash-notif-close"
+          onclick="markNotifRead('{{ n.id }}')"
+          aria-label="{{ _('Tutup') }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %} {# ═══════════════════════════════════════════════ ABSENSI MANAJER
+  ════════ #}
+  <section class="mgr-checkin-section">
     <p class="mgr-checkin-section-label">{{ _('Absensi saya hari ini') }}</p>
+
     <div class="mgr-checkin-strip">
+      {# GPS status pill #}
       <div
         class="mgr-gps-status gps-detecting"
         id="gps-status"
@@ -30,9 +136,10 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
       >
         <span class="gps-status-dot"></span>
         <span class="gps-status-text">{{ _('Mendeteksi lokasi...') }}</span>
-        <span class="gps-accuracy" id="gps-accuracy"></span>
+        <span id="gps-accuracy"></span>
       </div>
 
+      {# Time summary #}
       <div class="mgr-time-row">
         <div class="mgr-time-item">
           <span class="mgr-time-label">{{ _('Masuk') }}</span>
@@ -44,7 +151,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </span>
           {% if today_log and today_log.late_minutes and today_log.late_minutes
           > 0 %}
-          <span class="late-badge">+{{ today_log.late_minutes }} mnt</span>
+          <span class="late-badge">+{{ today_log.late_minutes }}m</span>
           {% endif %}
         </div>
         <div class="mgr-time-sep"></div>
@@ -70,11 +177,27 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </div>
       </div>
 
-      {% if today_log and today_log.check_out_at %}
+      {# Action button — 4 states #} {% if past_cutoff and not (today_log and
+      today_log.check_in_at) %}
+      <button class="btn-mgr-checkin btn-mgr-absent" disabled>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        {{ _('Alpha – Absensi Ditutup') }}
+      </button>
+
+      {% elif today_log and today_log.check_out_at %}
       <button class="btn-mgr-checkin btn-mgr-done" disabled>
         <svg
-          width="13"
-          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -86,6 +209,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </svg>
         {{ _('Selesai') }}
       </button>
+
       {% elif today_log and today_log.check_in_at %}
       <button
         class="btn-mgr-checkin btn-mgr-out"
@@ -94,8 +218,6 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         disabled
       >
         <svg
-          width="13"
-          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -109,6 +231,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </svg>
         {{ _('Check-out') }}
       </button>
+
       {% else %}
       <button
         class="btn-mgr-checkin btn-mgr-in"
@@ -117,8 +240,6 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         disabled
       >
         <svg
-          width="13"
-          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -135,8 +256,9 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
       {% endif %}
     </div>
     <p class="checkin-note" id="checkin-note"></p>
-  </div>
+  </section>
 
+  {# ═══════════════════════════════════════════════ STAT CARDS ════════════ #}
   <div class="mgr-section-label">{{ _('Tim hari ini') }}</div>
   <div class="mgr-stat-row">
     <div class="mgr-stat-card">
@@ -145,18 +267,27 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
     </div>
     <div class="mgr-stat-card mgr-stat-success">
       <span class="mgr-stat-num">{{ team_stats.present }}</span>
-      <span class="mgr-stat-lbl">{{ _('Sudah hadir') }}</span>
+      <span class="mgr-stat-lbl">{{ _('Hadir') }}</span>
     </div>
     <div class="mgr-stat-card mgr-stat-warn">
       <span class="mgr-stat-num">{{ team_stats.late }}</span>
       <span class="mgr-stat-lbl">{{ _('Terlambat') }}</span>
     </div>
-    <div class="mgr-stat-card mgr-stat-muted">
+    <div class="mgr-stat-card mgr-stat-info">
+      <span class="mgr-stat-num">{{ team_stats.izin or 0 }}</span>
+      <span class="mgr-stat-lbl">{{ _('Izin') }}</span>
+    </div>
+    <div class="mgr-stat-card mgr-stat-warn">
+      <span class="mgr-stat-num">{{ team_stats.sakit or 0 }}</span>
+      <span class="mgr-stat-lbl">{{ _('Sakit') }}</span>
+    </div>
+    <div class="mgr-stat-card mgr-stat-danger">
       <span class="mgr-stat-num">{{ team_stats.absent }}</span>
-      <span class="mgr-stat-lbl">{{ _('Belum absen') }}</span>
+      <span class="mgr-stat-lbl">{{ _('Alpha') }}</span>
     </div>
   </div>
 
+  {# ═══════════════════════════════════════════════ TABEL KEHADIRAN ════════ #}
   <div class="mgr-table-card">
     <div class="mgr-table-header">
       <span class="mgr-table-title">{{ _('Kehadiran hari ini') }}</span>
@@ -178,6 +309,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </button>
       </div>
     </div>
+
     <div class="table-wrap">
       <table class="mgr-table" id="attendance-table">
         <thead>
@@ -210,15 +342,15 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               {% elif row.status == 'late' %}
               <span class="status-pill pill-late">{{ _('Terlambat') }}</span>
               {% elif row.status == 'absent' %}
-              <span class="status-pill pill-absent"
-                >{{ _('Belum absen') }}</span
-              >
+              <span class="status-pill pill-absent">{{ _('Alpha') }}</span>
               {% elif row.status == 'day_off' %}
               <span class="status-pill pill-off">{{ _('Libur') }}</span>
               {% elif row.status == 'sick' %}
               <span class="status-pill pill-sick">{{ _('Sakit') }}</span>
               {% elif row.status == 'extra_off' %}
               <span class="status-pill pill-off">{{ _('Izin') }}</span>
+              {% else %}
+              <span class="status-pill pill-absent">{{ row.status }}</span>
               {% endif %}
             </td>
           </tr>
@@ -234,13 +366,14 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
     </div>
   </div>
 
+  {# ═══════════════════════════════════════════════ PENDING LEAVES ═════════ #}
   {% if pending_leaves %}
   <div class="mgr-section-label">
     {{ _('Menunggu persetujuan') }} ({{ pending_leaves|length }})
   </div>
   <div class="mgr-pending-list">
     {% for leave in pending_leaves %}
-    <div class="mgr-pending-item">
+    <div class="mgr-pending-item" id="leave-{{ leave.id }}">
       <div class="mgr-avatar mgr-avatar-sm">{{ leave.name[:2]|upper }}</div>
       <div class="mgr-pending-info">
         <span class="mgr-pending-name">{{ leave.name }}</span>
@@ -251,13 +384,13 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
       <div class="mgr-pending-actions">
         <button
           class="btn-approve"
-          onclick="approveLeave('{{ leave.id }}', 'approved')"
+          onclick="reviewLeave('{{ leave.id }}','approved')"
         >
           {{ _('Setuju') }}
         </button>
         <button
           class="btn-reject"
-          onclick="approveLeave('{{ leave.id }}', 'rejected')"
+          onclick="reviewLeave('{{ leave.id }}','rejected')"
         >
           {{ _('Tolak') }}
         </button>
@@ -267,69 +400,51 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
   </div>
   {% endif %}
 </div>
-
+{# /.dash-body #} {% endblock %} {% block scripts %}
 <script>
-  window.OFFICES = [
-    {% for o in offices %}
-    { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius_meters: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
-    {% endfor %}
-  ];
-  window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
-  window.CSRF_TOKEN    = "{{ csrf_token() }}";
-
-  function filterTable(btn, status) {
-    document.querySelectorAll('.mgr-filter-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('#attendance-table tbody tr[data-status]').forEach(row => {
-      row.style.display = (status === 'all' || row.dataset.status === status) ? '' : 'none';
-    });
-  }
-
-  function approveLeave(id, action) {
-    const I18N_confirm = {
-      approved: "{{ _('Setujui pengajuan ini?') }}",
-      rejected:  "{{ _('Tolak pengajuan ini?') }}",
-    };
-    if (!confirm(I18N_confirm[action])) return;
-    fetch('/manager/leaves/' + id + '/review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
-      body: JSON.stringify({ action })
-    }).then(r => r.json()).then(d => {
-      if (d.status === 'ok') location.reload();
-    });
-  }
-</script>
-
-{% endblock %} {% block scripts %}
-<script>
-  window.I18N = {
-    gpsOfficeNotConfigured:
-      "{{ _('Kantor belum dikonfigurasi. Hubungi manajer.') }}",
-    gpsOfficeNotFound: "{{ _('Kantor tidak ditemukan') }}",
-    gpsTapCheckOut: "{{ _('Tap untuk check-out') }}",
-    gpsTapCheckIn: "{{ _('Tap untuk check-in') }}",
-    gpsWaiting: "{{ _('Menunggu sinyal GPS...') }}",
-    gpsDetecting: "{{ _('Mendeteksi lokasi...') }}",
-    gpsInsideArea: "{{ _('Dalam area') }}",
-    gpsOutsideArea: "{{ _('Di luar area') }}",
-    gpsDistanceUnknown: "{{ _('jarak tidak diketahui') }}",
-    gpsMetersFromOffice: "{{ _('m dari kantor') }}",
-    gpsKmFromOffice: "{{ _('km dari kantor') }}",
-    gpsPermissionDenied:
-      "{{ _('Izin GPS ditolak. Aktifkan di pengaturan browser.') }}",
-    gpsSignalUnavailable:
-      "{{ _('Sinyal GPS tidak tersedia. Coba di luar ruangan.') }}",
-    gpsTimedOut: "{{ _('Waktu deteksi GPS habis. Coba lagi.') }}",
-    gpsError: "{{ _('GPS tidak tersedia.') }}",
-    gpsOutsideOffice: "{{ _('Anda di luar area kantor') }}",
-    gpsBrowserNoSupport: "{{ _('Browser tidak mendukung GPS.') }}",
-    gpsNotSupported: "{{ _('GPS tidak didukung') }}",
-    gpsNotReady: "{{ _('GPS belum siap. Tunggu sebentar.') }}",
-    gpsProcessing: "{{ _('Memproses...') }}",
-    gpsUpdatingPage: "{{ _('Memperbarui halaman...') }}",
-    gpsConnectionError: "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
+  window.APP = {
+    OFFICES: [
+      {% for o in offices %}
+      { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius_meters: {{ o.radius_meters }}, name: "{{ o.name|e }}" }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ],
+    CHECKIN_STATE: "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}",
+    PAST_CUTOFF:   {{ 'true' if past_cutoff else 'false' }},
+    CSRF_TOKEN:    "{{ csrf_token() }}",
+    CHART_DATA:    {{ chart_data | tojson }},
+    I18N: {
+      gpsOfficeNotConfigured: "{{ _('Kantor belum dikonfigurasi. Hubungi manajer.') }}",
+      gpsOfficeNotFound:      "{{ _('Kantor tidak ditemukan') }}",
+      gpsTapCheckOut:         "{{ _('Tap untuk check-out') }}",
+      gpsTapCheckIn:          "{{ _('Tap untuk check-in') }}",
+      gpsWaiting:             "{{ _('Menunggu sinyal GPS...') }}",
+      gpsDetecting:           "{{ _('Mendeteksi lokasi...') }}",
+      gpsInsideArea:          "{{ _('Dalam area') }}",
+      gpsOutsideArea:         "{{ _('Di luar area') }}",
+      gpsDistanceUnknown:     "{{ _('jarak tidak diketahui') }}",
+      gpsMetersFromOffice:    "{{ _('m dari kantor') }}",
+      gpsKmFromOffice:        "{{ _('km dari kantor') }}",
+      gpsPermissionDenied:    "{{ _('Izin GPS ditolak. Aktifkan di pengaturan browser.') }}",
+      gpsSignalUnavailable:   "{{ _('Sinyal GPS tidak tersedia. Coba di luar ruangan.') }}",
+      gpsTimedOut:            "{{ _('Waktu deteksi GPS habis. Coba lagi.') }}",
+      gpsError:               "{{ _('GPS tidak tersedia.') }}",
+      gpsOutsideOffice:       "{{ _('Anda di luar area kantor') }}",
+      gpsBrowserNoSupport:    "{{ _('Browser tidak mendukung GPS.') }}",
+      gpsNotSupported:        "{{ _('GPS tidak didukung') }}",
+      gpsNotReady:            "{{ _('GPS belum siap. Tunggu sebentar.') }}",
+      gpsProcessing:          "{{ _('Memproses...') }}",
+      gpsUpdatingPage:        "{{ _('Memperbarui halaman...') }}",
+      gpsConnectionError:     "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
+      cutoffReached:          "{{ _('Absensi sudah ditutup (lewat jam 09:00).') }}",
+      confirmApprove:         "{{ _('Setujui pengajuan ini?') }}",
+      confirmReject:          "{{ _('Tolak pengajuan ini?') }}",
+      requestError:           "{{ _('Terjadi kesalahan. Coba lagi.') }}",
+    },
   };
+  window.OFFICES    = window.APP.OFFICES;
+  window.CSRF_TOKEN = window.APP.CSRF_TOKEN;
+  window.I18N       = window.APP.I18N;
 </script>
 <script src="{{ url_for('static', filename='js/gps.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}

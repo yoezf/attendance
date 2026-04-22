@@ -151,10 +151,16 @@ s.sick %} {% set tr_v.v = tr_v.v + s.remote %} {% set total_wd.v = total_wd.v +
 log.working_minutes %} {% set twmin.v = twmin.v + log.working_minutes %} {% set
 twdays.v = twdays.v + 1 %} {% endif %} {% endfor %} {% endfor %} {% set n_emp =
 report_rows | length %} {% set n_days = all_days | length %} {% set avg_h =
-(twmin.v / twdays.v / 60) | round(1) if twdays.v > 0 else 0 %} {# Tingkat
-kehadiran: (hadir + terlambat) / total hari kerja seluruh karyawan #} {% set
-att_rate = ((tp.v + tl.v) / total_wd.v * 100) | round | int if total_wd.v > 0
-else 0 %} {# ── Summary cards ── #}
+(twmin.v / twdays.v / 60) | round(1) if twdays.v > 0 else 0 %}
+{#
+  Tingkat kehadiran global:
+  - Pembilang : hadir + terlambat + remote
+  - Penyebut  : total hari kerja dikurangi libur perusahaan (libur tidak merusak %)
+  - Izin & Sakit tetap dihitung sebagai hari kerja → mengurangi %
+#}
+{% set eff_total_wd = (total_wd.v - td_v.v) if (total_wd.v - td_v.v) > 0 else 1 %}
+{% set att_rate = ((tp.v + tl.v + tr_v.v) / eff_total_wd * 100) | round | int if eff_total_wd > 0 else 0 %}
+{% set att_rate = [att_rate, 100] | min %} {# ── Summary cards ── #}
 <div class="summary-grid">
   {% for val, lbl, sub, clr in [ (n_emp, _('Karyawan'), _('dalam periode ini'),
   '#2563EB'), (att_rate~'%', _('Tingkat Kehadiran'), _('hadir + terlambat'),
@@ -228,12 +234,24 @@ else 0 %} {# ── Summary cards ── #}
       </thead>
       <tbody>
         {% for row in report_rows %} {% set emp = row.user %} {% set ep =
-        row.stats.present %} {% set el = row.stats.late %} {% set ea =
-        row.stats.absent %} {# Penyebut: hari kerja aktual dari backend (jadwal
-        + libur perusahaan) #} {% set wdc_val = row.working_days if
-        row.working_days else 1 %} {% set rate = ((ep + el) / wdc_val * 100) |
-        round | int if wdc_val > 0 else 0 %} {% set rc = '#16A34A' if rate >= 90
-        else ('#D97706' if rate >= 75 else '#DC2626') %}
+        row.stats.present %} {% set el_late = row.stats.late %} {% set ea =
+        row.stats.absent %} {% set ed = row.stats.day_off %} {% set ee =
+        row.stats.extra_off %} {% set es = row.stats.sick %} {% set er =
+        row.stats.remote %}
+        {#
+          Persentase kehadiran:
+          - Pembilang : hadir + terlambat + remote  (terlambat = tetap hadir)
+          - Penyebut  : hari kerja aktual dikurangi hari libur perusahaan
+                        (libur tidak merusak persentase)
+                        Dibatasi hanya sampai hari ini (tidak ada H+1)
+          - Izin & Sakit : tetap dihitung sebagai hari kerja → merusak %
+        #}
+        {% set effective_wd = (row.working_days if row.working_days else 1) - ed %}
+        {% set effective_wd = effective_wd if effective_wd > 0 else 1 %}
+        {% set attended = ep + el_late + er %}
+        {% set rate = (attended / effective_wd * 100) | round | int if effective_wd > 0 else 0 %}
+        {% set rate = [rate, 100] | min %}
+        {% set rc = '#16A34A' if rate >= 90 else ('#D97706' if rate >= 75 else '#DC2626') %}
         <tr>
           <td class="hm-name-cell">
             <div class="hm-emp-name">
@@ -280,8 +298,8 @@ else 0 %} {# ── Summary cards ── #}
           <td class="hm-sum-td {{ 'hm-zero' if ep == 0 else 'hm-present' }}">
             {{ ep }}
           </td>
-          <td class="hm-sum-td {{ 'hm-zero' if el == 0 else 'hm-late' }}">
-            {{ el }}
+          <td class="hm-sum-td {{ 'hm-zero' if el_late == 0 else 'hm-late' }}">
+            {{ el_late }}
           </td>
           <td class="hm-sum-td {{ 'hm-zero' if ea == 0 else 'hm-absent' }}">
             {{ ea }}

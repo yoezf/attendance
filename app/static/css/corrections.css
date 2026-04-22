@@ -449,3 +449,120 @@
     flex-wrap: nowrap;
   }
 }
+
+/* ── Employee searchable combobox ───────────────────────── */
+.emp-search-wrap {
+  position: relative;
+}
+
+.emp-search-input-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.emp-search-icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--text-faint);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.emp-search-text {
+  width: 100%;
+  padding-left: 2.2rem !important;
+  padding-right: 2rem !important;
+}
+
+.emp-search-clear {
+  position: absolute;
+  right: 0.6rem;
+  background: none;
+  border: none;
+  padding: 0.2rem;
+  cursor: pointer;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  border-radius: 50%;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.emp-search-clear:hover {
+  color: var(--text-primary);
+  background: var(--bg);
+}
+
+.emp-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 200;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+}
+
+.emp-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.85rem;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.emp-dropdown-item:hover,
+.emp-dropdown-item.focused {
+  background: var(--brand-xlight);
+}
+
+.emp-dd-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.emp-dd-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.emp-dd-name {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emp-dd-dept {
+  font-size: 0.73rem;
+  color: var(--text-faint);
+}
+
+.emp-dropdown-empty {
+  padding: 0.75rem 1rem;
+  font-size: 0.82rem;
+  color: var(--text-faint);
+  text-align: center;
+  list-style: none;
+}

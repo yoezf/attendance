@@ -247,18 +247,94 @@
       <div id="step1">
         <div class="form-grid">
           <div class="form-group form-full">
-            <label class="form-label" for="corrEmployee"
+            <label class="form-label" for="corrEmpSearch"
               >{{ _('Karyawan') }} <span class="req">*</span></label
             >
-            <select id="corrEmployee" class="form-input form-select">
-              <option value="">— {{ _('Pilih karyawan') }} —</option>
-              {% for emp in employees %}
-              <option value="{{ emp.id }}">
-                {{ emp.full_name }}{% if emp.department %} · {{ emp.department
-                }}{% endif %}
-              </option>
-              {% endfor %}
-            </select>
+            {# Hidden input menyimpan user_id yang dipilih (dibaca oleh JS) #}
+            <input type="hidden" id="corrEmployee" />
+            <div class="emp-search-wrap" id="empSearchWrap">
+              <div class="emp-search-input-row">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="emp-search-icon"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  type="text"
+                  id="corrEmpSearch"
+                  class="form-input emp-search-text"
+                  placeholder="{{ _('Ketik nama karyawan…') }}"
+                  autocomplete="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <button
+                  type="button"
+                  class="emp-search-clear"
+                  id="empSearchClear"
+                  aria-label="{{ _('Hapus pilihan') }}"
+                  style="display: none"
+                >
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+              <ul
+                class="emp-dropdown"
+                id="empDropdown"
+                role="listbox"
+                aria-label="{{ _('Daftar karyawan') }}"
+                style="display: none"
+              >
+                {% for emp in employees %}
+                <li
+                  class="emp-dropdown-item"
+                  role="option"
+                  data-id="{{ emp.id }}"
+                  data-name="{{ emp.full_name }}"
+                  data-dept="{{ emp.department or '' }}"
+                  data-search="{{ (emp.full_name ~ ' ' ~ (emp.department or '') ~ ' ' ~ (emp.employee_code or '')) | lower }}"
+                >
+                  <span class="emp-dd-avatar"
+                    >{{ emp.full_name[:2] | upper }}</span
+                  >
+                  <span class="emp-dd-info">
+                    <span class="emp-dd-name">{{ emp.full_name }}</span>
+                    {% if emp.department %}<span class="emp-dd-dept"
+                      >{{ emp.department }}</span
+                    >{% endif %}
+                  </span>
+                </li>
+                {% endfor %}
+                <li
+                  class="emp-dropdown-empty"
+                  id="empDropdownEmpty"
+                  style="display: none"
+                >
+                  {{ _('Tidak ada karyawan yang cocok') }}
+                </li>
+              </ul>
+            </div>
           </div>
           <div class="form-group form-full">
             <label class="form-label" for="corrDate"

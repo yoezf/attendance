@@ -122,7 +122,7 @@ def create_app():
             session["lang"] = lang
         return redirect(request.referrer or "/")
 
-    # ── APScheduler: tandai absent jam 09:00 WIB setiap hari ─────────────────
+    # ── APScheduler: 3 jobs untuk 3 shift ────────────────────────────────────
     _start_scheduler(app)
 
     return app
@@ -130,43 +130,112 @@ def create_app():
 
 def _start_scheduler(app):
     """
-    Jalankan APScheduler in-process.
-    Setiap hari pukul 09:00 WIB, panggil mark_absent_at_cutoff() di dalam
-    application context agar bisa mengakses DB.
-
-    Tambahkan ke requirements.txt:
-        APScheduler==3.10.4
+    Jalankan APScheduler in-process dengan 3 jobs auto-absent.
+ 
+    PERUBAHAN v2.1:
+      • Jam trigger dibaca dari tabel `shifts` (cutoff_time), bukan hardcoded.
+      • Scheduler instance disimpan di app.extensions["apscheduler"] agar
+        bisa di-reschedule dinamis saat manager mengubah jam shift lewat UI.
+      • Fallback ke jam default jika DB belum memiliki data shift.
+ 
+    Default fallback (jika shifts belum ada di DB):
+      shift_1    → 07:30 WIB
+      management → 09:00 WIB
+      shift_2    → 17:00 WIB
     """
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger
         from .routes import mark_absent_at_cutoff
-
+ 
+        # ── Defaults — dipakai jika DB belum punya data shift ────────────────
+        DEFAULT_CUTOFFS = {
+            "shift_1":    (7,  30),
+            "management": (9,  0),
+            "shift_2":    (17, 0),
+        }
+ 
+        # ── Baca cutoff dari DB ───────────────────────────────────────────────
+        def _get_cutoff_from_db(shift_type: str) -> tuple[int, int]:
+            """
+            Ambil cutoff_time terawal dari DB untuk shift_type tertentu.
+            Fallback ke DEFAULT_CUTOFFS jika tidak ada data.
+            """
+            try:
+                from .models import Shift
+                shifts = Shift.query.filter_by(
+                    shift_type=shift_type, is_active=True
+                ).all()
+                if not shifts:
+                    return DEFAULT_CUTOFFS[shift_type]
+                # Ambil cutoff paling awal (agar tidak ada yang terlewat)
+                earliest = min(shifts, key=lambda s: s.cutoff_time)
+                return (earliest.cutoff_time.hour, earliest.cutoff_time.minute)
+            except Exception:
+                return DEFAULT_CUTOFFS[shift_type]
+ 
+        # ── Baca cutoff dari DB di dalam app context ──────────────────────────
+        with app.app_context():
+            cutoffs = {
+                st: _get_cutoff_from_db(st)
+                for st in ("shift_1", "management", "shift_2")
+            }
+ 
         scheduler = BackgroundScheduler(timezone="Asia/Jakarta")
-
-        def _run_job():
-            with app.app_context():
-                try:
-                    count = mark_absent_at_cutoff()
-                    app.logger.info(f"[scheduler] auto-absent: {count} record dibuat.")
-                except Exception as exc:
-                    app.logger.error(f"[scheduler] auto-absent error: {exc}")
-
-        # Setiap hari pukul 09:00 WIB (timezone sudah diset ke Asia/Jakarta)
-        scheduler.add_job(
-            _run_job,
-            CronTrigger(hour=9, minute=0),
-            id="auto_absent",
-            replace_existing=True,
-            max_instances=1,
-            misfire_grace_time=300,  # 5 menit toleransi jika server lambat start
-        )
+ 
+        # ── Simpan di app.extensions agar bisa diakses dari route ────────────
+        # PENTING: ini yang memungkinkan reschedule_absent_jobs() bekerja
+        app.extensions["apscheduler"] = scheduler
+ 
+        # ── Factory closure ───────────────────────────────────────────────────
+        def _make_job(shift_type: str):
+            def _run():
+                with app.app_context():
+                    try:
+                        count = mark_absent_at_cutoff(shift_type=shift_type)
+                        app.logger.info(
+                            f"[scheduler] auto-absent [{shift_type}]: "
+                            f"{count} record dibuat."
+                        )
+                    except Exception as exc:
+                        app.logger.error(
+                            f"[scheduler] auto-absent [{shift_type}] error: {exc}"
+                        )
+            return _run
+ 
+        # ── Daftarkan 3 jobs ──────────────────────────────────────────────────
+        job_configs = [
+            ("shift_1",    "auto_absent_shift_1"),
+            ("management", "auto_absent_management"),
+            ("shift_2",    "auto_absent_shift_2"),
+        ]
+ 
+        for shift_type, job_id in job_configs:
+            h, m = cutoffs[shift_type]
+            scheduler.add_job(
+                _make_job(shift_type),
+                CronTrigger(hour=h, minute=m),
+                id                 = job_id,
+                replace_existing   = True,
+                max_instances      = 1,
+                misfire_grace_time = 300,
+            )
+            app.logger.info(
+                f"[scheduler] Job '{job_id}' → {h:02d}:{m:02d} WIB "
+                f"({'dari DB' if (h, m) != DEFAULT_CUTOFFS[shift_type] else 'default'})"
+            )
+ 
         scheduler.start()
-        app.logger.info("[scheduler] APScheduler started — auto-absent aktif pukul 09:00 WIB.")
-
+ 
+        app.logger.info(
+            "[scheduler] APScheduler started — 3 auto-absent jobs aktif:\n"
+            f"  • shift_1    → {cutoffs['shift_1'][0]:02d}:{cutoffs['shift_1'][1]:02d} WIB\n"
+            f"  • management → {cutoffs['management'][0]:02d}:{cutoffs['management'][1]:02d} WIB\n"
+            f"  • shift_2    → {cutoffs['shift_2'][0]:02d}:{cutoffs['shift_2'][1]:02d} WIB"
+        )
+ 
     except ImportError:
         app.logger.warning(
             "[scheduler] APScheduler tidak terinstall. "
-            "Tambahkan 'APScheduler==3.10.4' ke requirements.txt. "
-            "Auto-absent tidak akan berjalan otomatis."
+            "Tambahkan 'APScheduler==3.10.4' ke requirements.txt."
         )

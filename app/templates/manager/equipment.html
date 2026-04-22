@@ -1,0 +1,873 @@
+{% extends "base.html" %} {% block title %}Inventaris Perlengkapan{% endblock %}
+{% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/equipment.css') }}"
+/>
+{% endblock %} {% block content %}
+<div class="eq-page">
+  {# ── Header ── #}
+  <div class="eq-header">
+    <div>
+      <h1 class="eq-title">Inventaris Perlengkapan</h1>
+      <p class="eq-subtitle">Kelola headset Pico dan peralatan produksi VR</p>
+    </div>
+    {% if current_user.role in ('manager', 'executive') %}
+    <div class="eq-header-actions">
+      <button class="btn btn-outline btn-sm" id="btn-add-pico">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        Headset Pico
+      </button>
+      <button class="btn btn-primary btn-sm" id="btn-add-equipment">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        Peralatan
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ── Stat cards ── #}
+  <div class="eq-stats">
+    <div class="eq-stat-card">
+      <div class="eq-stat-icon eq-stat-icon--blue">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+      </div>
+      <div>
+        <div class="eq-stat-value">{{ stats.total_picos }}</div>
+        <div class="eq-stat-label">Total Headset Pico</div>
+      </div>
+    </div>
+    <div class="eq-stat-card">
+      <div class="eq-stat-icon eq-stat-icon--green">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="9 11 12 14 22 4" />
+          <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />
+        </svg>
+      </div>
+      <div>
+        <div class="eq-stat-value">{{ stats.active_picos }}</div>
+        <div class="eq-stat-label">Pico Aktif</div>
+      </div>
+    </div>
+    <div class="eq-stat-card">
+      <div class="eq-stat-icon eq-stat-icon--purple">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"
+          />
+        </svg>
+      </div>
+      <div>
+        <div class="eq-stat-value">{{ stats.total_equipment }}</div>
+        <div class="eq-stat-label">Total Peralatan</div>
+      </div>
+    </div>
+    <div class="eq-stat-card">
+      <div class="eq-stat-icon eq-stat-icon--orange">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+          />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      </div>
+      <div>
+        <div class="eq-stat-value">{{ stats.needs_attention }}</div>
+        <div class="eq-stat-label">Perlu Perhatian</div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Tab switcher ── #}
+  <div class="eq-tabs-wrap">
+    <div class="eq-tabs" id="eq-tabs" role="tablist">
+      <button
+        class="eq-tab active"
+        role="tab"
+        data-tab="pico"
+        aria-selected="true"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+        Headset Pico
+        <span class="eq-tab-badge">{{ stats.total_picos }}</span>
+      </button>
+      <button
+        class="eq-tab"
+        role="tab"
+        data-tab="equipment"
+        aria-selected="false"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <path
+            d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"
+          />
+        </svg>
+        Peralatan Lain
+        <span class="eq-tab-badge">{{ stats.total_equipment }}</span>
+      </button>
+    </div>
+
+    {# ── Search & Filter row ── #}
+    <div class="eq-filter-row">
+      <div class="eq-search-wrap">
+        <svg
+          class="eq-search-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="search"
+          class="eq-search"
+          id="eq-search"
+          placeholder="Cari nama, nomor, atau username…"
+          autocomplete="off"
+        />
+      </div>
+      <select class="eq-filter-select" id="eq-filter-status">
+        <option value="">Semua Status</option>
+        <option value="active">Aktif</option>
+        <option value="available">Tersedia</option>
+        <option value="in_use">Digunakan</option>
+        <option value="maintenance">Maintenance</option>
+        <option value="retired">Tidak Dipakai</option>
+        <option value="lost">Hilang</option>
+      </select>
+      <select
+        class="eq-filter-select eq-filter-category"
+        id="eq-filter-category"
+      >
+        <option value="">Semua Kategori</option>
+        <option value="tracker">Tracker</option>
+        <option value="camera">Kamera</option>
+        <option value="cable">Kabel</option>
+        <option value="charger">Charger</option>
+        <option value="mount">Mount</option>
+        <option value="storage">Penyimpanan</option>
+        <option value="other">Lainnya</option>
+      </select>
+    </div>
+  </div>
+
+  {# ══ Tab: PICO ══ #}
+  <div id="tab-pico" class="eq-tab-panel active">
+    <div class="table-card">
+      <div class="table-wrap">
+        <table class="eq-table" id="pico-table">
+          <thead>
+            <tr>
+              <th>Nomor / Username</th>
+              <th class="hide-xs">Pemegang</th>
+              <th class="hide-sm">Model</th>
+              <th>Status</th>
+              <th class="hide-xs">Tracker</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in picos %}
+            <tr
+              class="eq-row"
+              data-status="{{ p.status }}"
+              data-search="{{ p.pico_number|lower }} {{ p.pico_username|lower }} {{ (p.call_name or '')|lower }} {{ (p.user.full_name if p.user else '')|lower }}"
+            >
+              <td>
+                <div class="eq-device-cell">
+                  <div class="eq-device-icon eq-device-icon--pico">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="2" y="3" width="20" height="14" rx="2" />
+                      <line x1="8" y1="21" x2="16" y2="21" />
+                      <line x1="12" y1="17" x2="12" y2="21" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="eq-device-name">{{ p.pico_number or '—' }}</div>
+                    <div class="eq-device-sub">
+                      {{ p.pico_username }}{% if p.call_name and p.call_name !=
+                      p.pico_username %} · {{ p.call_name }}{% endif %}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="hide-xs">
+                {% if p.user %}
+                <div class="eq-holder">
+                  <div class="avatar avatar-xs">{{ p.user.initials }}</div>
+                  <span>{{ p.user.full_name }}</span>
+                </div>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="hide-sm">
+                <span class="text-muted">{{ p.model or '—' }}</span>
+              </td>
+              <td>
+                <span class="badge badge-eq badge-eq--{{ p.status }}"
+                  >{{ p.status_label }}</span
+                >
+              </td>
+              <td class="hide-xs">
+                {% if p.tracker %}
+                <span class="eq-tracker-code">{{ p.tracker.code }}</span>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <button
+                  class="btn btn-outline btn-sm btn-detail"
+                  data-type="pico"
+                  data-id="{{ p.id }}"
+                >
+                  Detail
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="eq-empty">Belum ada data Pico.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="eq-table-footer">
+        <span class="eq-count" id="pico-count">{{ picos|length }} headset</span>
+      </div>
+    </div>
+  </div>
+
+  {# ══ Tab: EQUIPMENT ══ #}
+  <div id="tab-equipment" class="eq-tab-panel">
+    <div class="table-card">
+      <div class="table-wrap">
+        <table class="eq-table" id="equipment-table">
+          <thead>
+            <tr>
+              <th>Kode / Nama</th>
+              <th>Kategori</th>
+              <th class="hide-xs">Pasangan Pico</th>
+              <th class="hide-sm">Pemegang</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in equipments %}
+            <tr
+              class="eq-row"
+              data-status="{{ e.status }}"
+              data-category="{{ e.category }}"
+              data-search="{{ e.code|lower }} {{ e.name|lower }} {{ (e.brand or '')|lower }} {{ (e.holder.full_name if e.holder else '')|lower }}"
+            >
+              <td>
+                <div class="eq-device-cell">
+                  <div class="eq-device-icon eq-device-icon--{{ e.category }}">
+                    {{ _eq_icon(e.category) }}
+                  </div>
+                  <div>
+                    <div class="eq-device-name">{{ e.code }}</div>
+                    <div class="eq-device-sub">{{ e.name }}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="badge badge-cat badge-cat--{{ e.category }}"
+                  >{{ e.category_label }}</span
+                >
+              </td>
+              <td class="hide-xs">
+                {% if e.pico %}
+                <span class="eq-tracker-code"
+                  >{{ e.pico.pico_number or e.pico.pico_username }}</span
+                >
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="hide-sm">
+                {% if e.holder %}
+                <div class="eq-holder">
+                  <div class="avatar avatar-xs">{{ e.holder.initials }}</div>
+                  <span>{{ e.holder.full_name }}</span>
+                </div>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge badge-eq badge-eq--{{ e.status }}"
+                  >{{ e.status_label }}</span
+                >
+              </td>
+              <td>
+                <button
+                  class="btn btn-outline btn-sm btn-detail"
+                  data-type="equipment"
+                  data-id="{{ e.id }}"
+                >
+                  Detail
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="eq-empty">Belum ada data peralatan.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="eq-table-footer">
+        <span class="eq-count" id="equipment-count"
+          >{{ equipments|length }} item</span
+        >
+      </div>
+    </div>
+  </div>
+</div>
+{# /eq-page #} {# ══════════════════════════════════════════ Modal: Detail /
+Edit ══════════════════════════════════════════ #}
+<div class="eq-modal-overlay" id="modal-overlay" aria-hidden="true">
+  <div class="eq-modal" id="eq-modal" role="dialog" aria-modal="true">
+    <div class="eq-modal-header">
+      <h2 class="eq-modal-title" id="modal-title">Detail</h2>
+      <button class="eq-modal-close" id="btn-modal-close" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="eq-modal-body" id="modal-body">
+      <div class="eq-modal-loading">
+        <div class="eq-spinner"></div>
+        <span>Memuat data…</span>
+      </div>
+    </div>
+    <div class="eq-modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+{# ══════════════════════════════════════════ Modal: Hubungkan Pemegang (assign)
+══════════════════════════════════════════ #} {% if current_user.role in
+('manager', 'executive') %}
+<div class="eq-modal-overlay" id="modal-assign-overlay" aria-hidden="true">
+  <div class="eq-modal eq-modal--sm" role="dialog" aria-modal="true">
+    <div class="eq-modal-header">
+      <div>
+        <h2 class="eq-modal-title" id="assign-modal-title">
+          Hubungkan Pemegang
+        </h2>
+        <p class="eq-modal-subtitle" id="assign-modal-subtitle"></p>
+      </div>
+      <button class="eq-modal-close" id="btn-assign-close" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="eq-modal-body">
+      <form id="form-assign" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" id="assign-item-id" name="item_id" />
+        <input type="hidden" id="assign-item-type" name="item_type" />
+
+        <div class="form-group">
+          <label class="form-label">Karyawan Pemegang</label>
+          <p class="form-hint">
+            Pilih karyawan yang akan memegang alat ini. Kosongkan untuk melepas
+            pemegang saat ini.
+          </p>
+          <select
+            id="assign-user-select"
+            name="user_id"
+            class="eq-assign-select"
+          >
+            <option value="">— Lepas pemegang —</option>
+            {% for u in employees %}
+            <option value="{{ u.id }}" data-initials="{{ u.initials }}">
+              {{ u.full_name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div
+          id="assign-preview"
+          class="eq-assign-preview"
+          style="display: none"
+        >
+          <div class="avatar avatar-sm" id="assign-preview-avatar"></div>
+          <div>
+            <div class="eq-assign-preview-name" id="assign-preview-name"></div>
+            <div class="eq-assign-preview-sub">
+              akan ditetapkan sebagai pemegang
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="eq-modal-footer eq-modal-footer--inline">
+      <button type="button" class="btn btn-outline" id="btn-assign-cancel">
+        Batal
+      </button>
+      <button type="button" class="btn btn-primary" id="btn-assign-submit">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <line x1="19" y1="8" x2="19" y2="14" />
+          <line x1="22" y1="11" x2="16" y2="11" />
+        </svg>
+        Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ══════════════════════════════════════════ Modal: Tambah Headset Pico
+══════════════════════════════════════════ #}
+<div class="eq-modal-overlay" id="modal-pico-overlay" aria-hidden="true">
+  <div class="eq-modal" role="dialog" aria-modal="true">
+    <div class="eq-modal-header">
+      <div>
+        <h2 class="eq-modal-title">Tambah Headset Pico</h2>
+        <p class="eq-modal-subtitle">Data unit headset baru</p>
+      </div>
+      <button class="eq-modal-close" id="btn-pico-close" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="eq-modal-body">
+      <form id="form-add-pico" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Nomor Pico</label>
+            <input type="text" name="pico_number" placeholder="CCP0099" />
+          </div>
+          <div class="form-group">
+            <label class="form-label"
+              >Username Platform <span class="form-required">*</span></label
+            >
+            <input
+              type="text"
+              name="pico_username"
+              placeholder="Nama.Karyawan"
+              required
+            />
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Nama Panggilan</label>
+            <input type="text" name="call_name" placeholder="Nama" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Model Headset</label>
+            <input
+              type="text"
+              name="pico_model"
+              placeholder="Pico 4 Enterprise"
+            />
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Nomor Seri</label>
+            <input type="text" name="pico_serial" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select name="pico_status">
+              <option value="active">Aktif</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="retired">Tidak Dipakai</option>
+              <option value="lost">Hilang</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Tanggal Beli</label>
+            <input type="date" name="pico_purchase_date" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Garansi s.d.</label>
+            <input type="date" name="pico_warranty_until" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan</label>
+          <textarea
+            name="pico_notes"
+            rows="2"
+            placeholder="Opsional…"
+          ></textarea>
+        </div>
+        <div class="eq-modal-footer eq-modal-footer--inline">
+          <button type="button" class="btn btn-outline" id="btn-pico-cancel">
+            Batal
+          </button>
+          <button type="submit" class="btn btn-primary" id="btn-pico-submit">
+            Simpan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# ══════════════════════════════════════════ Modal: Tambah Peralatan
+══════════════════════════════════════════ #}
+<div class="eq-modal-overlay" id="modal-equipment-overlay" aria-hidden="true">
+  <div class="eq-modal" role="dialog" aria-modal="true">
+    <div class="eq-modal-header">
+      <div>
+        <h2 class="eq-modal-title">Tambah Peralatan</h2>
+        <p class="eq-modal-subtitle">
+          Tracker, kamera, kabel, dan peralatan lainnya
+        </p>
+      </div>
+      <button class="eq-modal-close" id="btn-eq-close" aria-label="Tutup">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="18"
+          height="18"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="eq-modal-body">
+      <form id="form-add-equipment" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label"
+              >Kode Inventaris <span class="form-required">*</span></label
+            >
+            <input type="text" name="code" placeholder="TRK-00099" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label"
+              >Kategori <span class="form-required">*</span></label
+            >
+            <select name="category" required>
+              <option value="">Pilih kategori</option>
+              <option value="tracker">Tracker</option>
+              <option value="camera">Kamera</option>
+              <option value="cable">Kabel</option>
+              <option value="charger">Charger</option>
+              <option value="mount">Mount</option>
+              <option value="storage">Penyimpanan</option>
+              <option value="other">Lainnya</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label"
+            >Nama Alat <span class="form-required">*</span></label
+          >
+          <input
+            type="text"
+            name="name"
+            placeholder="Tracker Rebuff No.99"
+            required
+          />
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Merek</label>
+            <input type="text" name="brand" placeholder="Rebuff Reality" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Model</label>
+            <input type="text" name="model" placeholder="Vive Tracker 3.0" />
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Nomor Seri</label>
+            <input type="text" name="serial_number" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Pasangan Headset Pico</label>
+            <select name="pico_id">
+              <option value="">— Tidak terhubung —</option>
+              {% for p in picos %}
+              <option value="{{ p.id }}">
+                {{ p.pico_number or p.pico_username }} ({{ p.call_name or
+                p.pico_username }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">Tanggal Beli</label>
+            <input type="date" name="purchase_date" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Garansi s.d.</label>
+            <input type="date" name="warranty_until" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select name="status">
+            <option value="available">Tersedia</option>
+            <option value="in_use">Digunakan</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="retired">Tidak Dipakai</option>
+            <option value="lost">Hilang</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan</label>
+          <textarea name="notes" rows="2" placeholder="Opsional…"></textarea>
+        </div>
+        <div class="eq-modal-footer eq-modal-footer--inline">
+          <button type="button" class="btn btn-outline" id="btn-eq-cancel">
+            Batal
+          </button>
+          <button type="submit" class="btn btn-primary" id="btn-eq-submit">
+            Simpan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %} {% endblock %} {% macro _eq_icon(cat) %} {% if cat == 'tracker' %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path
+    d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"
+  />
+</svg>
+{% elif cat == 'camera' %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M23 7l-7 5 7 5V7z" />
+  <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+</svg>
+{% elif cat == 'cable' %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M17 8l4 4-4 4" />
+  <path d="M3 12h18" />
+  <circle cx="3" cy="12" r="2" />
+</svg>
+{% elif cat == 'charger' %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+</svg>
+{% elif cat == 'mount' %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="3" />
+  <path
+    d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"
+  />
+</svg>
+{% elif cat == 'storage' %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+  <path
+    d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"
+  />
+</svg>
+{% else %}
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="3" />
+  <circle cx="12" cy="12" r="10" />
+</svg>
+{% endif %} {% endmacro %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/equipment.js') }}"></script>
+{% endblock %}

@@ -40,7 +40,12 @@
   const IS_MANAGER = window.location.pathname.startsWith("/manager");
   const BASE_PATH = IS_MANAGER ? "/manager" : "/employee";
 
-  if (STATE === "done" || !btnMain) return;
+  // Jika sudah check-out hari ini, tidak perlu GPS sama sekali.
+  if (STATE === "done") return;
+
+  // Jika btn-main tidak ada (misal: absensi ditutup / past_cutoff),
+  // GPS tetap berjalan agar status lokasi tetap ditampilkan di UI.
+  // enableButton() dan disableButton() sudah null-safe (ada guard !btnMain).
 
   // ── State ──────────────────────────────────────────────────────────────────
   let offices = []; // populated after API fetch (or fallback)

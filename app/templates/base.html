@@ -1,3 +1,8 @@
+{# base.html — Versi update dengan: 1. Bottom nav lebih compact & scrollable
+untuk menu bertambah 2. Menu "Perlengkapan" ditambahkan di role manager Diff
+dari base.html asli: - Sidebar manager: tambah link Inventaris Perlengkapan -
+Bottom nav manager: tambah link Perlengkapan - CSS bottom-nav: min-width lebih
+kecil agar semua item muat #}
 <!doctype html>
 <html lang="{{ get_locale() }}">
   <head>
@@ -20,7 +25,6 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
       rel="stylesheet"
     />
-    {# Font Noto Sans SC untuk Mandarin — hanya dimuat saat bahasa zh aktif #}
     {% if get_locale() == 'zh' %}
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&display=swap"
@@ -66,8 +70,9 @@
         </div>
         <div id="notif-bell-wrap" style="margin-left: auto"></div>
       </div>
+
       <nav class="sidebar-nav">
-        {% if current_user.role == 'employee' %}
+        {# ── Employee ── #} {% if current_user.role == 'employee' %}
         <a
           href="{{ url_for('employee.dashboard') }}"
           class="{{ 'active' if request.endpoint == 'employee.dashboard' }}"
@@ -124,7 +129,8 @@
           </svg>
           {{ _('Pengajuan izin') }}
         </a>
-        {% elif current_user.role == 'manager' %}
+
+        {# ── Manager ── #} {% elif current_user.role == 'manager' %}
         <a
           href="{{ url_for('manager.dashboard') }}"
           class="{{ 'active' if request.endpoint == 'manager.dashboard' }}"
@@ -163,6 +169,27 @@
           </svg>
           {{ _('Karyawan') }}
         </a>
+
+        {# ── BOTTOM NAV — letakkan setelah link Karyawan ── #}
+        <a
+          href="{{ url_for('manager.shift_schedule') }}"
+          class="{{ 'active' if request.endpoint == 'manager.shift_schedule' }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <line x1="8" y1="14" x2="12" y2="14" />
+            <line x1="8" y1="18" x2="16" y2="18" />
+          </svg>
+          <span>{{ _('Jadwal') }}</span>
+        </a>
         <a
           href="{{ url_for('manager.leaves') }}"
           class="{{ 'active' if request.endpoint == 'manager.leaves' }}"
@@ -179,6 +206,23 @@
             <polyline points="14 2 14 8 20 8" />
           </svg>
           {{ _('Pengajuan izin') }}
+        </a>
+        <a
+          href="{{ url_for('manager.shift_master') }}"
+          class="{{ 'active' if request.endpoint == 'manager.shift_master' }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          {{ _('Konfigurasi Shift') }}
         </a>
         <a
           href="{{ url_for('manager.company_dayoffs') }}"
@@ -254,7 +298,27 @@
           </svg>
           {{ _('Kantor') }}
         </a>
-        {% elif current_user.role == 'executive' %}
+        {# ── BARU: Inventaris Perlengkapan ── #}
+        <a
+          href="{{ url_for('manager.equipment') }}"
+          class="{{ 'active' if request.endpoint == 'manager.equipment' }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <line x1="8" y1="21" x2="16" y2="21" />
+            <line x1="12" y1="17" x2="12" y2="21" />
+          </svg>
+          {{ _('Perlengkapan') }}
+        </a>
+
+        {# ── Executive ── #} {% elif current_user.role == 'executive' %}
         <a
           href="{{ url_for('executive.dashboard') }}"
           class="{{ 'active' if request.endpoint == 'executive.dashboard' }}"
@@ -277,29 +341,20 @@
         {% endif %}
       </nav>
 
-      {# ── Language switcher (sidebar) ── #}
-      <div class="lang-switcher">
-        <a
-          href="{{ url_for('set_language', lang='id') }}"
-          class="lang-btn{{ ' active' if get_locale() == 'id' }}"
-          title="Bahasa Indonesia"
-          >ID</a
-        >
-        <a
-          href="{{ url_for('set_language', lang='en') }}"
-          class="lang-btn{{ ' active' if get_locale() == 'en' }}"
-          title="English (US)"
-          >EN</a
-        >
-        <a
-          href="{{ url_for('set_language', lang='zh') }}"
-          class="lang-btn{{ ' active' if get_locale() == 'zh' }}"
-          title="中文"
-          >中</a
-        >
-      </div>
-
       <div class="sidebar-footer">
+        {# ── Language switcher (sidebar desktop) ── #}
+        <div class="lang-switcher" aria-label="{{ _('Pilih bahasa') }}">
+          {% set cur = get_locale() %} {% for code, label in LANGUAGES.items()
+          %}
+          <a
+            href="{{ url_for('set_language', lang=code) }}"
+            class="lang-btn{{ ' active' if code == cur }}"
+            title="{{ label }}"
+            aria-current="{{ 'true' if code == cur else 'false' }}"
+            >{{ code|upper }}</a
+          >
+          {% endfor %}
+        </div>
         <a href="{{ url_for('auth.logout') }}" class="sidebar-logout">
           <svg
             viewBox="0 0 24 24"
@@ -308,6 +363,8 @@
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
+            width="15"
+            height="15"
           >
             <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
             <polyline points="16 17 21 12 16 7" />
@@ -317,44 +374,23 @@
         </a>
       </div>
     </aside>
-    {% endif %} {# ── Mobile top bar (language switcher, hanya tampil di mobile)
-    ── #} {% if current_user.is_authenticated %}
+    {% endif %} {# ── Mobile top bar: app title + language switcher ── #} {% if
+    current_user.is_authenticated %}
     <div class="mobile-topbar">
-      <span class="mobile-topbar-title">
-        {% if current_user.role == 'manager' %} {% if request.endpoint ==
-        'manager.dashboard' %}{{ _('Dashboard') }} {% elif request.endpoint ==
-        'manager.employees' %}{{ _('Karyawan') }} {% elif request.endpoint ==
-        'manager.leaves' %}{{ _('Pengajuan izin') }} {% elif request.endpoint ==
-        'manager.corrections' %}{{ _('Koreksi') }} {% elif request.endpoint ==
-        'manager.reports' %}{{ _('Laporan') }} {% elif request.endpoint ==
-        'manager.offices' %}{{ _('Kantor') }} {% elif request.endpoint ==
-        'manager.company_dayoffs' %}{{ _('Libur Perusahaan') }} {% else %}{{
-        _('Absensi') }}{% endif %} {% elif current_user.role == 'employee' %} {%
-        if request.endpoint == 'employee.dashboard' %}{{ _('Absensi') }} {% elif
-        request.endpoint == 'employee.history' %}{{ _('Riwayat') }} {% elif
-        request.endpoint == 'employee.leave' %}{{ _('Pengajuan izin') }} {% else
-        %}{{ _('Absensi') }}{% endif %} {% else %}{{ _('Dashboard') }}{% endif
-        %}
-      </span>
-      <div class="lang-switcher lang-switcher--mobile">
+      <span class="mobile-topbar-title">CC Indonesia</span>
+      <div
+        class="lang-switcher lang-switcher--mobile"
+        aria-label="{{ _('Pilih bahasa') }}"
+      >
+        {% set cur = get_locale() %} {% for code, label in LANGUAGES.items() %}
         <a
-          href="{{ url_for('set_language', lang='id') }}"
-          class="lang-btn{{ ' active' if get_locale() == 'id' }}"
-          title="Bahasa Indonesia"
-          >ID</a
+          href="{{ url_for('set_language', lang=code) }}"
+          class="lang-btn{{ ' active' if code == cur }}"
+          title="{{ label }}"
+          aria-current="{{ 'true' if code == cur else 'false' }}"
+          >{{ code|upper }}</a
         >
-        <a
-          href="{{ url_for('set_language', lang='en') }}"
-          class="lang-btn{{ ' active' if get_locale() == 'en' }}"
-          title="English (US)"
-          >EN</a
-        >
-        <a
-          href="{{ url_for('set_language', lang='zh') }}"
-          class="lang-btn{{ ' active' if get_locale() == 'zh' }}"
-          title="中文"
-          >中</a
-        >
+        {% endfor %}
       </div>
     </div>
     {% endif %}
@@ -364,14 +400,10 @@
       messages %}
       <div class="flash-wrap">
         {% for category, message in messages %}
-        <div class="flash flash-{{ category }}" role="alert">
-          <span>{{ message }}</span>
-          <button
-            class="flash-close"
-            onclick="this.parentElement.remove()"
-            aria-label="{{ _('Tutup') }}"
-          >
-            &times;
+        <div class="flash flash-{{ category }}">
+          {{ message }}
+          <button class="flash-close" onclick="this.parentElement.remove()">
+            ×
           </button>
         </div>
         {% endfor %}
@@ -382,9 +414,9 @@
       </main>
     </div>
 
-    {% if current_user.is_authenticated %}
+    {# ── Bottom nav (mobile) ── #} {% if current_user.is_authenticated %}
     <nav class="bottom-nav" aria-label="{{ _('Navigasi bawah') }}">
-      {% if current_user.role == 'employee' %}
+      {# Employee #} {% if current_user.role == 'employee' %}
       <a
         href="{{ url_for('employee.dashboard') }}"
         class="{{ 'active' if request.endpoint == 'employee.dashboard' }}"
@@ -453,7 +485,9 @@
         </svg>
         <span>{{ _('Keluar') }}</span>
       </a>
-      {% elif current_user.role == 'manager' %}
+
+      {# Manager — 9 item: pakai scrollable nav #} {% elif current_user.role ==
+      'manager' %}
       <a
         href="{{ url_for('manager.dashboard') }}"
         class="{{ 'active' if request.endpoint == 'manager.dashboard' }}"
@@ -485,6 +519,25 @@
           <circle cx="9" cy="7" r="4" />
         </svg>
         <span>{{ _('Karyawan') }}</span>
+      </a>
+      <a
+        href="{{ url_for('manager.shift_schedule') }}"
+        class="{{ 'active' if request.endpoint == 'manager.shift_schedule' }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+          <line x1="8" y1="14" x2="12" y2="14" />
+          <line x1="8" y1="18" x2="16" y2="18" />
+        </svg>
+        <span>{{ _('Jadwal') }}</span>
       </a>
       <a
         href="{{ url_for('manager.leaves') }}"
@@ -567,6 +620,25 @@
         </svg>
         <span>{{ _('Kantor') }}</span>
       </a>
+      {# ── BARU: Perlengkapan di bottom nav ── #}
+      <a
+        href="{{ url_for('manager.equipment') }}"
+        class="{{ 'active' if request.endpoint == 'manager.equipment' }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+        <span>{{ _('Alat') }}</span>
+      </a>
       <a href="{{ url_for('auth.logout') }}">
         <svg
           viewBox="0 0 24 24"
@@ -580,7 +652,8 @@
         </svg>
         <span>{{ _('Keluar') }}</span>
       </a>
-      {% elif current_user.role == 'executive' %}
+
+      {# Executive #} {% elif current_user.role == 'executive' %}
       <a href="{{ url_for('executive.dashboard') }}" class="active">
         <svg
           viewBox="0 0 24 24"

@@ -46,8 +46,13 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </div>
         {% endif %} {% else %}
         <div class="status-row">
-          <span class="status-dot status-out"></span>
-          <span class="status-label">{{ _('Belum absen hari ini') }}</span>
+          <span
+            class="status-dot {{ 'status-absent' if past_cutoff else 'status-out' }}"
+          ></span>
+          <span class="status-label">
+            {% if past_cutoff %}{{ _('Belum absen — batas waktu terlewati') }}
+            {% else %}{{ _('Belum absen hari ini') }}{% endif %}
+          </span>
         </div>
         {% endif %}
 
@@ -112,7 +117,16 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
 
     <div class="dash-col-right">
       <div class="checkin-card">
-        {% if today_log and today_log.check_out_at %}
+        {# ── Resolusi info shift/kantor untuk sub-label ── #} {% if
+        active_shift %} {% set shift_name = active_shift.name %} {% set
+        shift_start = active_shift.work_start.strftime('%H:%M') %} {% set
+        shift_end = active_shift.work_end.strftime('%H:%M') %} {% set
+        shift_cutoff = active_shift.cutoff_label %} {% else %} {% set shift_name
+        = office.name if office else '' %} {% set shift_start =
+        office.work_start.strftime('%H:%M') if office else '--' %} {% set
+        shift_end = office.work_end.strftime('%H:%M') if office else '--' %} {%
+        set shift_cutoff = '' %} {% endif %} {# ── STATE 1: Sudah check-out ──
+        #} {% if today_log and today_log.check_out_at %}
         <div class="checkin-card-top">
           <div class="checkin-icon checkin-icon-done">
             <svg
@@ -139,7 +153,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </button>
         </div>
 
-        {% elif today_log and today_log.check_in_at %}
+        {# ── STATE 2: Sudah check-in, belum check-out ── #} {% elif today_log
+        and today_log.check_in_at %}
         <div class="checkin-card-top">
           <div class="checkin-icon checkin-icon-in">
             <svg
@@ -158,9 +173,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </div>
           <p class="checkin-card-label">{{ _('Sedang bekerja') }}</p>
           <p class="checkin-card-sub">
-            {{ office.name if office else '' }} · {{
-            office.work_start.strftime('%H:%M') if office else '' }}–{{
-            office.work_end.strftime('%H:%M') if office else '' }}
+            {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
           </p>
         </div>
         <div class="checkin-card-bottom">
@@ -188,7 +201,40 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </button>
         </div>
 
-        {% else %}
+        {# ── STATE 3: Belum check-in & sudah lewat cutoff → Absensi Ditutup ──
+        #} {% elif past_cutoff %}
+        <div class="checkin-card-top">
+          <div class="checkin-icon checkin-icon-done">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <p class="checkin-card-label">{{ _('Absensi Ditutup') }}</p>
+          <p class="checkin-card-sub">
+            {{ shift_name }} · {{ shift_start }}–{{ shift_end }} {% if
+            shift_cutoff %}&nbsp;· {{ _('Batas') }} {{ shift_cutoff }}{% endif
+            %}
+          </p>
+        </div>
+        <div class="checkin-card-bottom">
+          <button class="btn-checkin btn-checkin-done" disabled>
+            {{ _('Waktu absensi telah lewat') }}
+          </button>
+        </div>
+
+        {# ── STATE 4: Belum check-in, masih dalam waktu absensi ── #} {% else
+        %}
         <div class="checkin-card-top">
           <div class="checkin-icon checkin-icon-out">
             <svg
@@ -209,9 +255,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </div>
           <p class="checkin-card-label">{{ _('Check-in sekarang') }}</p>
           <p class="checkin-card-sub">
-            {{ office.name if office else '' }} · {{
-            office.work_start.strftime('%H:%M') if office else '--' }}–{{
-            office.work_end.strftime('%H:%M') if office else '--' }}
+            {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
           </p>
         </div>
         <div class="checkin-card-bottom">
@@ -239,8 +283,11 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </button>
         </div>
         {% endif %}
+
         <p class="checkin-note" id="checkin-note">
-          {{ _('Menunggu sinyal GPS...') }}
+          {% if past_cutoff and not (today_log and today_log.check_in_at) %} {{
+          _('Batas waktu check-in telah terlewati.') }} {% else %} {{
+          _('Menunggu sinyal GPS...') }} {% endif %}
         </p>
       </div>
     </div>
@@ -274,7 +321,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
       { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius_meters: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
       {% endfor %}
     ];
-    window.CHECKIN_STATE = "{{ 'done' if today_log and today_log.check_out_at else ('in' if today_log and today_log.check_in_at else 'out') }}";
+    window.CHECKIN_STATE = "{{ 'done' if (today_log and today_log.check_out_at) or past_cutoff else ('in' if today_log and today_log.check_in_at else 'out') }}";
     window.CSRF_TOKEN    = "{{ csrf_token() }}";
   </script>
 </div>

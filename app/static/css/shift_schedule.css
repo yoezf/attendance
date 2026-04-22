@@ -1,0 +1,328 @@
+/* =============================================================================
+   shift_schedule.css — Jadwal Shift (Manager)
+   Pisahkan dari shift_schedule.html dan load via <link> di base.html block head
+   atau langsung di shift_schedule.html block head:
+     {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/shift_schedule.css') }}">{% endblock %}
+   ============================================================================= */
+
+/* ── Responsive columns ──────────────────────────────────────────────────── */
+.sched-col-office,
+.sched-col-period,
+.sched-col-upcoming {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .sched-col-office {
+    display: table-cell;
+  }
+}
+@media (min-width: 900px) {
+  .sched-col-period,
+  .sched-col-upcoming {
+    display: table-cell;
+  }
+}
+
+/* ── Employee strip di modal ─────────────────────────────────────────────── */
+.sched-emp-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+}
+.sched-emp-strip-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+.sched-emp-strip-dept {
+  font-size: 0.73rem;
+  color: var(--text-faint);
+  margin-top: 1px;
+}
+
+/* ── Shift hint di bawah dropdown swap ──────────────────────────────────── */
+.sched-shift-hint {
+  font-size: 0.73rem;
+  color: var(--text-faint);
+  margin-top: 0.3rem;
+  min-height: 1rem;
+}
+
+/* ── Swap arrow divider ──────────────────────────────────────────────────── */
+.sched-swap-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0;
+  color: var(--text-faint);
+}
+
+/* ── Swap preview ────────────────────────────────────────────────────────── */
+.sched-swap-preview {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.sched-swap-preview-label {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+}
+.sched-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0;
+  font-size: 0.82rem;
+}
+.sched-preview-row + .sched-preview-row {
+  border-top: 1px solid var(--border-light);
+}
+.sched-preview-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   BULK ASSIGN — komponen baru
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Toolbar atas modal bulk ─────────────────────────────────────────────── */
+.bulk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+.bulk-toolbar .form-input {
+  flex: 1;
+  min-width: 160px;
+}
+.bulk-toolbar .form-select {
+  min-width: 140px;
+}
+
+/* ── Tabel karyawan di modal bulk ────────────────────────────────────────── */
+.bulk-emp-table-wrap {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.85rem;
+}
+.bulk-emp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.bulk-emp-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-card, #fff);
+  z-index: 1;
+}
+.bulk-emp-table th {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.bulk-emp-table td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--border-light, #f0f0f0);
+  vertical-align: middle;
+}
+.bulk-emp-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.bulk-emp-table tbody tr:hover {
+  background: var(--bg-hover, #f8f9fb);
+}
+.bulk-emp-table tbody tr.bulk-hidden {
+  display: none;
+}
+
+/* ── Checkbox cell ───────────────────────────────────────────────────────── */
+.bulk-emp-table .col-check {
+  width: 36px;
+  text-align: center;
+}
+.bulk-emp-table input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: var(--primary, #3b5bdb);
+}
+
+/* ── Footer: info terpilih + shift selector ──────────────────────────────── */
+.bulk-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.bulk-selected-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.bulk-selected-count {
+  font-weight: 700;
+  color: var(--primary, #3b5bdb);
+}
+.bulk-footer-row .form-select {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* ── Date grid ───────────────────────────────────────────────────────────── */
+.bulk-date-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+/* ── Info notice ─────────────────────────────────────────────────────────── */
+.bulk-info-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.73rem;
+  color: var(--text-faint);
+  padding: 0.5rem 0.65rem;
+  background: var(--bg, #f5f7fa);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.5rem;
+}
+
+/* ── Select-all row ──────────────────────────────────────────────────────── */
+.bulk-select-all-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  background: var(--bg, #f5f7fa);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.bulk-select-all-row:hover {
+  background: var(--bg-hover, #eef0f6);
+}
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.bulk-empty-row td {
+  text-align: center;
+  color: var(--text-faint);
+  padding: 1.5rem 0;
+  font-size: 0.82rem;
+}
+
+/* ── Loading overlay ─────────────────────────────────────────────────────── */
+.bulk-loading-row td {
+  text-align: center;
+  padding: 1.5rem 0;
+}
+.bulk-loading-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary, #3b5bdb);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   CHIPS — karyawan terpilih (persistent selection display)
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.bulk-chips-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--bg, #f5f7fa);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+.bulk-chips-empty {
+  font-size: 0.73rem;
+  color: var(--text-faint);
+  align-self: center;
+}
+
+.bulk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.45rem 0.18rem 0.55rem;
+  background: var(--primary, #3b5bdb);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+.bulk-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-chip-remove {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+  flex-shrink: 0;
+}
+.bulk-chip-remove:hover {
+  color: #fff;
+}
+
+/* ── Row highlight untuk baris yang terpilih ─────────────────────────────── */
+.bulk-emp-table tbody tr.bulk-row-selected {
+  background: color-mix(in srgb, var(--primary, #3b5bdb) 8%, transparent);
+}
+.bulk-emp-table tbody tr.bulk-row-selected:hover {
+  background: color-mix(in srgb, var(--primary, #3b5bdb) 13%, transparent);
+}

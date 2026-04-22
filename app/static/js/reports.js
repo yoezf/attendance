@@ -300,11 +300,7 @@
         var ciTd = el("td", { className: "log-td-mono" });
         if (lg.check_in) {
           ciTd.textContent = lg.check_in;
-          if (lg.late_min > 0) {
-            var late = el("span", { className: "log-late-badge" });
-            late.textContent = "+" + lg.late_min + "m";
-            ciTd.appendChild(late);
-          }
+          // badge +Xm menit terlambat tidak ditampilkan
         } else {
           ciTd.textContent = "—";
           ciTd.className += " log-td-dash";
@@ -548,11 +544,7 @@
       var timeSpan = el("span", { className: "dt-cell-time" });
       timeSpan.textContent = lg.check_in;
       tdCell.appendChild(timeSpan);
-      if (lg.late_min > 0) {
-        var late = el("span", { className: "dt-cell-late" });
-        late.textContent = "+" + lg.late_min + "m";
-        tdCell.appendChild(late);
-      }
+      // badge +Xm menit terlambat sengaja tidak ditampilkan di tampilan harian
     } else if (lg.status === "day_off" || lg.status === "extra_off") {
       var badge = el("span", {
         className: "dt-cell-badge " + (STATUS_CLS[lg.status] || ""),
@@ -714,7 +706,7 @@
         }
         if (lg) {
           var cell = lg.check_in ? lg.check_in : "";
-          if (lg.late_min > 0) cell += " (+" + lg.late_min + "m)";
+          // menit terlambat tidak disertakan di tampilan harian
           if (!lg.check_in) cell = STATUS_LABEL[lg.status] || lg.status;
           row.push(cell);
         } else {

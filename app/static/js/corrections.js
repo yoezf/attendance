@@ -61,7 +61,109 @@
   const btnCloseCorr = qs("#btnCloseCorr");
   const btnCancelCorr = qs("#btnCancelCorr");
 
-  const corrEmployee = qs("#corrEmployee");
+  const corrEmployee = qs("#corrEmployee"); // hidden input (stores user_id)
+  const corrEmpSearch = qs("#corrEmpSearch"); // visible text input
+  const empSearchClear = qs("#empSearchClear");
+  const empDropdown = qs("#empDropdown");
+  const empDropdownEmpty = qs("#empDropdownEmpty");
+  const empItems = Array.from(
+    empDropdown?.querySelectorAll(".emp-dropdown-item") || [],
+  );
+
+  // ── Searchable employee combobox ───────────────────────
+  let _empFocusIdx = -1;
+
+  function openDropdown() {
+    empDropdown.style.display = "";
+    filterDropdown(corrEmpSearch.value);
+  }
+
+  function closeDropdown() {
+    empDropdown.style.display = "none";
+    _empFocusIdx = -1;
+  }
+
+  function filterDropdown(q) {
+    const term = q.trim().toLowerCase();
+    let visible = 0;
+    empItems.forEach((item) => {
+      const match = !term || (item.dataset.search || "").includes(term);
+      item.style.display = match ? "" : "none";
+      if (match) visible++;
+    });
+    empDropdownEmpty.style.display = visible === 0 ? "" : "none";
+    _empFocusIdx = -1;
+    empItems.forEach((i) => i.classList.remove("focused"));
+  }
+
+  function selectEmployee(id, name) {
+    corrEmployee.value = id;
+    corrEmpSearch.value = name;
+    empSearchClear.style.display = id ? "" : "none";
+    closeDropdown();
+    updateLoadBtn();
+  }
+
+  corrEmpSearch.addEventListener("focus", () => openDropdown());
+
+  corrEmpSearch.addEventListener("input", () => {
+    // Clear selection when user types manually
+    if (corrEmployee.value) {
+      corrEmployee.value = "";
+      empSearchClear.style.display = "none";
+      updateLoadBtn();
+    }
+    openDropdown();
+    filterDropdown(corrEmpSearch.value);
+  });
+
+  corrEmpSearch.addEventListener("keydown", (e) => {
+    const visible = empItems.filter((i) => i.style.display !== "none");
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      _empFocusIdx = Math.min(_empFocusIdx + 1, visible.length - 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      _empFocusIdx = Math.max(_empFocusIdx - 1, 0);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (_empFocusIdx >= 0 && visible[_empFocusIdx]) {
+        const item = visible[_empFocusIdx];
+        selectEmployee(item.dataset.id, item.dataset.name);
+      }
+      return;
+    } else if (e.key === "Escape") {
+      closeDropdown();
+      return;
+    } else {
+      return;
+    }
+    visible.forEach((i, idx) => {
+      i.classList.toggle("focused", idx === _empFocusIdx);
+      if (idx === _empFocusIdx) i.scrollIntoView({ block: "nearest" });
+    });
+  });
+
+  empDropdown.addEventListener("mousedown", (e) => {
+    const item = e.target.closest(".emp-dropdown-item");
+    if (item) {
+      e.preventDefault(); // prevent blur before click
+      selectEmployee(item.dataset.id, item.dataset.name);
+    }
+  });
+
+  empSearchClear.addEventListener("click", () => {
+    selectEmployee("", "");
+    corrEmpSearch.value = "";
+    corrEmpSearch.focus();
+    openDropdown();
+  });
+
+  // Close on outside click
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#empSearchWrap")) closeDropdown();
+  });
+
   const corrDate = qs("#corrDate");
   const btnLoadLog = qs("#btnLoadLog");
   const loadSpinner = qs("#loadSpinner");
@@ -113,7 +215,7 @@
   function openModal() {
     resetModal();
     modalCorr.classList.add("open");
-    corrEmployee.focus();
+    corrEmpSearch.focus();
   }
   function closeModal() {
     modalCorr.classList.remove("open");
@@ -121,6 +223,9 @@
 
   function resetModal() {
     corrEmployee.value = "";
+    corrEmpSearch.value = "";
+    empSearchClear.style.display = "none";
+    closeDropdown();
     corrDate.value = "";
     btnLoadLog.disabled = true;
     hide(step2);

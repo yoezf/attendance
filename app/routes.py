@@ -10,6 +10,15 @@
 #
 #  Dependensi (wajib ada di requirements.txt):
 #    Flask, Flask-Login, Flask-WTF, SQLAlchemy, Werkzeug, python-dateutil
+#
+#  UPDATE v2.0 — Multi-Shift System:
+#    + Shift     → model baru, di-import dari models
+#    + get_user_shift()         → resolve shift aktif per user
+#    + resolve_shift_date()     → tanggal efektif shift (penting untuk shift malam)
+#    + is_past_cutoff_for_user() → cek cutoff shift-aware
+#    + mark_absent_at_cutoff()  → parameter shift_type, simpan shift_id + shift_date
+#    + _do_checkin()            → simpan shift_id + shift_date ke AttendanceLog
+#    + _build_checkin_status()  → past_cutoff dihitung per shift user
 # =============================================================================
 
 from __future__ import annotations
@@ -18,10 +27,13 @@ import csv
 import io
 import json
 import math
-import uuid
-from datetime import date, datetime, timedelta
+from itertools import groupby
+import pandas as pd
+
+from datetime import date, datetime, time as dtime, timedelta
 from functools import wraps
 from zoneinfo import ZoneInfo
+from werkzeug.utils import secure_filename
 
 from flask import (
     Blueprint, abort, current_app, flash, jsonify,
@@ -29,31 +41,31 @@ from flask import (
     session, url_for,
 )
 from flask_login import (
-    LoginManager, current_user, login_required,
+    current_user, login_required,
     login_user, logout_user,
 )
 from flask_babel import lazy_gettext as _l, gettext as _
 from werkzeug.security import check_password_hash
 from werkzeug.security import generate_password_hash as _gen_hash
-
-def generate_password_hash(password):
-    """Paksa pbkdf2:sha256 agar kompatibel lintas versi Werkzeug (2.x vs 3.x)."""
-    return _gen_hash(password, method="pbkdf2:sha256")
-
-# ---------------------------------------------------------------------------
-# Import models — sesuaikan nama modul dengan struktur project Anda.
-# Diasumsikan models.py berada di folder yang sama (app/models.py).
-# ---------------------------------------------------------------------------
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from .models import (
     AttendanceCorrection,
     AttendanceLog,
     AuditLog,
+    BankAccount,
     CompanyDayOff,
+    Equipment,
+    EquipmentAssignment,
     LeaveRequest,
     Notification,
     Office,
+    Pico,
+    PicoAccount,
+    ProductionPerformance,
+    ProductionProject,
+    Shift,
     User,
     UserOffice,
     WorkSchedule,
@@ -77,8 +89,13 @@ DAYS_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 
 
 # =============================================================================
-#  Helpers umum
+#  Helpers
 # =============================================================================
+
+def generate_password_hash(password: str) -> str:
+    """Paksa pbkdf2:sha256 agar kompatibel lintas versi Werkzeug."""
+    return _gen_hash(password, method="pbkdf2:sha256")
+
 
 def now_wib() -> datetime:
     return datetime.now(WIB)
@@ -89,7 +106,6 @@ def today_wib() -> date:
 
 
 def format_date_id(d: date) -> str:
-    """Contoh: '24 Maret 2026'"""
     return f"{d.day} {MONTHS_ID[d.month]} {d.year}"
 
 
@@ -110,14 +126,104 @@ def today_label() -> str:
 def haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     R = 6_371_000
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
+    dphi    = math.radians(lat2 - lat1)
     dlambda = math.radians(lng2 - lng1)
     a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def write_audit(action: str, table: str = None, record_id=None,
-                old_data: dict = None, new_data: dict = None) -> None:
+# ---------------------------------------------------------------------------
+# Shift helpers
+# ---------------------------------------------------------------------------
+
+def get_user_shift(user: User, at: datetime | None = None) -> Shift | None:
+    """
+    Resolve shift aktif untuk seorang karyawan pada waktu tertentu.
+
+    Urutan resolusi:
+      1. Ambil WorkSchedule aktif user (effective_from ≤ today ≤ effective_until)
+      2. Jika schedule punya shift_id → return Shift tersebut
+      3. Fallback: cari shift 'management' di kantor utama user
+
+    Returns None jika kantor tidak punya shift yang dikonfigurasi.
+    """
+    today = (at or now_wib()).date()
+
+    schedule = WorkSchedule.query.filter(
+        WorkSchedule.user_id        == user.id,
+        WorkSchedule.effective_from <= today,
+        db.or_(
+            WorkSchedule.effective_until == None,   # noqa: E711
+            WorkSchedule.effective_until >= today,
+        ),
+    ).order_by(WorkSchedule.effective_from.desc()).first()
+
+    if schedule and schedule.shift_id:
+        shift = Shift.query.filter_by(id=schedule.shift_id, is_active=True).first()
+        if shift:
+            return shift
+
+    # Fallback: management shift di kantor utama
+    uo = UserOffice.query.filter_by(user_id=user.id, is_primary=True).first()
+    if not uo:
+        return None
+
+    return Shift.query.filter_by(
+        office_id  = uo.office_id,
+        shift_type = "management",
+        is_active  = True,
+    ).first()
+
+
+def resolve_shift_date(shift: Shift, now: datetime) -> date:
+    """
+    Tentukan shift_date (tanggal efektif shift) berdasarkan jam sekarang.
+
+    Untuk shift normal (crosses_midnight=False): shift_date = hari ini.
+    Untuk shift malam (crosses_midnight=True):
+      - Jika now.time() < work_start → artinya masih dini hari dari shift
+        yang dimulai kemarin → shift_date = kemarin
+      - Jika now.time() >= work_start → shift_date = hari ini
+    """
+    today = now.date()
+    if not shift.crosses_midnight:
+        return today
+    if now.time() < shift.work_start:
+        return today - timedelta(days=1)
+    return today
+
+
+def is_past_cutoff(now: datetime | None = None) -> bool:
+    """
+    Backward-compatible: True jika jam sekarang >= 09:00 WIB.
+    Untuk logika shift-aware, gunakan is_past_cutoff_for_user().
+    """
+    t = (now or now_wib())
+    return (t.hour, t.minute) >= (9, 0)
+
+
+def is_past_cutoff_for_user(user: User, now: datetime | None = None) -> bool:
+    """
+    True jika waktu sekarang sudah melewati cutoff_time shift user ini.
+
+    1. Resolve shift aktif user via get_user_shift()
+    2. Bandingkan now.time() dengan shift.cutoff_time
+    3. Fallback ke is_past_cutoff() jika user tidak punya shift
+    """
+    t     = now or now_wib()
+    shift = get_user_shift(user, at=t)
+    if shift is None:
+        return is_past_cutoff(t)
+    return not shift.is_checkin_allowed(t)
+
+
+def write_audit(
+    action: str,
+    table: str | None = None,
+    record_id=None,
+    old_data: dict | None = None,
+    new_data: dict | None = None,
+) -> None:
     try:
         entry = AuditLog(
             actor_id   = current_user.id if current_user.is_authenticated else None,
@@ -136,7 +242,7 @@ def write_audit(action: str, table: str = None, record_id=None,
 
 
 # =============================================================================
-#  Dekorator role
+#  Decorators
 # =============================================================================
 
 def role_required(*roles: str):
@@ -148,6 +254,381 @@ def role_required(*roles: str):
             return f(*args, **kwargs)
         return wrapped
     return decorator
+
+
+# =============================================================================
+#  Private helpers
+# =============================================================================
+
+def _summarize_logs(logs: list) -> dict:
+    result = {"present": 0, "late": 0, "absent": 0,
+              "sick": 0, "day_off": 0, "extra_off": 0, "remote": 0}
+    for log in logs:
+        key = log.status if log.status in result else "absent"
+        result[key] += 1
+    return result
+
+
+def _last_n_months(n: int) -> list[dict]:
+    months = []
+    now = today_wib()
+    for i in range(n):
+        m = now.month - i
+        y = now.year
+        while m <= 0:
+            m += 12
+            y -= 1
+        months.append({
+            "year":  y,
+            "month": m,
+            "value": f"{y}-{m:02d}",
+            "label": f"{MONTHS_ID[m]} {y}",
+        })
+    return months
+
+
+def _count_working_days(user: User, date_from: date, date_to: date,
+                         company_dayoff_dates: set) -> int:
+    schedule = WorkSchedule.query.filter(
+        WorkSchedule.user_id        == user.id,
+        WorkSchedule.effective_from <= date_to,
+        db.or_(
+            WorkSchedule.effective_until == None,   # noqa: E711
+            WorkSchedule.effective_until >= date_from,
+        ),
+    ).order_by(WorkSchedule.effective_from.desc()).first()
+
+    work_days_set = set(schedule.work_days) if (schedule and schedule.work_days) else {1, 2, 3, 4, 5}
+
+    count  = 0
+    cursor = date_from
+    while cursor <= date_to:
+        if cursor.isoweekday() in work_days_set and cursor not in company_dayoff_dates:
+            count += 1
+        cursor += timedelta(days=1)
+    return count
+
+
+def _home_url(role: str) -> str:
+    destinations = {
+        ROLE_EMPLOYEE:  url_for("employee.dashboard"),
+        ROLE_MANAGER:   url_for("manager.dashboard"),
+        ROLE_EXECUTIVE: url_for("executive.dashboard"),
+    }
+    return destinations.get(role, url_for("auth.login"))
+
+
+def _redirect_home():
+    return redirect(_home_url(current_user.role))
+
+
+def _build_checkin_status(user: User) -> dict:
+    """
+    Bangun payload status check-in untuk dashboard.
+    past_cutoff=True jika:
+      - sudah melewati cutoff_time shift (terlambat), ATAU
+      - belum masuk window check-in (terlalu awal sebelum shift buka)
+    Return: today_log, past_cutoff, active_shift
+    """
+    now       = now_wib()
+    today     = now.date()
+    shift     = get_user_shift(user, at=now)
+
+    # Shift-aware: blokir jika di luar window check-in (terlalu awal atau terlambat)
+    if shift:
+        checkin_allowed = shift.is_checkin_allowed(now)
+    else:
+        checkin_allowed = not is_past_cutoff(now)
+
+    cutoff = not checkin_allowed
+
+    # Cari log hari ini (atau shift_date hari ini untuk shift malam)
+    if shift:
+        shift_date = resolve_shift_date(shift, now)
+        today_log  = AttendanceLog.query.filter(
+            AttendanceLog.user_id    == user.id,
+            AttendanceLog.shift_id   == shift.id,
+            AttendanceLog.shift_date == shift_date,
+        ).order_by(AttendanceLog.check_in_at.desc()).first()
+    else:
+        today_log = AttendanceLog.query.filter(
+            AttendanceLog.user_id   == user.id,
+            AttendanceLog.work_date == today,
+        ).order_by(AttendanceLog.check_in_at.desc()).first()
+
+    return {
+        "today_log":    today_log,
+        "past_cutoff":  cutoff,
+        "active_shift": shift,
+    }
+
+
+def _build_monthly_chart_data(employee_ids: list[str]) -> dict:
+    """
+    Bangun data chart izin / sakit / alpha untuk bulan ini.
+    Return dict dengan keys: labels, izin, sakit, alpha
+    """
+    today       = today_wib()
+    month_start = today.replace(day=1)
+
+    logs = AttendanceLog.query.filter(
+        AttendanceLog.user_id.in_(employee_ids),
+        AttendanceLog.work_date >= month_start,
+        AttendanceLog.work_date <= today,
+    ).all()
+
+    by_date: dict[str, dict] = {}
+    for log in logs:
+        ds = log.work_date.isoformat()
+        if ds not in by_date:
+            by_date[ds] = {"izin": 0, "sakit": 0, "alpha": 0}
+        if log.status == "extra_off":
+            by_date[ds]["izin"] += 1
+        elif log.status == "sick":
+            by_date[ds]["sakit"] += 1
+        elif log.status == "absent":
+            by_date[ds]["alpha"] += 1
+
+    sorted_dates = sorted(by_date.keys())
+
+    total_hadir = sum(
+        1 for log in logs
+        if log.status in ("present", "late")
+    )
+
+    return {
+        "labels":      sorted_dates,
+        "izin":        [by_date[d]["izin"]  for d in sorted_dates],
+        "sakit":       [by_date[d]["sakit"] for d in sorted_dates],
+        "alpha":       [by_date[d]["alpha"] for d in sorted_dates],
+        "total_hadir": total_hadir,
+        "total_izin":  sum(by_date[d]["izin"]  for d in sorted_dates),
+        "total_sakit": sum(by_date[d]["sakit"] for d in sorted_dates),
+        "total_alpha": sum(by_date[d]["alpha"] for d in sorted_dates),
+    }
+
+
+def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
+                offices_to_check: list) -> dict:
+    """
+    Core check-in logic — dipakai oleh employee dan manager.
+    Kini shift-aware: simpan shift_id + shift_date ke AttendanceLog.
+    Returns (status_code: int, response_dict: dict).
+    """
+    now   = now_wib()
+    today = now.date()
+
+    # Resolve shift aktif user
+    shift      = get_user_shift(user, at=now)
+    shift_date = resolve_shift_date(shift, now) if shift else today
+
+    # Cek cutoff shift-aware
+    if is_past_cutoff_for_user(user, now=now):
+        cutoff_label = shift.cutoff_label if shift else "09:00"
+        return 403, {
+            "status":  "cutoff",
+            "message": _("Absensi sudah ditutup. Jam masuk adalah sebelum %(t)s WIB.",
+                         t=cutoff_label),
+        }
+
+    # Cek apakah belum waktunya check-in (terlalu awal — sebelum window shift)
+    if shift and not shift.is_checkin_allowed(now):
+        from datetime import timedelta as _td
+        open_time = (
+            datetime.combine(now.date(), shift.work_start) - _td(minutes=30)
+        ).strftime("%H:%M")
+        return 403, {
+            "status":  "too_early",
+            "message": _("Absensi belum dibuka. Check-in tersedia mulai %(t)s WIB.",
+                         t=open_time),
+        }
+
+    # Cari kantor dalam radius
+    office   = None
+    distance = None
+    nearest  = None
+
+    for o in offices_to_check:
+        d = haversine(lat, lng, float(o.latitude), float(o.longitude))
+        if nearest is None or d < nearest:
+            nearest = d
+        if d <= o.radius_meters:
+            office   = o
+            distance = d
+            break
+
+    if not office:
+        return 200, {
+            "status":  "outside",
+            "message": _("Anda di luar radius semua kantor. Jarak terdekat %(dist)s m.",
+                         dist=int(nearest or 0)),
+        }
+
+    # Sudah check-in untuk shift ini hari ini?
+    if shift:
+        existing_today = AttendanceLog.query.filter(
+            AttendanceLog.user_id    == user.id,
+            AttendanceLog.shift_id   == shift.id,
+            AttendanceLog.shift_date == shift_date,
+            AttendanceLog.check_in_at != None,  # noqa: E711
+        ).first()
+    else:
+        existing_today = AttendanceLog.query.filter(
+            AttendanceLog.user_id     == user.id,
+            AttendanceLog.work_date   == today,
+            AttendanceLog.check_in_at != None,  # noqa: E711
+        ).first()
+
+    if existing_today:
+        return 409, {"status": "error", "message": _("Anda sudah check-in hari ini.")}
+
+    # Cari log yang sudah ada (misal dibuat oleh sistem / absent)
+    if shift:
+        existing = AttendanceLog.query.filter_by(
+            user_id    = user.id,
+            shift_id   = shift.id,
+            shift_date = shift_date,
+            office_id  = office.id,
+        ).first()
+    else:
+        existing = AttendanceLog.query.filter_by(
+            user_id   = user.id,
+            work_date = today,
+            office_id = office.id,
+        ).first()
+
+    # Hitung keterlambatan — gunakan shift jika tersedia, fallback ke konfigurasi kantor
+    if shift:
+        if shift.is_late(now):
+            late_minutes = shift.late_minutes_for(now)
+            status       = "late"
+        else:
+            late_minutes = 0
+            status       = "present"
+    else:
+        work_start_dt = now.replace(
+            hour=office.work_start.hour,
+            minute=office.work_start.minute,
+            second=0, microsecond=0,
+        )
+        tolerance = timedelta(minutes=office.late_tolerance_minutes)
+        if now > work_start_dt + tolerance:
+            late_minutes = int((now - work_start_dt).total_seconds() / 60)
+            status       = "late"
+        else:
+            late_minutes = 0
+            status       = "present"
+
+    fields = dict(
+        check_in_at         = now,
+        check_in_lat        = lat,
+        check_in_lng        = lng,
+        gps_accuracy_meters = accuracy,
+        distance_meters     = round(distance, 2),
+        status              = status,
+        late_minutes        = late_minutes,
+        source              = "gps",
+    )
+
+    if existing:
+        for k, v in fields.items():
+            setattr(existing, k, v)
+        log = existing
+    else:
+        log = AttendanceLog(
+            user_id    = user.id,
+            office_id  = office.id,
+            shift_id   = shift.id if shift else None,
+            work_date  = shift_date,
+            shift_date = shift_date,
+            **fields,
+        )
+        db.session.add(log)
+
+    write_audit("attendance.checkin", table="attendance_logs", record_id=log.id,
+                new_data={"status": status, "late_minutes": late_minutes,
+                          "shift_type": shift.shift_type if shift else None})
+    db.session.commit()
+
+    msg = (
+        _("Check-in berhasil. Terlambat %(menit)s menit.", menit=late_minutes)
+        if late_minutes else _("Check-in berhasil.")
+    )
+
+    return 200, {
+        "status":        "ok",
+        "attend_status": status,
+        "late_minutes":  late_minutes,
+        "check_in_at":   now.strftime("%H:%M"),
+        "message":       msg,
+    }
+
+
+def _do_checkout(user: User, lat: float, lng: float) -> tuple[int, dict]:
+    """Core check-out logic dipakai oleh employee dan manager."""
+    today = today_wib()
+    now   = now_wib()
+
+    # Cari log check-in aktif — cek berdasarkan shift jika memungkinkan
+    shift = get_user_shift(user, at=now)
+    if shift:
+        shift_date = resolve_shift_date(shift, now)
+        log = AttendanceLog.query.filter(
+            AttendanceLog.user_id      == user.id,
+            AttendanceLog.shift_id     == shift.id,
+            AttendanceLog.shift_date   == shift_date,
+            AttendanceLog.check_in_at  != None,   # noqa: E711
+            AttendanceLog.check_out_at == None,   # noqa: E711
+        ).first()
+    else:
+        log = AttendanceLog.query.filter(
+            AttendanceLog.user_id      == user.id,
+            AttendanceLog.work_date    == today,
+            AttendanceLog.check_in_at  != None,   # noqa: E711
+            AttendanceLog.check_out_at == None,   # noqa: E711
+        ).first()
+
+    if not log:
+        # Cek sudah check-out?
+        if shift:
+            already_out = AttendanceLog.query.filter(
+                AttendanceLog.user_id      == user.id,
+                AttendanceLog.shift_id     == shift.id,
+                AttendanceLog.shift_date   == resolve_shift_date(shift, now),
+                AttendanceLog.check_out_at != None,  # noqa: E711
+            ).first()
+        else:
+            already_out = AttendanceLog.query.filter(
+                AttendanceLog.user_id      == user.id,
+                AttendanceLog.work_date    == today,
+                AttendanceLog.check_out_at != None,  # noqa: E711
+            ).first()
+
+        if already_out:
+            return 409, {"status": "error", "message": _("Anda sudah check-out hari ini.")}
+        return 400, {"status": "error", "message": _("Anda belum check-in hari ini.")}
+
+    check_in_naive  = log.check_in_at.replace(tzinfo=None) if log.check_in_at.tzinfo else log.check_in_at
+    now_naive       = now.replace(tzinfo=None)
+    working_minutes = max(0, int((now_naive - check_in_naive).total_seconds() / 60))
+
+    log.check_out_at    = now_naive
+    log.check_out_lat   = lat
+    log.check_out_lng   = lng
+    log.working_minutes = working_minutes
+
+    write_audit("attendance.checkout", table="attendance_logs", record_id=log.id,
+                new_data={"check_out_at": now_naive.isoformat(), "working_minutes": working_minutes})
+    db.session.commit()
+
+    hours, mins = divmod(working_minutes, 60)
+    return 200, {
+        "status":          "ok",
+        "check_out_at":    now_naive.strftime("%H:%M"),
+        "working_minutes": working_minutes,
+        "message":         _("Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm.",
+                              jam=hours, menit=mins),
+    }
 
 
 # =============================================================================
@@ -173,16 +654,26 @@ def login_post():
     if not email or not password:
         return jsonify({"message": _("Email dan kata sandi wajib diisi.")}), 401
 
-    remember = bool(data.get("remember", False))
     user = User.query.filter_by(email=email, deleted_at=None).first()
-    if not user or not check_password_hash(user.password_hash, password):
+    if not user or not user.password_hash or "$" not in user.password_hash:
+        return jsonify({"message": _("Email atau kata sandi salah.")}), 401
+
+    try:
+        pw_match = check_password_hash(user.password_hash, password)
+    except ValueError:
+        pw_match = False
+
+    if not pw_match:
         return jsonify({"message": _("Email atau kata sandi salah.")}), 401
     if not user.is_active:
         return jsonify({"message": _("Akun Anda dinonaktifkan. Hubungi manajer.")}), 401
+
+    remember = bool(data.get("remember", False))
     login_user(user, remember=remember)
     user.last_login_at = now_wib()
     write_audit("auth.login", table="users", record_id=user.id)
     db.session.commit()
+
     next_url  = request.args.get("next", "")
     safe_next = next_url if (next_url and next_url.startswith("/")) else None
     return jsonify({"redirect": safe_next or _home_url(user.role)})
@@ -201,28 +692,6 @@ def forgot_password():
     return render_template("auth/login.html")
 
 
-def _home_url(role: str) -> str:
-    destinations = {
-        ROLE_EMPLOYEE:  url_for("employee.dashboard"),
-        ROLE_MANAGER:   url_for("manager.dashboard"),
-        ROLE_EXECUTIVE: url_for("executive.dashboard"),
-    }
-    return destinations.get(role, url_for("auth.login"))
-
-
-def _redirect_home():
-    return redirect(_home_url(current_user.role))
-
-
-def _home_url_mock(role: str) -> str:
-    destinations = {
-        ROLE_EMPLOYEE:  "/employee/dashboard",
-        ROLE_MANAGER:   "/manager/dashboard",
-        ROLE_EXECUTIVE: "/executive/dashboard",
-    }
-    return destinations.get(role, "/auth/login")
-
-
 # =============================================================================
 #  Blueprint: employee
 # =============================================================================
@@ -237,27 +706,22 @@ def dashboard():
     today = today_wib()
 
     user_office_rows = UserOffice.query.filter_by(user_id=current_user.id).all()
-    offices = [uo.office for uo in user_office_rows]
+    offices    = [uo.office for uo in user_office_rows]
     primary_uo = next((uo for uo in user_office_rows if uo.is_primary), None)
-    office = primary_uo.office if primary_uo else (offices[0] if offices else None)
+    office     = primary_uo.office if primary_uo else (offices[0] if offices else None)
 
-    today_log = AttendanceLog.query.filter(
-        AttendanceLog.user_id   == current_user.id,
-        AttendanceLog.work_date == today,
-    ).order_by(AttendanceLog.check_in_at.desc()).first() if offices else None
+    checkin_ctx = _build_checkin_status(current_user)
 
     month_start = today.replace(day=1)
-    logs_month = AttendanceLog.query.filter(
+    logs_month  = AttendanceLog.query.filter(
         AttendanceLog.user_id   == current_user.id,
         AttendanceLog.work_date >= month_start,
         AttendanceLog.work_date <= today,
     ).all()
-
     month_stats = _summarize_logs(logs_month)
 
     pending_leave = LeaveRequest.query.filter_by(
-        user_id = current_user.id,
-        status  = "pending",
+        user_id=current_user.id, status="pending"
     ).first()
 
     return render_template(
@@ -266,9 +730,9 @@ def dashboard():
         today_label   = today_label(),
         office        = office,
         offices       = offices,
-        today_log     = today_log,
         month_stats   = month_stats,
         pending_leave = bool(pending_leave),
+        **checkin_ctx,
     )
 
 
@@ -283,97 +747,13 @@ def checkin():
     if lat is None or lng is None:
         return jsonify({"status": "error", "message": _("Koordinat GPS tidak diterima.")}), 400
 
-    today = today_wib()
-    now   = now_wib()
-
     user_offices = UserOffice.query.filter_by(user_id=current_user.id).all()
     if not user_offices:
         return jsonify({"status": "error", "message": _("Anda belum di-assign ke kantor.")}), 400
 
-    office = None
-    distance = None
-    nearest_distance = None
-
-    for uo in user_offices:
-        d = haversine(lat, lng, float(uo.office.latitude), float(uo.office.longitude))
-        if nearest_distance is None or d < nearest_distance:
-            nearest_distance = d
-        if d <= uo.office.radius_meters:
-            office = uo.office
-            distance = d
-            break
-
-    if not office:
-        return jsonify({
-            "status":  "outside",
-            "message": _("Anda di luar radius semua kantor. Jarak terdekat %(dist)s m.", dist=int(nearest_distance)),
-        }), 200
-
-    existing_today = AttendanceLog.query.filter(
-        AttendanceLog.user_id     == current_user.id,
-        AttendanceLog.work_date   == today,
-        AttendanceLog.check_in_at != None,
-    ).first()
-    if existing_today:
-        return jsonify({"status": "error", "message": _("Anda sudah check-in hari ini.")}), 409
-
-    existing = AttendanceLog.query.filter_by(
-        user_id=current_user.id, work_date=today, office_id=office.id
-    ).first()
-
-    work_start_dt = now.replace(
-        hour=office.work_start.hour, minute=office.work_start.minute, second=0, microsecond=0
-    )
-    tolerance = timedelta(minutes=office.late_tolerance_minutes)
-    if now > work_start_dt + tolerance:
-        late_minutes = int((now - work_start_dt).total_seconds() / 60)
-        status = "late"
-    else:
-        late_minutes = 0
-        status = "present"
-
-    if existing:
-        existing.check_in_at      = now
-        existing.check_in_lat     = lat
-        existing.check_in_lng     = lng
-        existing.gps_accuracy_meters = data.get("accuracy")
-        existing.distance_meters  = round(distance, 2)
-        existing.status           = status
-        existing.late_minutes     = late_minutes
-        existing.source           = "gps"
-        log = existing
-    else:
-        log = AttendanceLog(
-            user_id              = current_user.id,
-            office_id            = office.id,
-            work_date            = today,
-            check_in_at          = now,
-            check_in_lat         = lat,
-            check_in_lng         = lng,
-            gps_accuracy_meters  = data.get("accuracy"),
-            distance_meters      = round(distance, 2),
-            status               = status,
-            late_minutes         = late_minutes,
-            source               = "gps",
-        )
-        db.session.add(log)
-
-    write_audit("attendance.checkin", table="attendance_logs", record_id=log.id,
-                new_data={"status": status, "late_minutes": late_minutes})
-    db.session.commit()
-
-    if late_minutes:
-        msg = _("Check-in berhasil. Terlambat %(menit)s menit.", menit=late_minutes)
-    else:
-        msg = _("Check-in berhasil.")
-
-    return jsonify({
-        "status":        "ok",
-        "attend_status": status,
-        "late_minutes":  late_minutes,
-        "check_in_at":   now.strftime("%H:%M"),
-        "message":       msg,
-    })
+    offices_to_check = [uo.office for uo in user_offices if uo.office and uo.office.is_active]
+    code, resp = _do_checkin(current_user, lat, lng, data.get("accuracy"), offices_to_check)
+    return jsonify(resp), code
 
 
 @employee_bp.route("/checkout", methods=["POST"])
@@ -387,51 +767,11 @@ def checkout():
     if lat is None or lng is None:
         return jsonify({"status": "error", "message": _("Koordinat GPS tidak diterima.")}), 400
 
-    today = today_wib()
-    now   = now_wib()
-
     if not UserOffice.query.filter_by(user_id=current_user.id).first():
         return jsonify({"status": "error", "message": _("Anda belum di-assign ke kantor.")}), 400
 
-    log = AttendanceLog.query.filter(
-        AttendanceLog.user_id      == current_user.id,
-        AttendanceLog.work_date    == today,
-        AttendanceLog.check_in_at  != None,
-        AttendanceLog.check_out_at == None,
-    ).first()
-
-    if not log:
-        already_out = AttendanceLog.query.filter(
-            AttendanceLog.user_id    == current_user.id,
-            AttendanceLog.work_date  == today,
-            AttendanceLog.check_out_at != None,
-        ).first()
-        if already_out:
-            return jsonify({"status": "error", "message": _("Anda sudah check-out hari ini.")}), 409
-        return jsonify({"status": "error", "message": _("Anda belum check-in hari ini.")}), 400
-
-    # MySQL menyimpan DATETIME tanpa timezone (naive). Pastikan keduanya naive
-    # sebelum dikurangi agar tidak crash "can't subtract offset-naive and offset-aware".
-    check_in_naive = log.check_in_at.replace(tzinfo=None) if log.check_in_at.tzinfo else log.check_in_at
-    now_naive      = now.replace(tzinfo=None)
-    working_minutes = max(0, int((now_naive - check_in_naive).total_seconds() / 60))
-
-    log.check_out_at     = now_naive
-    log.check_out_lat    = lat
-    log.check_out_lng    = lng
-    log.working_minutes  = working_minutes
-
-    write_audit("attendance.checkout", table="attendance_logs", record_id=log.id,
-                new_data={"check_out_at": now_naive.isoformat(), "working_minutes": working_minutes})
-    db.session.commit()
-
-    hours, mins = divmod(working_minutes, 60)
-    return jsonify({
-        "status":          "ok",
-        "check_out_at":    now_naive.strftime("%H:%M"),
-        "working_minutes": working_minutes,
-        "message":         _("Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm.", jam=hours, menit=mins),
-    })
+    code, resp = _do_checkout(current_user, lat, lng)
+    return jsonify(resp), code
 
 
 @employee_bp.route("/history")
@@ -450,10 +790,10 @@ def history():
         month = now.month
 
     month_start = date(year, month, 1)
-    if month == 12:
-        month_end = date(year + 1, 1, 1) - timedelta(days=1)
-    else:
-        month_end = date(year, month + 1, 1) - timedelta(days=1)
+    month_end   = (
+        date(year, month + 1, 1) - timedelta(days=1)
+        if month < 12 else date(year + 1, 1, 1) - timedelta(days=1)
+    )
 
     logs = (
         AttendanceLog.query
@@ -466,17 +806,14 @@ def history():
         .all()
     )
 
-    month_stats = _summarize_logs(logs)
-    available_months = _last_n_months(12)
-
     return render_template(
         "employee/history.html",
         logs             = logs,
-        month_stats      = month_stats,
+        month_stats      = _summarize_logs(logs),
         selected_year    = year,
         selected_month   = month,
         month_label      = f"{MONTHS_ID[month]} {year}",
-        available_months = available_months,
+        available_months = _last_n_months(12),
         today_label      = today_label(),
     )
 
@@ -493,8 +830,10 @@ def history_data():
         month = today_wib().month
 
     month_start = date(year, month, 1)
-    month_end   = (date(year, month + 1, 1) - timedelta(days=1)
-                   if month < 12 else date(year + 1, 1, 1) - timedelta(days=1))
+    month_end   = (
+        date(year, month + 1, 1) - timedelta(days=1)
+        if month < 12 else date(year + 1, 1, 1) - timedelta(days=1)
+    )
 
     logs = (
         AttendanceLog.query
@@ -507,11 +846,12 @@ def history_data():
         .all()
     )
 
-    records = []
-    for log in logs:
-        records.append({
+    records = [
+        {
             "id":              log.id,
             "work_date":       log.work_date.isoformat(),
+            "shift_type":      log.shift.shift_type if log.shift else None,
+            "shift_label":     log.shift.type_label if log.shift else None,
             "status":          log.status,
             "check_in_at":     log.check_in_at.strftime("%H:%M")  if log.check_in_at  else None,
             "check_out_at":    log.check_out_at.strftime("%H:%M") if log.check_out_at else None,
@@ -520,7 +860,9 @@ def history_data():
             "office":          log.office.name if log.office else None,
             "note":            log.flag_reason or None,
             "source":          log.source,
-        })
+        }
+        for log in logs
+    ]
 
     return jsonify({"records": records})
 
@@ -542,9 +884,9 @@ def leave():
 @login_required
 @role_required(ROLE_EMPLOYEE)
 def leave_submit():
-    data = request.get_json(silent=True) or {}
-
+    data       = request.get_json(silent=True) or {}
     leave_type = data.get("leave_type", "")
+
     if leave_type not in ("sick", "day_off", "extra_off"):
         return jsonify({"message": _("Jenis izin tidak valid.")}), 400
 
@@ -592,8 +934,7 @@ def leave_cancel(leave_id):
         id=leave_id, user_id=current_user.id, status="pending"
     ).first_or_404()
 
-    req.status     = "cancelled"
-    req.updated_at = now_wib()
+    req.status = "cancelled"
     write_audit("leave.cancel", table="leave_requests", record_id=req.id)
     db.session.commit()
 
@@ -604,20 +945,117 @@ def leave_cancel(leave_id):
 @login_required
 @role_required(ROLE_EMPLOYEE)
 def employee_offices_json():
-    """Return current user's assigned offices as fresh JSON (used by GPS.js)."""
     user_office_rows = UserOffice.query.filter_by(user_id=current_user.id).all()
-    offices = []
-    for uo in user_office_rows:
-        o = uo.office
-        if o and o.is_active:
-            offices.append({
-                "id":            str(o.id),
-                "name":          o.name,
-                "lat":           float(o.latitude),
-                "lng":           float(o.longitude),
-                "radius_meters": int(o.radius_meters),
-            })
+    offices = [
+        {
+            "id":            str(o.id),
+            "name":          o.name,
+            "lat":           float(o.latitude),
+            "lng":           float(o.longitude),
+            "radius_meters": int(o.radius_meters),
+        }
+        for uo in user_office_rows
+        if (o := uo.office) and o.is_active
+    ]
     return jsonify({"offices": offices})
+
+
+# =============================================================================
+#  Employee — Rekening Bank / E-Wallet
+# =============================================================================
+
+@employee_bp.route("/bank-accounts", methods=["GET"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def bank_accounts():
+    accounts = (
+        BankAccount.query
+        .filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(BankAccount.is_primary.desc(), BankAccount.created_at.asc())
+        .all()
+    )
+    return render_template("employee/bank_accounts.html", accounts=accounts)
+
+
+@employee_bp.route("/bank-accounts", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def bank_account_add():
+    data           = request.get_json(silent=True) or {}
+    account_type   = data.get("account_type", "bank")
+    account_number = (data.get("account_number") or "").strip()
+    account_name   = (data.get("account_name")   or "").strip()
+
+    if not account_number or not account_name:
+        return jsonify({"message": "Nomor rekening dan nama wajib diisi."}), 400
+
+    VALID_TYPES = ("bank", "gopay", "ovo", "dana", "shopepay", "bsi_mobile", "other_ewallet")
+    if account_type not in VALID_TYPES:
+        return jsonify({"message": "Jenis akun tidak valid."}), 400
+
+    existing_count = BankAccount.query.filter_by(user_id=current_user.id, deleted_at=None).count()
+    if existing_count >= 5:
+        return jsonify({"message": "Maksimal 5 rekening/e-wallet per karyawan."}), 400
+
+    account = BankAccount(
+        user_id        = current_user.id,
+        account_type   = account_type,
+        bank_name      = (data.get("bank_name")   or "").strip() or None,
+        bank_branch    = (data.get("bank_branch")  or "").strip() or None,
+        account_number = account_number,
+        account_name   = account_name,
+        is_primary     = existing_count == 0,
+        notes          = (data.get("notes") or "").strip() or None,
+    )
+    db.session.add(account)
+    write_audit("bank_account.add", table="bank_accounts", record_id=account.id,
+                new_data={"type": account_type, "bank": account.bank_name})
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": "Rekening berhasil ditambahkan."})
+
+
+@employee_bp.route("/bank-accounts/<account_id>/set-primary", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def bank_account_set_primary(account_id):
+    account = BankAccount.query.filter_by(
+        id=account_id, user_id=current_user.id, deleted_at=None
+    ).first_or_404()
+
+    BankAccount.query.filter_by(user_id=current_user.id, deleted_at=None).update({"is_primary": False})
+    account.is_primary = True
+    write_audit("bank_account.set_primary", table="bank_accounts", record_id=account.id)
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": "Rekening utama berhasil diubah."})
+
+
+@employee_bp.route("/bank-accounts/<account_id>/delete", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def bank_account_delete(account_id):
+    account = BankAccount.query.filter_by(
+        id=account_id, user_id=current_user.id, deleted_at=None
+    ).first_or_404()
+
+    if account.is_verified:
+        return jsonify({"message": "Rekening yang sudah diverifikasi tidak bisa dihapus."}), 400
+
+    account.deleted_at = now_wib()
+    if account.is_primary:
+        lain = BankAccount.query.filter(
+            BankAccount.user_id    == current_user.id,
+            BankAccount.id         != account_id,
+            BankAccount.deleted_at.is_(None),
+        ).first()
+        if lain:
+            lain.is_primary = True
+
+    write_audit("bank_account.delete", table="bank_accounts", record_id=account.id)
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": "Rekening berhasil dihapus."})
 
 
 # =============================================================================
@@ -634,21 +1072,16 @@ def dashboard():
     today = today_wib()
 
     mgr_office_rows = UserOffice.query.filter_by(user_id=current_user.id).all()
-    offices = [uo.office for uo in mgr_office_rows]
+    offices    = [uo.office for uo in mgr_office_rows]
     primary_uo = next((uo for uo in mgr_office_rows if uo.is_primary), None)
-    office = primary_uo.office if primary_uo else (offices[0] if offices else None)
+    office     = primary_uo.office if primary_uo else (offices[0] if offices else None)
 
-    today_log = AttendanceLog.query.filter(
-        AttendanceLog.user_id   == current_user.id,
-        AttendanceLog.work_date == today,
-    ).order_by(AttendanceLog.check_in_at.desc()).first() if offices else None
+    checkin_ctx = _build_checkin_status(current_user)
 
-    employees = User.query.filter_by(
-        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
-    ).all()
+    employees    = User.query.filter_by(role=ROLE_EMPLOYEE, is_active=True, deleted_at=None).all()
     employee_ids = [e.id for e in employees]
 
-    logs_today = AttendanceLog.query.filter(
+    logs_today  = AttendanceLog.query.filter(
         AttendanceLog.user_id.in_(employee_ids),
         AttendanceLog.work_date == today,
     ).all()
@@ -667,24 +1100,25 @@ def dashboard():
     today_attendance = []
     for emp in employees:
         emp_office = primary_offices.get(str(emp.id))
-        if filter_office_id:
-            if not emp_office or str(emp_office.id) != filter_office_id:
-                continue
+        if filter_office_id and (not emp_office or str(emp_office.id) != filter_office_id):
+            continue
         log = logs_by_uid.get(str(emp.id))
         today_attendance.append({
             "name":       emp.full_name,
             "department": emp.department or "—",
             "office":     emp_office.name if emp_office else "—",
             "status":     log.status if log else "absent",
-            "check_in":   log.check_in_at.strftime("%H:%M") if log and log.check_in_at else None,
+            "check_in":   log.check_in_at.strftime("%H:%M")  if log and log.check_in_at  else None,
             "check_out":  log.check_out_at.strftime("%H:%M") if log and log.check_out_at else None,
         })
 
     team_stats = {
         "total":   len(today_attendance),
-        "present": sum(1 for r in today_attendance if r["status"] == "present"),
+        "present": sum(1 for r in today_attendance if r["status"] in ("present", "late")),
         "late":    sum(1 for r in today_attendance if r["status"] == "late"),
         "absent":  sum(1 for r in today_attendance if r["status"] == "absent"),
+        "izin":    sum(1 for r in today_attendance if r["status"] == "extra_off"),
+        "sakit":   sum(1 for r in today_attendance if r["status"] == "sick"),
     }
 
     pending_leave_objs = (
@@ -707,39 +1141,86 @@ def dashboard():
         for leave in pending_leave_objs
     ]
 
+    chart_data = _build_monthly_chart_data(employee_ids)
+
+    notifications = (
+        Notification.query
+        .filter_by(user_id=current_user.id, is_read=False)
+        .order_by(Notification.created_at.desc())
+        .limit(5)
+        .all()
+    )
+
     all_offices = Office.query.filter_by(is_active=True).all()
 
     return render_template(
         "manager/dashboard.html",
-        greeting          = greeting_now(),
-        today_label       = today_label(),
-        office            = office,
-        offices           = offices,
-        today_log         = today_log,
-        team_stats        = team_stats,
-        today_attendance  = today_attendance,
-        pending_leaves    = pending_leaves,
-        all_offices       = all_offices,
-        filter_office_id  = filter_office_id,
+        greeting         = greeting_now(),
+        today_label      = today_label(),
+        office           = office,
+        offices          = offices,
+        team_stats       = team_stats,
+        today_attendance = today_attendance,
+        pending_leaves   = pending_leaves,
+        all_offices      = all_offices,
+        filter_office_id = filter_office_id,
+        chart_data       = chart_data,
+        notifications    = notifications,
+        **checkin_ctx,
     )
 
+
+@manager_bp.route("/checkin", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def manager_checkin():
+    data = request.get_json(silent=True) or {}
+    lat  = data.get("lat")
+    lng  = data.get("lng")
+
+    if lat is None or lng is None:
+        return jsonify({"status": "error", "message": _("Koordinat GPS tidak diterima.")}), 400
+
+    all_active_offices = Office.query.filter_by(is_active=True).all()
+    if not all_active_offices:
+        return jsonify({"status": "error", "message": _("Belum ada kantor aktif yang terdaftar.")}), 400
+
+    code, resp = _do_checkin(current_user, lat, lng, data.get("accuracy"), all_active_offices)
+    return jsonify(resp), code
+
+
+@manager_bp.route("/checkout", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def manager_checkout():
+    data = request.get_json(silent=True) or {}
+    lat  = data.get("lat")
+    lng  = data.get("lng")
+
+    if lat is None or lng is None:
+        return jsonify({"status": "error", "message": _("Koordinat GPS tidak diterima.")}), 400
+
+    code, resp = _do_checkout(current_user, lat, lng)
+    return jsonify(resp), code
+
+
+# =============================================================================
+#  Manager — Employees
+# =============================================================================
 
 @manager_bp.route("/employees")
 @login_required
 @role_required(ROLE_MANAGER)
 def employees():
-    q = request.args.get("q", "").strip()
-    query = User.query.filter(
-        User.deleted_at == None,  # noqa: E711
-        User.role == ROLE_EMPLOYEE,
-    )
+    q     = request.args.get("q", "").strip()
+    query = User.query.filter(User.deleted_at == None, User.role == ROLE_EMPLOYEE)   # noqa: E711
     if q:
         query = query.filter(
             (User.full_name.ilike(f"%{q}%")) |
             (User.email.ilike(f"%{q}%")) |
             (User.department.ilike(f"%{q}%"))
         )
-    users = query.order_by(User.full_name).all()
+    users       = query.order_by(User.full_name).all()
     all_offices = Office.query.filter_by(is_active=True).all()
 
     return render_template(
@@ -754,12 +1235,11 @@ def employees():
 @login_required
 @role_required(ROLE_MANAGER)
 def employee_create():
-    data = request.get_json(silent=True) or {}
-
+    data     = request.get_json(silent=True) or {}
     required = ["full_name", "email", "password", "office_id"]
     missing  = [k for k in required if not data.get(k)]
     if missing:
-        return jsonify({"message": _("Field wajib: %(fields)s", fields=', '.join(missing))}), 400
+        return jsonify({"message": _("Field wajib: %(fields)s", fields=", ".join(missing))}), 400
 
     email = data["email"].strip().lower()
     if User.query.filter_by(email=email).first():
@@ -768,6 +1248,10 @@ def employee_create():
     primary_office = Office.query.get(data["office_id"])
     if not primary_office:
         return jsonify({"message": _("Kantor tidak ditemukan.")}), 400
+
+    pico_username = (data.get("pico_username") or "").strip()
+    if pico_username and PicoAccount.query.filter_by(pico_username=pico_username).first():
+        return jsonify({"message": _("Username Pico '%(u)s' sudah terdaftar.", u=pico_username)}), 409
 
     user = User(
         full_name     = data["full_name"].strip(),
@@ -781,22 +1265,39 @@ def employee_create():
     db.session.add(user)
     db.session.flush()
 
-    all_active_offices = Office.query.filter_by(is_active=True).all()
-    for off in all_active_offices:
-        uo = UserOffice(
+    for off in Office.query.filter_by(is_active=True).all():
+        db.session.add(UserOffice(
             user_id     = user.id,
             office_id   = off.id,
             is_primary  = (off.id == primary_office.id),
             assigned_by = current_user.id,
-        )
-        db.session.add(uo)
+        ))
+
+    if pico_username:
+        def _to_decimal(val):
+            if val in (None, ""):
+                return None
+            try:
+                return float(val)
+            except (ValueError, TypeError):
+                return None
+
+        db.session.add(PicoAccount(
+            pico_username = pico_username,
+            call_name     = (data.get("pico_call_name") or "").strip() or None,
+            user_id       = user.id,
+            gender        = data.get("pico_gender") or None,
+            height_cm     = _to_decimal(data.get("pico_height_cm")),
+            arm_length_cm = _to_decimal(data.get("pico_arm_length_cm")),
+            leg_length_cm = _to_decimal(data.get("pico_leg_length_cm")),
+            status        = "active",
+        ))
 
     write_audit("user.create", table="users", record_id=user.id,
-                new_data={"email": email, "role": ROLE_EMPLOYEE,
-                          "offices_assigned": len(all_active_offices)})
+                new_data={"email": email, "role": ROLE_EMPLOYEE})
     db.session.commit()
 
-    return jsonify({"status": "ok", "message": _("Karyawan %(name)s berhasil ditambahkan.", name=user.full_name)})
+    return jsonify({"status": "ok", "message": _("Karyawan %(name)s berhasil ditambahkan.", name=user.full_name), "user_id": user.id})
 
 
 @manager_bp.route("/employees/<user_id>", methods=["PUT"])
@@ -806,8 +1307,7 @@ def employee_update(user_id):
     user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
     data = request.get_json(silent=True) or {}
 
-    old = {"full_name": user.full_name, "department": user.department,
-           "phone": user.phone, "is_active": user.is_active}
+    old = {"full_name": user.full_name, "department": user.department, "is_active": user.is_active}
 
     if "full_name"  in data: user.full_name  = data["full_name"].strip()
     if "department" in data: user.department = data["department"].strip() or None
@@ -836,8 +1336,8 @@ def employee_delete(user_id):
 @login_required
 @role_required(ROLE_MANAGER)
 def employee_reset_password(user_id):
-    user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
-    data = request.get_json(silent=True) or {}
+    user   = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
+    data   = request.get_json(silent=True) or {}
     new_pw = data.get("new_password", "").strip()
 
     if len(new_pw) < 6:
@@ -850,6 +1350,960 @@ def employee_reset_password(user_id):
     return jsonify({"status": "ok", "message": _("Password berhasil direset.")})
 
 
+@manager_bp.route("/employees/<user_id>/detail")
+@login_required
+@role_required(ROLE_MANAGER)
+def employee_detail(user_id):
+    user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
+
+    uo = UserOffice.query.filter_by(user_id=user.id, is_primary=True).first()
+    primary_office = {"id": uo.office.id, "name": uo.office.name} if (uo and uo.office) else None
+
+    # Info shift aktif
+    shift = get_user_shift(user)
+    shift_info = {
+        "id":         shift.id,
+        "name":       shift.name,
+        "type":       shift.shift_type,
+        "type_label": shift.type_label,
+        "time_range": shift.time_range_label,
+        "cutoff":     shift.cutoff_label,
+        "color_hex":  shift.color_hex,
+    } if shift else None
+
+    pa = user.pico_account
+    pico_data = None
+    if pa and pa.deleted_at is None:
+        pico_data = {
+            "id":            pa.id,
+            "pico_username": pa.pico_username,
+            "call_name":     pa.call_name,
+            "gender":        pa.gender,
+            "gender_label":  pa.gender_label,
+            "height_cm":     float(pa.height_cm)     if pa.height_cm     else None,
+            "arm_length_cm": float(pa.arm_length_cm) if pa.arm_length_cm else None,
+            "leg_length_cm": float(pa.leg_length_cm) if pa.leg_length_cm else None,
+            "status":        pa.status,
+            "status_label":  pa.status_label,
+            "current_pico":  pa.current_pico.pico_number if pa.current_pico else None,
+        }
+
+    bank_accounts = [
+        {
+            "id":             ba.id,
+            "account_type":   ba.account_type,
+            "type_label":     ba.type_label,
+            "bank_name":      ba.bank_name,
+            "account_number": ba.account_number,
+            "account_name":   ba.account_name,
+            "is_primary":     ba.is_primary,
+            "is_verified":    ba.is_verified,
+            "masked_number":  ba.masked_number,
+        }
+        for ba in user.bank_accounts.filter_by(deleted_at=None)
+            .order_by(BankAccount.is_primary.desc(), BankAccount.created_at.asc())
+            .all()
+    ]
+
+    return jsonify({
+        "user": {
+            "id":            user.id,
+            "full_name":     user.full_name,
+            "email":         user.email,
+            "employee_code": user.employee_code,
+            "department":    user.department,
+            "phone":         user.phone,
+            "role":          user.role,
+            "is_active":     user.is_active,
+            "last_login_at": user.last_login_at.strftime("%d %b %Y %H:%M") if user.last_login_at else None,
+            "created_at":    user.created_at.strftime("%d %b %Y") if user.created_at else None,
+            "primary_office": primary_office,
+        },
+        "active_shift":  shift_info,
+        "pico_account":  pico_data,
+        "bank_accounts": bank_accounts,
+    })
+
+
+@manager_bp.route("/employees/<user_id>/pico", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def employee_pico_update(user_id):
+    user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
+    data = request.get_json(silent=True) or {}
+
+    def _to_decimal(val):
+        if val in (None, ""):
+            return None
+        try:
+            v = float(val)
+            return v if v > 0 else None
+        except (ValueError, TypeError):
+            return None
+
+    pico_username = (data.get("pico_username") or "").strip()
+    if not pico_username:
+        return jsonify({"message": _("Username Pico wajib diisi.")}), 400
+
+    gender = data.get("gender") or None
+    if gender and gender not in ("male", "female", "other"):
+        gender = None
+
+    status = data.get("status", "active")
+    if status not in ("active", "inactive", "resigned"):
+        status = "active"
+
+    pa = user.pico_account
+
+    if pa is None or pa.deleted_at is not None:
+        if PicoAccount.query.filter_by(pico_username=pico_username).first():
+            return jsonify({"message": _("Username Pico '%(u)s' sudah terdaftar.", u=pico_username)}), 409
+        pa = PicoAccount(
+            pico_username = pico_username,
+            call_name     = (data.get("call_name") or "").strip() or None,
+            user_id       = user.id,
+            gender        = gender,
+            height_cm     = _to_decimal(data.get("height_cm")),
+            arm_length_cm = _to_decimal(data.get("arm_length_cm")),
+            leg_length_cm = _to_decimal(data.get("leg_length_cm")),
+            notes         = (data.get("notes") or "").strip() or None,
+            status        = status,
+        )
+        db.session.add(pa)
+        write_audit("pico_account.create", table="pico_accounts", record_id=pa.id,
+                    new_data={"pico_username": pico_username, "user_id": user.id})
+        db.session.commit()
+        return jsonify({"status": "ok", "message": _("Akun Pico berhasil dibuat.")})
+
+    old = {"pico_username": pa.pico_username, "status": pa.status}
+
+    if pico_username != pa.pico_username:
+        conflict = PicoAccount.query.filter(
+            PicoAccount.pico_username == pico_username,
+            PicoAccount.id            != pa.id,
+        ).first()
+        if conflict:
+            return jsonify({"message": _("Username Pico '%(u)s' sudah dipakai akun lain.", u=pico_username)}), 409
+        pa.pico_username = pico_username
+
+    if "call_name"     in data: pa.call_name     = (data["call_name"] or "").strip() or None
+    if "gender"        in data: pa.gender         = gender
+    if "height_cm"     in data: pa.height_cm      = _to_decimal(data["height_cm"])
+    if "arm_length_cm" in data: pa.arm_length_cm  = _to_decimal(data["arm_length_cm"])
+    if "leg_length_cm" in data: pa.leg_length_cm  = _to_decimal(data["leg_length_cm"])
+    if "status"        in data: pa.status          = status
+    if "notes"         in data: pa.notes           = (data["notes"] or "").strip() or None
+
+    write_audit("pico_account.update", table="pico_accounts", record_id=pa.id,
+                old_data=old, new_data={"pico_username": pa.pico_username, "status": pa.status})
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Data Pico berhasil diperbarui.")})
+
+
+# =============================================================================
+#  Manager — Shift Assignment
+# =============================================================================
+
+@manager_bp.route("/employees/<user_id>/shift", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def employee_shift_update(user_id):
+    """
+    Assign atau ganti shift untuk karyawan.
+    Body JSON: { "shift_id": "<uuid>" }
+    shift_id = null → hapus assignment shift (fallback ke management)
+    """
+    user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
+    data = request.get_json(silent=True) or {}
+
+    shift_id = (data.get("shift_id") or "").strip() or None
+
+    # Ambil WorkSchedule aktif
+    today    = today_wib()
+    schedule = WorkSchedule.query.filter(
+        WorkSchedule.user_id        == user.id,
+        WorkSchedule.effective_from <= today,
+        db.or_(
+            WorkSchedule.effective_until == None,   # noqa: E711
+            WorkSchedule.effective_until >= today,
+        ),
+    ).order_by(WorkSchedule.effective_from.desc()).first()
+
+    if not schedule:
+        return jsonify({"message": _("Karyawan belum memiliki jadwal kerja aktif.")}), 404
+
+    if shift_id:
+        shift = Shift.query.filter_by(id=shift_id, is_active=True).first()
+        if not shift:
+            return jsonify({"message": _("Shift tidak ditemukan atau tidak aktif.")}), 404
+        # Validasi office dihapus — perusahaan fleksibel antar gedung.
+
+    old_shift_id    = schedule.shift_id
+    schedule.shift_id = shift_id
+
+    write_audit("work_schedule.shift_update", table="work_schedules", record_id=schedule.id,
+                old_data={"shift_id": str(old_shift_id) if old_shift_id else None},
+                new_data={"shift_id": shift_id})
+    db.session.commit()
+
+    new_shift = get_user_shift(user)
+    return jsonify({
+        "status":  "ok",
+        "message": _("Shift %(name)s berhasil di-assign.", name=user.full_name),
+        "active_shift": {
+            "id":         new_shift.id,
+            "name":       new_shift.name,
+            "type_label": new_shift.type_label,
+            "time_range": new_shift.time_range_label,
+            "cutoff":     new_shift.cutoff_label,
+        } if new_shift else None,
+    })
+
+
+@manager_bp.route("/shifts")
+@login_required
+@role_required(ROLE_MANAGER)
+def shifts_list():
+    """Daftar semua shift aktif per kantor."""
+    office_id = request.args.get("office_id", "")
+    q = Shift.query.filter_by(is_active=True)
+    if office_id:
+        q = q.filter_by(office_id=office_id)
+
+    shifts = q.order_by(Shift.office_id, Shift.shift_type).all()
+    rows = [
+        {
+            "id":                     s.id,
+            "office_id":              s.office_id,
+            "office_name":            s.office.name if s.office else None,
+            "name":                   s.name,
+            "shift_type":             s.shift_type,
+            "type_label":             s.type_label,
+            "time_range":             s.time_range_label,
+            "cutoff":                 s.cutoff_label,
+            "late_tolerance_minutes": s.late_tolerance_minutes,
+            "crosses_midnight":       s.crosses_midnight,
+            "color_hex":              s.color_hex,
+        }
+        for s in shifts
+    ]
+    return jsonify({"shifts": rows})
+
+
+# =============================================================================
+#  Helper: Reschedule APScheduler dari data DB
+# =============================================================================
+
+def reschedule_absent_jobs(app) -> bool:
+    """
+    Reload semua auto-absent jobs di APScheduler berdasarkan cutoff_time
+    terbaru dari tabel `shifts`.
+
+    Dipanggil setiap kali manager menyimpan perubahan jam shift.
+    Mengembalikan True jika berhasil, False jika scheduler tidak tersedia.
+    """
+    try:
+        scheduler = app.extensions.get("apscheduler")
+        if scheduler is None:
+            app.logger.warning("[reschedule] APScheduler tidak ditemukan di app.extensions.")
+            return False
+
+        from apscheduler.triggers.cron import CronTrigger
+
+        # Ambil cutoff per shift_type — jika ada beberapa kantor, pakai yang paling awal
+        shift_cutoffs: dict[str, dtime] = {}
+        shifts = Shift.query.filter_by(is_active=True).all()
+        for s in shifts:
+            st = s.shift_type
+            if st not in shift_cutoffs or s.cutoff_time < shift_cutoffs[st]:
+                shift_cutoffs[st] = s.cutoff_time
+
+        job_map = {
+            "shift_1":    "auto_absent_shift_1",
+            "management": "auto_absent_management",
+            "shift_2":    "auto_absent_shift_2",
+        }
+
+        for shift_type, job_id in job_map.items():
+            cutoff = shift_cutoffs.get(shift_type)
+            if cutoff is None:
+                continue
+            job = scheduler.get_job(job_id)
+            if job is None:
+                app.logger.warning(f"[reschedule] Job '{job_id}' tidak ditemukan di scheduler.")
+                continue
+            scheduler.reschedule_job(job_id, trigger=CronTrigger(hour=cutoff.hour, minute=cutoff.minute))
+            app.logger.info(f"[reschedule] Job '{job_id}' → {cutoff.hour:02d}:{cutoff.minute:02d} WIB")
+
+        return True
+
+    except Exception as exc:
+        app.logger.error(f"[reschedule] Gagal memperbarui jadwal: {exc}")
+        return False
+
+
+# =============================================================================
+#  Manager — Shift Master (Konfigurasi jam shift)
+# =============================================================================
+
+@manager_bp.route("/shifts/master")
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_master():
+    """Halaman UI untuk mengelola konfigurasi jam shift (cutoff, toleransi, dll)."""
+    all_offices = Office.query.filter_by(is_active=True).order_by(Office.name).all()
+
+    all_shifts = Shift.query.filter_by(is_active=True)\
+                     .order_by(Shift.office_id, Shift.shift_type).all()
+
+    shifts_by_office: dict = {}
+    for s in all_shifts:
+        oid = str(s.office_id)
+        if oid not in shifts_by_office:
+            shifts_by_office[oid] = {
+                "office_id":   oid,
+                "office_name": s.office.name if s.office else "—",
+                "shifts":      [],
+            }
+        shifts_by_office[oid]["shifts"].append({
+            "id":                     str(s.id),
+            "name":                   s.name,
+            "shift_type":             s.shift_type,
+            "type_label":             s.type_label,
+            "work_start":             s.work_start.strftime("%H:%M") if s.work_start else "",
+            "work_end":               s.work_end.strftime("%H:%M")   if s.work_end   else "",
+            "cutoff_time":            s.cutoff_time.strftime("%H:%M") if s.cutoff_time else "",
+            "late_tolerance_minutes": s.late_tolerance_minutes,
+            "crosses_midnight":       s.crosses_midnight,
+            "color_hex":              s.color_hex or "#4f6ef7",
+            "is_active":              s.is_active,
+        })
+
+    # Status scheduler aktif (untuk ditampilkan di banner UI)
+    scheduler_info: dict = {}
+    try:
+        scheduler = current_app.extensions.get("apscheduler")
+        if scheduler:
+            for job_id in ("auto_absent_shift_1", "auto_absent_management", "auto_absent_shift_2"):
+                job = scheduler.get_job(job_id)
+                if job and job.next_run_time:
+                    fields = {f.name: f for f in job.trigger.fields}
+                    h = str(fields["hour"])
+                    m = str(fields["minute"]).zfill(2)
+                    scheduler_info[job_id] = f"{h}:{m}"
+    except Exception:
+        pass
+
+    return render_template(
+        "manager/shift_master.html",
+        all_offices      = all_offices,
+        shifts_by_office = list(shifts_by_office.values()),
+        scheduler_info   = scheduler_info,
+    )
+
+
+@manager_bp.route("/shifts/<shift_id>/detail")
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_detail(shift_id):
+    """JSON detail satu shift — untuk pre-fill form edit."""
+    s = Shift.query.filter_by(id=shift_id).first_or_404()
+    return jsonify({
+        "id":                     str(s.id),
+        "name":                   s.name,
+        "shift_type":             s.shift_type,
+        "type_label":             s.type_label,
+        "work_start":             s.work_start.strftime("%H:%M") if s.work_start else "",
+        "work_end":               s.work_end.strftime("%H:%M")   if s.work_end   else "",
+        "cutoff_time":            s.cutoff_time.strftime("%H:%M") if s.cutoff_time else "",
+        "late_tolerance_minutes": s.late_tolerance_minutes,
+        "crosses_midnight":       s.crosses_midnight,
+        "color_hex":              s.color_hex or "#4f6ef7",
+        "office_name":            s.office.name if s.office else "—",
+    })
+
+
+@manager_bp.route("/shifts/<shift_id>", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_update(shift_id):
+    """
+    Update konfigurasi shift + reschedule APScheduler otomatis.
+    Semua perubahan dicatat di AuditLog.
+    """
+    s    = Shift.query.filter_by(id=shift_id).first_or_404()
+    data = request.get_json(silent=True) or {}
+
+    errors = []
+
+    def _parse_time(val: str, field: str):
+        try:
+            parts = (val or "").strip().split(":")
+            return dtime(int(parts[0]), int(parts[1]))
+        except Exception:
+            errors.append(f"Format {field} tidak valid. Gunakan HH:MM.")
+            return None
+
+    work_start  = _parse_time(data.get("work_start",  ""), "Jam Mulai")
+    work_end    = _parse_time(data.get("work_end",    ""), "Jam Selesai")
+    cutoff_time = _parse_time(data.get("cutoff_time", ""), "Jam Cutoff")
+
+    name = (data.get("name") or "").strip()
+    if not name:
+        errors.append("Nama shift wajib diisi.")
+
+    try:
+        late_tol = int(data.get("late_tolerance_minutes", 15))
+        if not (0 <= late_tol <= 120):
+            errors.append("Toleransi harus antara 0–120 menit.")
+    except (ValueError, TypeError):
+        errors.append("Toleransi harus berupa angka.")
+        late_tol = 15
+
+    color_hex = (data.get("color_hex") or "#4f6ef7").strip()
+    if not (color_hex.startswith("#") and len(color_hex) in (4, 7)):
+        color_hex = "#4f6ef7"
+
+    crosses_midnight = bool(data.get("crosses_midnight", False))
+
+    if errors or not all([work_start, work_end, cutoff_time]):
+        return jsonify({"message": " | ".join(errors) or "Data tidak lengkap."}), 400
+
+    old_data = {
+        "name":                   s.name,
+        "work_start":             s.work_start.strftime("%H:%M") if s.work_start else None,
+        "work_end":               s.work_end.strftime("%H:%M")   if s.work_end   else None,
+        "cutoff_time":            s.cutoff_time.strftime("%H:%M") if s.cutoff_time else None,
+        "late_tolerance_minutes": s.late_tolerance_minutes,
+        "crosses_midnight":       s.crosses_midnight,
+        "color_hex":              s.color_hex,
+    }
+
+    s.name                   = name
+    s.work_start             = work_start
+    s.work_end               = work_end
+    s.cutoff_time            = cutoff_time
+    s.late_tolerance_minutes = late_tol
+    s.crosses_midnight       = crosses_midnight
+    s.color_hex              = color_hex
+
+    write_audit(
+        "shift.update",
+        table     = "shifts",
+        record_id = shift_id,
+        old_data  = old_data,
+        new_data  = {
+            "name": name, "work_start": work_start.strftime("%H:%M"),
+            "work_end": work_end.strftime("%H:%M"), "cutoff_time": cutoff_time.strftime("%H:%M"),
+            "late_tolerance_minutes": late_tol, "crosses_midnight": crosses_midnight,
+            "color_hex": color_hex,
+        },
+    )
+
+    db.session.commit()
+
+    rescheduled = reschedule_absent_jobs(current_app._get_current_object())
+
+    return jsonify({
+        "status":      "ok",
+        "message":     f"Shift '{name}' berhasil diperbarui.",
+        "rescheduled": rescheduled,
+        "new_cutoff":  cutoff_time.strftime("%H:%M"),
+    })
+
+
+# =============================================================================
+#  Manager — Shift Schedule (Jadwal Shift)
+# =============================================================================
+
+
+@manager_bp.route("/shift-schedule")
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_schedule():
+    """Halaman manajemen jadwal shift: rotasi 2 mingguan & tukar shift."""
+    today_date = today_wib()
+
+    employees = User.query.filter_by(
+        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
+    ).order_by(User.full_name).all()
+
+    emp_data = []
+    for emp in employees:
+        uo     = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
+        office = uo.office if uo else None
+        shift  = get_user_shift(emp)
+
+        # Schedule aktif
+        schedule = WorkSchedule.query.filter(
+            WorkSchedule.user_id        == emp.id,
+            WorkSchedule.effective_from <= today_date,
+            db.or_(
+                WorkSchedule.effective_until == None,   # noqa: E711
+                WorkSchedule.effective_until >= today_date,
+            ),
+        ).order_by(WorkSchedule.effective_from.desc()).first()
+
+        # Schedule berikutnya (masa depan)
+        upcoming = WorkSchedule.query.filter(
+            WorkSchedule.user_id        == emp.id,
+            WorkSchedule.effective_from >  today_date,
+        ).order_by(WorkSchedule.effective_from.asc()).first()
+
+        upcoming_shift = None
+        if upcoming and upcoming.shift_id:
+            upcoming_shift = Shift.query.filter_by(
+                id=upcoming.shift_id, is_active=True
+            ).first()
+
+        emp_data.append({
+            "id":          emp.id,
+            "full_name":   emp.full_name,
+            "initials":    emp.initials,
+            "department":  emp.department or "—",
+            "office_id":   str(office.id)   if office else None,
+            "office_name": office.name      if office else "—",
+            "schedule_id": str(schedule.id) if schedule else None,
+            # ISO strings untuk JavaScript
+            "eff_from":    schedule.effective_from.isoformat()  if schedule else None,
+            "eff_until":   schedule.effective_until.isoformat() if (schedule and schedule.effective_until) else None,
+            # Label berbahasa Indonesia untuk tampilan tabel
+            "eff_from_label":  format_date_id(schedule.effective_from)  if schedule else None,
+            "eff_until_label": format_date_id(schedule.effective_until) if (schedule and schedule.effective_until) else None,
+            "shift": {
+                "id":         str(shift.id),
+                "type":       shift.shift_type,
+                "type_label": shift.type_label,
+                "time_range": shift.time_range_label,
+                "color_hex":  shift.color_hex or "#4f6ef7",
+            } if shift else None,
+            "upcoming": {
+                "eff_from_label": format_date_id(upcoming.effective_from),
+                "eff_until_label": format_date_id(upcoming.effective_until) if upcoming.effective_until else None,
+                "shift": {
+                    "type_label": upcoming_shift.type_label,
+                    "color_hex":  upcoming_shift.color_hex or "#4f6ef7",
+                } if upcoming_shift else None,
+            } if upcoming else None,
+        })
+
+    # Semua shift aktif, dikelompokkan per kantor (untuk dropdown)
+    all_shifts       = Shift.query.filter_by(is_active=True)\
+                            .order_by(Shift.office_id, Shift.shift_type).all()
+    shifts_by_office = {}
+    for s in all_shifts:
+        oid = str(s.office_id)
+        if oid not in shifts_by_office:
+            shifts_by_office[oid] = {
+                "office_name": s.office.name if s.office else "—",
+                "shifts": [],
+            }
+        shifts_by_office[oid]["shifts"].append({
+            "id":         str(s.id),
+            "name":       s.name,
+            "type":       s.shift_type,
+            "type_label": s.type_label,
+            "time_range": s.time_range_label,
+            "color_hex":  s.color_hex or "#4f6ef7",
+        })
+
+    all_offices      = Office.query.filter_by(is_active=True).all()
+    filter_office_id = request.args.get("office_id", "")
+
+    all_offices_json = [
+        {"id": str(o.id), "name": o.name}
+        for o in all_offices
+    ]
+
+    return render_template(
+        "manager/shift_schedule.html",
+        emp_data         = emp_data,
+        shifts_by_office = shifts_by_office,
+        all_offices      = all_offices,
+        all_offices_json = all_offices_json,
+        filter_office_id = filter_office_id,
+    )
+
+
+@manager_bp.route("/shift-schedule/set", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_schedule_set():
+    """
+    Buat periode shift baru untuk satu karyawan.
+
+    Body JSON:
+      {
+        "user_id":         "<uuid>",
+        "shift_id":        "<uuid>",
+        "effective_from":  "YYYY-MM-DD",
+        "effective_until": "YYYY-MM-DD"   ← opsional, null = tanpa batas
+      }
+
+    Logika:
+      1. Ambil WorkSchedule terbaru sebagai template (copy work_days, day_off_day, office_id).
+      2. Potong atau hapus schedule yang tumpang-tindih dengan periode baru.
+      3. Buat WorkSchedule baru dengan shift_id + periode yang diminta.
+    """
+    data = request.get_json(silent=True) or {}
+
+    user_id         = (data.get("user_id")         or "").strip()
+    shift_id        = (data.get("shift_id")        or "").strip()
+    effective_from  =  data.get("effective_from")
+    effective_until =  data.get("effective_until")
+
+    if not all([user_id, shift_id, effective_from]):
+        return jsonify({"message": _("user_id, shift_id, dan effective_from wajib diisi.")}), 400
+
+    user  = User.query.filter_by(id=user_id,  deleted_at=None, is_active=True).first_or_404()
+    shift = Shift.query.filter_by(id=shift_id, is_active=True).first_or_404()
+
+    try:
+        eff_from  = date.fromisoformat(effective_from)
+        eff_until = date.fromisoformat(effective_until) if effective_until else None
+    except ValueError:
+        return jsonify({"message": _("Format tanggal tidak valid (YYYY-MM-DD).")}), 400
+
+    if eff_until and eff_until < eff_from:
+        return jsonify({"message": _("Tanggal selesai tidak boleh sebelum tanggal mulai.")}), 400
+
+    # Ambil schedule terbaru sebagai template (work_days, day_off_day, office_id)
+    base_sched = WorkSchedule.query.filter_by(user_id=user_id)\
+                     .order_by(WorkSchedule.effective_from.desc()).first()
+
+    if base_sched:
+        # ── Karyawan sudah punya schedule: ambil template work_days & day_off ──
+        # Validasi office dihapus — perusahaan fleksibel antar gedung,
+        # shift boleh dari kantor manapun karena jam kerja identik.
+        template_office_id = base_sched.office_id
+        template_work_days = base_sched.work_days
+        template_day_off   = base_sched.day_off_day
+    else:
+        # ── Karyawan baru / belum punya schedule sama sekali ─────────────────
+        uo = UserOffice.query.filter_by(user_id=user_id, is_primary=True).first()
+        if not uo:
+            return jsonify({
+                "message": _("Karyawan belum di-assign ke kantor manapun. "
+                              "Assign kantor terlebih dahulu di menu Karyawan.")
+            }), 400
+
+        # Default template: Senin–Jumat (isoweekday 1–5), libur Sabtu (6)
+        template_office_id = uo.office_id
+        template_work_days = [1, 2, 3, 4, 5]
+        template_day_off   = 6
+
+    # Potong schedule yang tumpang-tindih dengan periode baru
+    sentinel = eff_until or date(9999, 12, 31)
+    overlaps = WorkSchedule.query.filter(
+        WorkSchedule.user_id        == user_id,
+        WorkSchedule.effective_from <= sentinel,
+        db.or_(
+            WorkSchedule.effective_until == None,   # noqa: E711
+            WorkSchedule.effective_until >= eff_from,
+        ),
+    ).all()
+
+    for ov in overlaps:
+        if ov.effective_from < eff_from:
+            # Potong: set effective_until = eff_from - 1 hari
+            ov.effective_until = eff_from - timedelta(days=1)
+        else:
+            # Sepenuhnya di dalam range baru → hapus
+            db.session.delete(ov)
+
+    new_ws = WorkSchedule(
+        user_id         = user_id,
+        office_id       = template_office_id,
+        shift_id        = shift_id,
+        work_days       = template_work_days,
+        day_off_day     = template_day_off,
+        effective_from  = eff_from,
+        effective_until = eff_until,
+        created_by      = current_user.id,
+    )
+    db.session.add(new_ws)
+
+    write_audit(
+        "work_schedule.shift_period_create",
+        table     = "work_schedules",
+        record_id = new_ws.id,
+        new_data  = {
+            "user_id":         user_id,
+            "shift_id":        shift_id,
+            "effective_from":  effective_from,
+            "effective_until": effective_until,
+        },
+    )
+    db.session.commit()
+
+    return jsonify({
+        "status":  "ok",
+        "message": _(
+            "Jadwal shift %(name)s berhasil diatur.",
+            name=user.full_name,
+        ),
+    })
+
+
+@manager_bp.route("/shift-schedule/swap", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_schedule_swap():
+    """
+    Tukar shift antara dua karyawan (efektif seketika, permanen).
+
+    Body JSON: { "user_id_a": "<uuid>", "user_id_b": "<uuid>" }
+
+    Validasi:
+      • Keduanya harus karyawan aktif.
+      • Keduanya harus dari kantor yang sama.
+      • Keduanya harus punya WorkSchedule aktif.
+      • Shift keduanya harus berbeda.
+    """
+    data  = request.get_json(silent=True) or {}
+    uid_a = (data.get("user_id_a") or "").strip()
+    uid_b = (data.get("user_id_b") or "").strip()
+
+    if not uid_a or not uid_b:
+        return jsonify({"message": _("user_id_a dan user_id_b wajib diisi.")}), 400
+    if uid_a == uid_b:
+        return jsonify({"message": _("Tidak bisa tukar shift dengan diri sendiri.")}), 400
+
+    user_a = User.query.filter_by(id=uid_a, deleted_at=None, is_active=True).first_or_404()
+    user_b = User.query.filter_by(id=uid_b, deleted_at=None, is_active=True).first_or_404()
+
+    today_date = today_wib()
+
+    def _active_sched(uid):
+        return WorkSchedule.query.filter(
+            WorkSchedule.user_id        == uid,
+            WorkSchedule.effective_from <= today_date,
+            db.or_(
+                WorkSchedule.effective_until == None,   # noqa: E711
+                WorkSchedule.effective_until >= today_date,
+            ),
+        ).order_by(WorkSchedule.effective_from.desc()).first()
+
+    sched_a = _active_sched(uid_a)
+    sched_b = _active_sched(uid_b)
+
+    if not sched_a or not sched_b:
+        return jsonify({"message": _("Salah satu karyawan tidak memiliki jadwal aktif.")}), 404
+
+    # Validasi office dihapus — karyawan antar gedung boleh tukar shift.
+    if sched_a.shift_id == sched_b.shift_id:
+        return jsonify({"message": _("Kedua karyawan sudah berada di shift yang sama.")}), 400
+
+    # Swap shift_id
+    old_a, old_b     = sched_a.shift_id, sched_b.shift_id
+    sched_a.shift_id = old_b
+    sched_b.shift_id = old_a
+
+    write_audit(
+        "work_schedule.shift_swap",
+        table     = "work_schedules",
+        record_id = sched_a.id,
+        old_data  = {"user_a_shift": str(old_a) if old_a else None,
+                     "user_b_shift": str(old_b) if old_b else None},
+        new_data  = {"user_a_shift": str(old_b) if old_b else None,
+                     "user_b_shift": str(old_a) if old_a else None,
+                     "swapped_with": uid_b},
+    )
+    db.session.commit()
+
+    shift_a = get_user_shift(user_a)
+    shift_b = get_user_shift(user_b)
+
+    return jsonify({
+        "status":  "ok",
+        "message": _(
+            "Shift %(a)s ↔ %(b)s berhasil ditukar.",
+            a=user_a.full_name, b=user_b.full_name,
+        ),
+        "user_a": {"id": uid_a, "shift_label": shift_a.type_label if shift_a else "—"},
+        "user_b": {"id": uid_b, "shift_label": shift_b.type_label if shift_b else "—"},
+    })
+
+
+@manager_bp.route("/shift-schedule/bulk-set", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def shift_schedule_bulk_set():
+    """
+    Assign shift ke banyak karyawan sekaligus (bulk).
+
+    Body JSON:
+      {
+        "user_ids":        ["<uuid>", ...],
+        "shift_id":        "<uuid>",
+        "effective_from":  "YYYY-MM-DD",
+        "effective_until": "YYYY-MM-DD" | null
+      }
+
+    Logika per karyawan identik dengan shift_schedule_set(),
+    termasuk fallback untuk karyawan yang belum punya WorkSchedule.
+
+    Returns:
+      { "status", "message", "success": N, "skipped": N, "errors": [...] }
+    """
+    data = request.get_json(silent=True) or {}
+
+    user_ids        = data.get("user_ids") or []
+    shift_id        = (data.get("shift_id") or "").strip()
+    effective_from  = data.get("effective_from")
+    effective_until = data.get("effective_until")
+
+    # ── Validasi input dasar ──────────────────────────────────────────────
+    if not user_ids or not isinstance(user_ids, list):
+        return jsonify({"message": _("user_ids wajib berupa list dan tidak boleh kosong.")}), 400
+    if len(user_ids) > 500:
+        return jsonify({"message": _("Maksimal 500 karyawan per request.")}), 400
+    if not shift_id:
+        return jsonify({"message": _("shift_id wajib diisi.")}), 400
+    if not effective_from:
+        return jsonify({"message": _("effective_from wajib diisi.")}), 400
+
+    try:
+        eff_from  = date.fromisoformat(effective_from)
+        eff_until = date.fromisoformat(effective_until) if effective_until else None
+    except ValueError:
+        return jsonify({"message": _("Format tanggal tidak valid (YYYY-MM-DD).")}), 400
+
+    if eff_until and eff_until < eff_from:
+        return jsonify({"message": _("Tanggal selesai tidak boleh sebelum tanggal mulai.")}), 400
+
+    # ── Validasi shift ────────────────────────────────────────────────────
+    shift = Shift.query.filter_by(id=shift_id, is_active=True).first()
+    if not shift:
+        return jsonify({"message": _("Shift tidak ditemukan atau tidak aktif.")}), 404
+
+    # ── Proses per karyawan ───────────────────────────────────────────────
+    success_count = 0
+    skipped_count = 0
+    errors        = []
+    sentinel      = eff_until or date(9999, 12, 31)
+
+    for uid in user_ids:
+        uid = (uid or "").strip()
+        if not uid:
+            skipped_count += 1
+            continue
+
+        user = User.query.filter_by(
+            id=uid, role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
+        ).first()
+        if not user:
+            skipped_count += 1
+            errors.append(f"[{uid}] Karyawan tidak ditemukan / tidak aktif.")
+            continue
+
+        # Resolusi template (sama persis dengan shift_schedule_set)
+        base_sched = WorkSchedule.query.filter_by(user_id=uid)\
+                         .order_by(WorkSchedule.effective_from.desc()).first()
+
+        if base_sched:
+            # Validasi office dihapus — perusahaan fleksibel antar gedung.
+            template_office_id = base_sched.office_id
+            template_work_days = base_sched.work_days
+            template_day_off   = base_sched.day_off_day
+        else:
+            uo = UserOffice.query.filter_by(user_id=uid, is_primary=True).first()
+            if not uo:
+                skipped_count += 1
+                errors.append(f"[{user.full_name}] Belum di-assign ke kantor manapun.")
+                continue
+            template_office_id = uo.office_id
+            template_work_days = [1, 2, 3, 4, 5]
+            template_day_off   = 6
+
+        try:
+            # Potong / hapus schedule yang tumpang-tindih
+            overlaps = WorkSchedule.query.filter(
+                WorkSchedule.user_id        == uid,
+                WorkSchedule.effective_from <= sentinel,
+                db.or_(
+                    WorkSchedule.effective_until == None,   # noqa: E711
+                    WorkSchedule.effective_until >= eff_from,
+                ),
+            ).all()
+
+            for ov in overlaps:
+                if ov.effective_from < eff_from:
+                    ov.effective_until = eff_from - timedelta(days=1)
+                else:
+                    db.session.delete(ov)
+
+            db.session.add(WorkSchedule(
+                user_id         = uid,
+                office_id       = template_office_id,
+                shift_id        = shift_id,
+                work_days       = template_work_days,
+                day_off_day     = template_day_off,
+                effective_from  = eff_from,
+                effective_until = eff_until,
+                created_by      = current_user.id,
+            ))
+            success_count += 1
+
+        except Exception as exc:
+            db.session.rollback()
+            errors.append(f"[{user.full_name}] Error: {exc}")
+            continue
+
+    # ── Commit ────────────────────────────────────────────────────────────
+    if success_count:
+        try:
+            db.session.commit()
+            write_audit(
+                "work_schedule.bulk_shift_assign",
+                table    = "work_schedules",
+                new_data = {
+                    "shift_id":        shift_id,
+                    "shift_type":      shift.shift_type,
+                    "effective_from":  effective_from,
+                    "effective_until": effective_until,
+                    "user_count":      success_count,
+                    "user_ids":        user_ids[:50],
+                },
+            )
+        except Exception as exc:
+            db.session.rollback()
+            return jsonify({
+                "status":  "error",
+                "message": f"Commit gagal: {exc}",
+                "success": 0,
+                "skipped": skipped_count,
+                "errors":  errors,
+            }), 500
+
+    if success_count == 0:
+        return jsonify({
+            "status":  "error",
+            "message": _("Tidak ada karyawan yang berhasil di-assign."),
+            "success": 0,
+            "skipped": skipped_count,
+            "errors":  errors[:20],
+        }), 400
+
+    msg = _(
+        "%(n)s karyawan berhasil di-assign ke shift %(shift)s.",
+        n=success_count, shift=shift.type_label,
+    )
+    if skipped_count:
+        msg += " " + _("%(n)s karyawan dilewati.", n=skipped_count)
+
+    return jsonify({
+        "status":  "ok",
+        "message": msg,
+        "success": success_count,
+        "skipped": skipped_count,
+        "errors":  errors[:20],
+    })
+
+# =============================================================================
+#  Manager — Leaves
+# =============================================================================
+
 @manager_bp.route("/leaves")
 @login_required
 @role_required(ROLE_MANAGER)
@@ -860,14 +2314,12 @@ def leaves():
         .order_by(LeaveRequest.created_at.desc())
         .all()
     )
-
     leave_list = (
         LeaveRequest.query
         .filter(LeaveRequest.user_id != current_user.id)
         .order_by(LeaveRequest.created_at.desc())
         .all()
     )
-
     return render_template(
         "manager/leaves.html",
         my_leave_requests = my_leave_requests,
@@ -890,31 +2342,33 @@ def leave_approve(leave_id):
     req.reviewed_at  = now_wib()
     req.manager_note = (data.get("note") or "").strip() or None
 
-    attend_status_map = {"sick": "sick", "day_off": "day_off", "extra_off": "extra_off"}
-    attend_status = attend_status_map.get(req.leave_type, "day_off")
+    attend_status = {"sick": "sick", "day_off": "day_off", "extra_off": "extra_off"}.get(req.leave_type, "day_off")
+
+    # Resolve shift user untuk menyimpan shift_id + shift_date
+    req_user      = User.query.get(req.user_id)
+    user_office   = UserOffice.query.filter_by(user_id=req.user_id, is_primary=True).first()
 
     for delta in range(req.total_days):
-        work_date = req.start_date + timedelta(days=delta)
-        existing = AttendanceLog.query.filter_by(
-            user_id=req.user_id, work_date=work_date
-        ).first()
+        work_date   = req.start_date + timedelta(days=delta)
+        # Coba resolve shift — pakai tanggal izin sebagai acuan
+        shift       = get_user_shift(req_user) if req_user else None
+
+        existing = AttendanceLog.query.filter_by(user_id=req.user_id, work_date=work_date).first()
         if existing:
             existing.status           = attend_status
             existing.leave_request_id = req.id
         else:
-            user_office = UserOffice.query.filter_by(
-                user_id=req.user_id, is_primary=True
-            ).first()
             if user_office:
-                log = AttendanceLog(
+                db.session.add(AttendanceLog(
                     user_id          = req.user_id,
                     office_id        = user_office.office_id,
+                    shift_id         = shift.id if shift else None,
                     work_date        = work_date,
+                    shift_date       = work_date,
                     status           = attend_status,
                     leave_request_id = req.id,
                     source           = "system",
-                )
-                db.session.add(log)
+                ))
 
     write_audit("leave.approve", table="leave_requests", record_id=req.id)
     db.session.commit()
@@ -931,7 +2385,6 @@ def leave_reject(leave_id):
 
     if str(req.user_id) == str(current_user.id):
         return jsonify({"message": _("Anda tidak dapat menolak pengajuan izin milik sendiri.")}), 403
-
     if not note:
         return jsonify({"message": _("Alasan penolakan wajib diisi.")}), 400
 
@@ -940,8 +2393,7 @@ def leave_reject(leave_id):
     req.reviewed_at  = now_wib()
     req.manager_note = note
 
-    write_audit("leave.reject", table="leave_requests", record_id=req.id,
-                new_data={"note": note})
+    write_audit("leave.reject", table="leave_requests", record_id=req.id, new_data={"note": note})
     db.session.commit()
     return jsonify({"status": "ok", "message": _("Pengajuan izin ditolak.")})
 
@@ -950,9 +2402,9 @@ def leave_reject(leave_id):
 @login_required
 @role_required(ROLE_MANAGER)
 def manager_leave_submit():
-    data = request.get_json(silent=True) or {}
-
+    data       = request.get_json(silent=True) or {}
     leave_type = data.get("leave_type", "")
+
     if leave_type not in ("sick", "day_off", "extra_off"):
         return jsonify({"message": _("Jenis izin tidak valid.")}), 400
 
@@ -985,19 +2437,11 @@ def manager_leave_submit():
         status     = "pending",
     )
     db.session.add(req)
-    write_audit(
-        "leave.submit",
-        table     = "leave_requests",
-        record_id = req.id,
-        new_data  = {"leave_type": leave_type, "start_date": str(start),
-                     "end_date": str(end), "role": "manager"},
-    )
+    write_audit("leave.submit", table="leave_requests", record_id=req.id,
+                new_data={"leave_type": leave_type, "start_date": str(start), "end_date": str(end), "role": "manager"})
     db.session.commit()
 
-    return jsonify({
-        "status":  "ok",
-        "message": _("Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."),
-    })
+    return jsonify({"status": "ok", "message": _("Pengajuan izin berhasil dikirim.")})
 
 
 @manager_bp.route("/leaves/<leave_id>/cancel", methods=["POST"])
@@ -1005,19 +2449,20 @@ def manager_leave_submit():
 @role_required(ROLE_MANAGER)
 def manager_leave_cancel(leave_id):
     req = LeaveRequest.query.filter_by(
-        id      = leave_id,
-        user_id = current_user.id,
-        status  = "pending",
+        id=leave_id, user_id=current_user.id, status="pending"
     ).first_or_404()
 
-    req.status     = "cancelled"
-    req.updated_at = now_wib()
+    req.status = "cancelled"
     write_audit("leave.cancel", table="leave_requests", record_id=req.id,
                 new_data={"role": "manager"})
     db.session.commit()
 
     return jsonify({"status": "ok", "message": _("Pengajuan dibatalkan.")})
 
+
+# =============================================================================
+#  Manager — Corrections
+# =============================================================================
 
 @manager_bp.route("/corrections")
 @login_required
@@ -1044,8 +2489,7 @@ def corrections():
 @login_required
 @role_required(ROLE_MANAGER)
 def correction_submit():
-    data = request.get_json(silent=True) or {}
-
+    data          = request.get_json(silent=True) or {}
     attendance_id = data.get("attendance_id")
     reason        = (data.get("reason") or "").strip()
 
@@ -1071,19 +2515,19 @@ def correction_submit():
 
     if data.get("new_check_in"):
         h, m = map(int, data["new_check_in"].split(":"))
-        log.check_in_at = datetime.combine(log.work_date, __import__("datetime").time(h, m)).replace(tzinfo=tz)
+        log.check_in_at = datetime.combine(log.work_date, dtime(h, m)).replace(tzinfo=tz)
         correction.new_check_in_at = log.check_in_at
 
     if data.get("new_check_out"):
         h, m = map(int, data["new_check_out"].split(":"))
-        log.check_out_at = datetime.combine(log.work_date, __import__("datetime").time(h, m)).replace(tzinfo=tz)
+        log.check_out_at = datetime.combine(log.work_date, dtime(h, m)).replace(tzinfo=tz)
         correction.new_check_out_at = log.check_out_at
 
     if data.get("new_status"):
-        valid_statuses = ["present","late","absent","day_off","extra_off","sick","remote"]
+        valid_statuses = ["present", "late", "absent", "day_off", "extra_off", "sick", "remote"]
         if data["new_status"] not in valid_statuses:
             return jsonify({"message": _("Status tidak valid.")}), 400
-        log.status           = data["new_status"]
+        log.status            = data["new_status"]
         correction.new_status = log.status
 
     if log.check_in_at and log.check_out_at:
@@ -1115,37 +2559,44 @@ def attendance_log_lookup():
     except ValueError:
         return jsonify({"message": _("Format tanggal tidak valid. Gunakan YYYY-MM-DD.")}), 400
 
-    user = User.query.filter_by(
-        id=user_id_str, role=ROLE_EMPLOYEE, deleted_at=None
-    ).first()
+    user = User.query.filter_by(id=user_id_str, role=ROLE_EMPLOYEE, deleted_at=None).first()
     if not user:
         return jsonify({"message": _("Karyawan tidak ditemukan.")}), 404
 
-    user_office = UserOffice.query.filter_by(
-        user_id=user_id_str, is_primary=True
-    ).first()
-
+    # Resolve shift info
+    shift       = get_user_shift(user)
     office_data = {}
-    if user_office and user_office.office:
-        office = user_office.office
+    if shift:
         office_data = {
-            "work_start":     office.work_start.strftime("%H:%M"),
-            "late_tolerance": office.late_tolerance_minutes,
-            "office_name":    office.name,
+            "work_start":     shift.work_start.strftime("%H:%M"),
+            "late_tolerance": shift.late_tolerance_minutes,
+            "office_name":    shift.office.name if shift.office else None,
+            "shift_type":     shift.shift_type,
+            "shift_label":    shift.type_label,
+            "cutoff":         shift.cutoff_label,
         }
     else:
-        office_data = {"work_start": None, "late_tolerance": 0, "office_name": None}
+        user_office = UserOffice.query.filter_by(user_id=user_id_str, is_primary=True).first()
+        if user_office and user_office.office:
+            o = user_office.office
+            office_data = {
+                "work_start":     o.work_start.strftime("%H:%M"),
+                "late_tolerance": o.late_tolerance_minutes,
+                "office_name":    o.name,
+                "shift_type":     None,
+                "shift_label":    None,
+                "cutoff":         None,
+            }
+        else:
+            office_data = {"work_start": None, "late_tolerance": 0, "office_name": None,
+                           "shift_type": None, "shift_label": None, "cutoff": None}
 
-    log = AttendanceLog.query.filter_by(
-        user_id=user_id_str, work_date=work_date
-    ).first()
-
+    log = AttendanceLog.query.filter_by(user_id=user_id_str, work_date=work_date).first()
     if not log:
         return jsonify({
             "message": _("Data absensi %(name)s pada %(date)s tidak ditemukan.",
-                         name=user.full_name,
-                         date=work_date.strftime('%d/%m/%Y')),
-            "no_log":  True,
+                         name=user.full_name, date=work_date.strftime("%d/%m/%Y")),
+            "no_log": True,
             **office_data,
         }), 404
 
@@ -1156,6 +2607,8 @@ def attendance_log_lookup():
         "status":       log.status,
         "status_label": log.status_label,
         "work_date":    str(log.work_date),
+        "shift_type":   log.shift.shift_type if log.shift else None,
+        "shift_label":  log.shift.type_label if log.shift else None,
         **office_data,
     })
 
@@ -1164,11 +2617,11 @@ def attendance_log_lookup():
 @login_required
 @role_required(ROLE_MANAGER)
 def correction_create_log():
-    data      = request.get_json(silent=True) or {}
-    user_id   = (data.get("user_id")   or "").strip()
-    date_str  = (data.get("work_date") or "").strip()
-    check_in  = (data.get("check_in")  or "").strip()
-    reason    = (data.get("reason")    or "").strip()
+    data     = request.get_json(silent=True) or {}
+    user_id  = (data.get("user_id")   or "").strip()
+    date_str = (data.get("work_date") or "").strip()
+    check_in = (data.get("check_in")  or "").strip()
+    reason   = (data.get("reason")    or "").strip()
 
     if not user_id:
         return jsonify({"message": _("user_id wajib diisi.")}), 400
@@ -1185,54 +2638,50 @@ def correction_create_log():
         return jsonify({"message": _("Format tanggal tidak valid.")}), 400
 
     new_status = data.get("status", "present")
-    valid_statuses = ["present", "late", "absent", "day_off", "extra_off", "sick", "remote"]
-    if new_status not in valid_statuses:
+    if new_status not in ["present", "late", "absent", "day_off", "extra_off", "sick", "remote"]:
         return jsonify({"message": _("Status tidak valid.")}), 400
 
-    user = User.query.filter_by(
-        id=user_id, role=ROLE_EMPLOYEE, deleted_at=None
-    ).first()
+    user = User.query.filter_by(id=user_id, role=ROLE_EMPLOYEE, deleted_at=None).first()
     if not user:
         return jsonify({"message": _("Karyawan tidak ditemukan.")}), 404
 
-    existing = AttendanceLog.query.filter_by(
-        user_id=user_id, work_date=work_date
-    ).first()
-    if existing:
-        return jsonify({
-            "message": _("Data absensi sudah ada untuk tanggal tersebut. Gunakan fitur Koreksi biasa.")
-        }), 409
+    if AttendanceLog.query.filter_by(user_id=user_id, work_date=work_date).first():
+        return jsonify({"message": _("Data absensi sudah ada. Gunakan fitur Koreksi biasa.")}), 409
 
-    user_office = UserOffice.query.filter_by(
-        user_id=user_id, is_primary=True
-    ).first()
+    user_office = UserOffice.query.filter_by(user_id=user_id, is_primary=True).first()
     if not user_office:
         return jsonify({"message": _("Karyawan belum di-assign ke kantor.")}), 400
 
     tz = ZoneInfo(user_office.office.timezone if user_office.office else "Asia/Jakarta")
 
     h_in, m_in  = map(int, check_in.split(":"))
-    check_in_dt = datetime.combine(work_date, __import__("datetime").time(h_in, m_in)).replace(tzinfo=tz)
+    check_in_dt = datetime.combine(work_date, dtime(h_in, m_in)).replace(tzinfo=tz)
 
     check_out_dt    = None
     working_minutes = None
     check_out_str   = (data.get("check_out") or "").strip()
     if check_out_str:
         h_out, m_out = map(int, check_out_str.split(":"))
-        check_out_dt = datetime.combine(work_date, __import__("datetime").time(h_out, m_out)).replace(tzinfo=tz)
+        check_out_dt = datetime.combine(work_date, dtime(h_out, m_out)).replace(tzinfo=tz)
         if check_out_dt > check_in_dt:
             working_minutes = int((check_out_dt - check_in_dt).total_seconds() / 60)
 
+    # Resolve shift untuk log koreksi
+    shift        = get_user_shift(user)
     late_minutes = 0
-    if new_status == "late" and user_office.office:
-        office      = user_office.office
-        work_start  = datetime.combine(work_date, office.work_start).replace(tzinfo=tz)
-        late_minutes = max(0, int((check_in_dt - work_start).total_seconds() / 60))
+    if new_status == "late":
+        if shift:
+            late_minutes = shift.late_minutes_for(check_in_dt)
+        elif user_office.office:
+            work_start   = datetime.combine(work_date, user_office.office.work_start).replace(tzinfo=tz)
+            late_minutes = max(0, int((check_in_dt - work_start).total_seconds() / 60))
 
     log = AttendanceLog(
         user_id         = user_id,
         office_id       = user_office.office_id,
+        shift_id        = shift.id if shift else None,
         work_date       = work_date,
+        shift_date      = work_date,
         check_in_at     = check_in_dt,
         check_out_at    = check_out_dt,
         status          = new_status,
@@ -1243,30 +2692,17 @@ def correction_create_log():
     db.session.add(log)
     db.session.flush()
 
-    correction = AttendanceCorrection(
+    db.session.add(AttendanceCorrection(
         attendance_id    = log.id,
         corrected_by     = current_user.id,
-        old_check_in_at  = None,
-        old_check_out_at = None,
-        old_status       = None,
         new_check_in_at  = check_in_dt,
         new_check_out_at = check_out_dt,
         new_status       = new_status,
         reason           = reason,
-    )
-    db.session.add(correction)
+    ))
 
-    write_audit(
-        "attendance.create_manual",
-        table    = "attendance_logs",
-        record_id = log.id,
-        new_data = {
-            "user_id":   user_id,
-            "work_date": date_str,
-            "status":    new_status,
-            "reason":    reason,
-        },
-    )
+    write_audit("attendance.create_manual", table="attendance_logs", record_id=log.id,
+                new_data={"user_id": user_id, "work_date": date_str, "status": new_status, "reason": reason})
     db.session.commit()
 
     return jsonify({
@@ -1275,6 +2711,10 @@ def correction_create_log():
                      name=user.full_name, date=date_str),
     })
 
+
+# =============================================================================
+#  Manager — Reports
+# =============================================================================
 
 @manager_bp.route("/reports")
 @login_required
@@ -1300,8 +2740,10 @@ def reports():
         except ValueError:
             year, month = now_d.year, now_d.month
         range_start = date(year, month, 1)
-        range_end   = (date(year, month + 1, 1) - timedelta(days=1)
-                       if month < 12 else date(year + 1, 1, 1) - timedelta(days=1))
+        range_end   = (
+            date(year, month + 1, 1) - timedelta(days=1)
+            if month < 12 else date(year + 1, 1, 1) - timedelta(days=1)
+        )
 
     year  = range_start.year
     month = range_start.month
@@ -1334,64 +2776,49 @@ def reports():
     log_ids = [lg.id for lg in all_logs]
     corrections_map: dict = {}
     if log_ids:
-        corr_rows = (
-            db.session.query(
-                AttendanceCorrection.attendance_id,
-                User.full_name,
-            )
+        for log_id, corrector_name in (
+            db.session.query(AttendanceCorrection.attendance_id, User.full_name)
             .join(User, AttendanceCorrection.corrected_by == User.id, isouter=True)
             .filter(AttendanceCorrection.attendance_id.in_(log_ids))
-            .order_by(
-                AttendanceCorrection.attendance_id,
-                AttendanceCorrection.created_at.desc(),
-            )
+            .order_by(AttendanceCorrection.attendance_id, AttendanceCorrection.created_at.desc())
             .all()
-        )
-        for log_id, corrector_name in corr_rows:
+        ):
             if log_id not in corrections_map:
                 corrections_map[log_id] = corrector_name or ""
 
     for lg in all_logs:
         lg.corrector_name = corrections_map.get(lg.id, "")
 
-    from itertools import groupby
     report_rows = []
     for _emp_id, group in groupby(all_logs, key=lambda lg: lg.user_id):
         logs = list(group)
-        emp  = logs[0].user
-        stats = _summarize_logs(logs)
-        report_rows.append({"user": emp, "stats": stats, "logs": logs})
+        report_rows.append({"user": logs[0].user, "stats": _summarize_logs(logs), "logs": logs})
 
-    # ── Hitung hari kerja per karyawan (termasuk Sabtu/Minggu jika jadwal kerja) ──
-    # Ambil semua libur perusahaan dalam rentang sekali query
     all_company_dayoffs = CompanyDayOff.query.filter(
         CompanyDayOff.date >= range_start,
         CompanyDayOff.date <= range_end,
     ).all()
 
-    # Cache office_id per user agar tidak query berulang
-    all_user_ids = [row["user"].id for row in report_rows]
+    all_user_ids   = [row["user"].id for row in report_rows]
     user_office_map: dict = {}
     for uo in UserOffice.query.filter(UserOffice.user_id.in_(all_user_ids)).all():
         user_office_map.setdefault(str(uo.user_id), set()).add(str(uo.office_id))
 
     for row in report_rows:
         emp_office_ids = user_office_map.get(str(row["user"].id), set())
-        # Libur yang berlaku untuk karyawan ini
         dayoff_dates = {
             do.date for do in all_company_dayoffs
-            if do.applies_to == "all"
-            or (do.office_id and str(do.office_id) in emp_office_ids)
+            if do.applies_to == "all" or (do.office_id and str(do.office_id) in emp_office_ids)
         }
-        row["working_days"] = _count_working_days(
-            row["user"], range_start, range_end, dayoff_dates
-        )
+        row["working_days"] = _count_working_days(row["user"], range_start, range_end, dayoff_dates)
 
     if range_start.month == range_end.month and range_start.year == range_end.year:
         period_label = f"{MONTHS_ID[range_start.month]} {range_start.year}"
     else:
-        period_label = (f"{range_start.day} {MONTHS_ID[range_start.month]} {range_start.year}"
-                        f" – {range_end.day} {MONTHS_ID[range_end.month]} {range_end.year}")
+        period_label = (
+            f"{range_start.day} {MONTHS_ID[range_start.month]} {range_start.year}"
+            f" – {range_end.day} {MONTHS_ID[range_end.month]} {range_end.year}"
+        )
 
     return render_template(
         "manager/reports.html",
@@ -1417,231 +2844,64 @@ def reports_download():
     try:
         year, month = map(int, month_str.split("-"))
     except ValueError:
-        now   = today_wib()
+        now = today_wib()
         year, month = now.year, now.month
 
     month_start = date(year, month, 1)
-    month_end   = date(year, month + 1, 1) - timedelta(days=1) if month < 12 \
-                  else date(year + 1, 1, 1) - timedelta(days=1)
+    month_end   = (
+        date(year, month + 1, 1) - timedelta(days=1)
+        if month < 12 else date(year + 1, 1, 1) - timedelta(days=1)
+    )
 
     employees = User.query.filter_by(role=ROLE_EMPLOYEE, is_active=True, deleted_at=None).all()
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow([
-        "Nama", "Email", "Departemen",
-        "Hadir", "Terlambat", "Absen", "Sakit", "Izin",
-        "Total Hari Kerja", "Rata-rata Jam Kerja",
-    ])
+    writer.writerow(["Nama", "Email", "Departemen", "Shift", "Hadir", "Terlambat", "Absen",
+                     "Sakit", "Izin", "Total Hari Kerja", "Rata-rata Jam Kerja"])
 
     for emp in employees:
         if filter_office_id:
             primary = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
             if not primary or str(primary.office_id) != filter_office_id:
                 continue
+        shift      = get_user_shift(emp)
+        shift_name = shift.type_label if shift else "—"
         logs = AttendanceLog.query.filter(
             AttendanceLog.user_id   == emp.id,
             AttendanceLog.work_date >= month_start,
             AttendanceLog.work_date <= month_end,
         ).all()
-        s = _summarize_logs(logs)
-        working_minutes_list = [l.working_minutes for l in logs if l.working_minutes]
-        avg_hours = (
-            round(sum(working_minutes_list) / len(working_minutes_list) / 60, 1)
-            if working_minutes_list else 0
-        )
+        s   = _summarize_logs(logs)
+        wm  = [l.working_minutes for l in logs if l.working_minutes]
+        avg = round(sum(wm) / len(wm) / 60, 1) if wm else 0
         writer.writerow([
-            emp.full_name, emp.email, emp.department or "-",
+            emp.full_name, emp.email, emp.department or "-", shift_name,
             s["present"], s["late"], s["absent"], s["sick"], s["day_off"] + s["extra_off"],
-            len(logs), avg_hours,
+            len(logs), avg,
         ])
 
     output.seek(0)
-    filename = f"laporan_{year}_{month:02d}.csv"
     return send_file(
         io.BytesIO(output.getvalue().encode("utf-8-sig")),
-        mimetype       = "text/csv",
-        as_attachment  = True,
-        download_name  = filename,
+        mimetype      = "text/csv",
+        as_attachment = True,
+        download_name = f"laporan_{year}_{month:02d}.csv",
     )
-
-
-@manager_bp.route("/checkin", methods=["POST"])
-@login_required
-@role_required(ROLE_MANAGER)
-def manager_checkin():
-    data = request.get_json(silent=True) or {}
-    lat  = data.get("lat")
-    lng  = data.get("lng")
-
-    if lat is None or lng is None:
-        return jsonify({"status": "error", "message": _("Koordinat GPS tidak diterima.")}), 400
-
-    today = today_wib()
-    now   = now_wib()
-
-    # Fix 2: cek semua kantor aktif, bukan hanya kantor yang di-assign via UserOffice.
-    # Manager harus bisa check-in dari kantor manapun yang aktif.
-    all_active_offices = Office.query.filter_by(is_active=True).all()
-    if not all_active_offices:
-        return jsonify({"status": "error", "message": _("Belum ada kantor aktif yang terdaftar.")}), 400
-
-    office = None
-    distance = None
-    nearest_distance = None
-
-    for o in all_active_offices:
-        d = haversine(lat, lng, float(o.latitude), float(o.longitude))
-        if nearest_distance is None or d < nearest_distance:
-            nearest_distance = d
-        if d <= o.radius_meters:
-            office = o
-            distance = d
-            break
-
-    if not office:
-        return jsonify({
-            "status":  "outside",
-            "message": _("Anda di luar radius semua kantor. Jarak terdekat %(dist)s m.", dist=int(nearest_distance)),
-        }), 200
-
-    existing_today = AttendanceLog.query.filter(
-        AttendanceLog.user_id     == current_user.id,
-        AttendanceLog.work_date   == today,
-        AttendanceLog.check_in_at != None,
-    ).first()
-    if existing_today:
-        return jsonify({"status": "error", "message": _("Anda sudah check-in hari ini.")}), 409
-
-    existing = AttendanceLog.query.filter_by(
-        user_id=current_user.id, work_date=today, office_id=office.id
-    ).first()
-
-    work_start_dt = now.replace(
-        hour=office.work_start.hour, minute=office.work_start.minute, second=0, microsecond=0
-    )
-    tolerance = timedelta(minutes=office.late_tolerance_minutes)
-    if now > work_start_dt + tolerance:
-        late_minutes = int((now - work_start_dt).total_seconds() / 60)
-        status = "late"
-    else:
-        late_minutes = 0
-        status = "present"
-
-    if existing:
-        existing.check_in_at         = now
-        existing.check_in_lat        = lat
-        existing.check_in_lng        = lng
-        existing.gps_accuracy_meters = data.get("accuracy")
-        existing.distance_meters     = round(distance, 2)
-        existing.status              = status
-        existing.late_minutes        = late_minutes
-        existing.source              = "gps"
-        log = existing
-    else:
-        log = AttendanceLog(
-            user_id              = current_user.id,
-            office_id            = office.id,
-            work_date            = today,
-            check_in_at          = now,
-            check_in_lat         = lat,
-            check_in_lng         = lng,
-            gps_accuracy_meters  = data.get("accuracy"),
-            distance_meters      = round(distance, 2),
-            status               = status,
-            late_minutes         = late_minutes,
-            source               = "gps",
-        )
-        db.session.add(log)
-
-    write_audit("attendance.checkin", table="attendance_logs", record_id=log.id,
-                new_data={"status": status, "late_minutes": late_minutes, "role": "manager"})
-    db.session.commit()
-
-    if late_minutes:
-        msg = _("Check-in berhasil. Terlambat %(menit)s menit.", menit=late_minutes)
-    else:
-        msg = _("Check-in berhasil.")
-
-    return jsonify({
-        "status":        "ok",
-        "attend_status": status,
-        "late_minutes":  late_minutes,
-        "check_in_at":   now.strftime("%H:%M"),
-        "message":       msg,
-    })
-
-
-@manager_bp.route("/checkout", methods=["POST"])
-@login_required
-@role_required(ROLE_MANAGER)
-def manager_checkout():
-    data = request.get_json(silent=True) or {}
-    lat  = data.get("lat")
-    lng  = data.get("lng")
-
-    if lat is None or lng is None:
-        return jsonify({"status": "error", "message": _("Koordinat GPS tidak diterima.")}), 400
-
-    today = today_wib()
-    now   = now_wib()
-
-    # Fix 4: Guard UserOffice dihapus — checkout tidak butuh proximity check,
-    # cukup pastikan ada log check-in hari ini yang belum checkout.
-
-    log = AttendanceLog.query.filter(
-        AttendanceLog.user_id      == current_user.id,
-        AttendanceLog.work_date    == today,
-        AttendanceLog.check_in_at  != None,
-        AttendanceLog.check_out_at == None,
-    ).first()
-
-    if not log:
-        already_out = AttendanceLog.query.filter(
-            AttendanceLog.user_id    == current_user.id,
-            AttendanceLog.work_date  == today,
-            AttendanceLog.check_out_at != None,
-        ).first()
-        if already_out:
-            return jsonify({"status": "error", "message": _("Anda sudah check-out hari ini.")}), 409
-        return jsonify({"status": "error", "message": _("Anda belum check-in hari ini.")}), 400
-
-    check_in_naive  = log.check_in_at.replace(tzinfo=None) if log.check_in_at.tzinfo else log.check_in_at
-    now_naive       = now.replace(tzinfo=None)
-    working_minutes = max(0, int((now_naive - check_in_naive).total_seconds() / 60))
-
-    log.check_out_at    = now_naive
-    log.check_out_lat   = lat
-    log.check_out_lng   = lng
-    log.working_minutes = working_minutes
-
-    write_audit("attendance.checkout", table="attendance_logs", record_id=log.id,
-                new_data={"check_out_at": now_naive.isoformat(), "working_minutes": working_minutes, "role": "manager"})
-    db.session.commit()
-
-    hours, mins = divmod(working_minutes, 60)
-    return jsonify({
-        "status":          "ok",
-        "check_out_at":    now_naive.strftime("%H:%M"),
-        "working_minutes": working_minutes,
-        "message":         _("Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm.", jam=hours, menit=mins),
-    })
 
 
 # =============================================================================
-#  Manager Blueprint — /manager/offices
+#  Manager — Offices
 # =============================================================================
 
 @manager_bp.route("/offices")
 @login_required
-@role_required("manager")
+@role_required(ROLE_MANAGER)
 def offices():
     all_offices = Office.query.order_by(Office.created_at.asc()).all()
 
-    from sqlalchemy import func
-    office_stats = {}
-    for office in all_offices:
-        emp_count = (
+    office_stats = {
+        office.id: (
             UserOffice.query
             .join(User, User.id == UserOffice.user_id)
             .filter(
@@ -1652,71 +2912,53 @@ def offices():
             )
             .count()
         )
-        office_stats[office.id] = emp_count
+        for office in all_offices
+    }
 
-    return render_template(
-        "manager/offices.html",
-        offices=all_offices,
-        office_stats=office_stats,
-    )
+    return render_template("manager/offices.html", offices=all_offices, office_stats=office_stats)
 
 
 @manager_bp.route("/offices", methods=["POST"])
 @login_required
-@role_required("manager")
+@role_required(ROLE_MANAGER)
 def offices_create():
-    data = request.get_json(silent=True) or request.form
-
-    name     = (data.get("name") or "").strip()
-    address  = (data.get("address") or "").strip()
-    lat_raw  = data.get("latitude")
-    lng_raw  = data.get("longitude")
-    radius   = data.get("radius_meters", 150)
-    w_start  = data.get("work_start", "08:00")
-    w_end    = data.get("work_end", "17:00")
-    tol      = data.get("late_tolerance_minutes", 15)
+    data    = request.get_json(silent=True) or request.form
+    name    = (data.get("name") or "").strip()
+    address = (data.get("address") or "").strip()
 
     if not name:
         return jsonify(ok=False, error=_("Nama kantor wajib diisi.")), 400
+
     try:
-        lat = float(lat_raw)
-        lng = float(lng_raw)
+        lat = float(data.get("latitude"))
+        lng = float(data.get("longitude"))
     except (TypeError, ValueError):
         return jsonify(ok=False, error=_("Koordinat tidak valid.")), 400
 
     try:
-        from datetime import time as dtime
-        ws_h, ws_m = map(int, str(w_start).split(":"))
-        we_h, we_m = map(int, str(w_end).split(":"))
+        ws_h, ws_m = map(int, str(data.get("work_start", "08:00")).split(":"))
+        we_h, we_m = map(int, str(data.get("work_end",   "17:00")).split(":"))
         office = Office(
             name                   = name,
             address                = address or None,
             latitude               = lat,
             longitude              = lng,
-            radius_meters          = int(radius),
+            radius_meters          = int(data.get("radius_meters", 150)),
             work_start             = dtime(ws_h, ws_m),
             work_end               = dtime(we_h, we_m),
-            late_tolerance_minutes = int(tol),
+            late_tolerance_minutes = int(data.get("late_tolerance_minutes", 15)),
             is_active              = True,
         )
         db.session.add(office)
-        db.session.flush()  # Dapatkan office.id sebelum commit
+        db.session.flush()
 
-        # Fix 3: Auto-assign semua user aktif (employee & manager) ke kantor baru.
-        # Ini memastikan UserOffice selalu sinkron ketika kantor baru dibuat.
-        all_active_users = User.query.filter(
+        for u in User.query.filter(
             User.deleted_at == None,  # noqa: E711
             User.is_active  == True,
             User.role.in_([ROLE_EMPLOYEE, ROLE_MANAGER]),
-        ).all()
-        for u in all_active_users:
-            already = UserOffice.query.filter_by(
-                user_id=u.id, office_id=office.id
-            ).first()
-            if not already:
-                has_primary = UserOffice.query.filter_by(
-                    user_id=u.id, is_primary=True
-                ).first()
+        ).all():
+            if not UserOffice.query.filter_by(user_id=u.id, office_id=office.id).first():
+                has_primary = UserOffice.query.filter_by(user_id=u.id, is_primary=True).first()
                 db.session.add(UserOffice(
                     user_id     = u.id,
                     office_id   = office.id,
@@ -1735,14 +2977,12 @@ def offices_create():
 
 @manager_bp.route("/offices/<office_id>", methods=["PUT"])
 @login_required
-@role_required("manager")
+@role_required(ROLE_MANAGER)
 def offices_update(office_id):
     office = Office.query.get_or_404(office_id)
     data   = request.get_json(silent=True) or {}
 
-    name    = (data.get("name") or "").strip()
-    address = (data.get("address") or "").strip()
-
+    name = (data.get("name") or "").strip()
     if not name:
         return jsonify(ok=False, error=_("Nama kantor wajib diisi.")), 400
 
@@ -1753,14 +2993,11 @@ def offices_update(office_id):
         return jsonify(ok=False, error=_("Koordinat tidak valid.")), 400
 
     try:
-        from datetime import time as dtime
-        w_start = data.get("work_start", "08:00")
-        w_end   = data.get("work_end",   "17:00")
-        ws_h, ws_m = map(int, str(w_start).split(":"))
-        we_h, we_m = map(int, str(w_end).split(":"))
+        ws_h, ws_m = map(int, str(data.get("work_start", "08:00")).split(":"))
+        we_h, we_m = map(int, str(data.get("work_end",   "17:00")).split(":"))
 
         office.name                   = name
-        office.address                = address or None
+        office.address                = (data.get("address") or "").strip() or None
         office.latitude               = lat
         office.longitude              = lng
         office.radius_meters          = int(data.get("radius_meters", office.radius_meters))
@@ -1777,34 +3014,19 @@ def offices_update(office_id):
 
 @manager_bp.route("/offices/<office_id>/toggle", methods=["POST"])
 @login_required
-@role_required("manager")
+@role_required(ROLE_MANAGER)
 def offices_toggle(office_id):
     office = Office.query.get_or_404(office_id)
     office.is_active = not office.is_active
     db.session.commit()
-    if office.is_active:
-        flash(_("Kantor '%(name)s' berhasil diaktifkan.", name=office.name), "success")
-    else:
-        flash(_("Kantor '%(name)s' berhasil dinonaktifkan.", name=office.name), "success")
     return jsonify(ok=True, is_active=office.is_active)
 
 
 @manager_bp.route("/offices/<office_id>/detail")
 @login_required
-@role_required("manager")
+@role_required(ROLE_MANAGER)
 def offices_detail(office_id):
     office = Office.query.get_or_404(office_id)
-
-    assigned = (
-        UserOffice.query
-        .join(User, User.id == UserOffice.user_id)
-        .filter(
-            UserOffice.office_id == office_id,
-            User.deleted_at.is_(None),
-        )
-        .order_by(User.full_name)
-        .all()
-    )
 
     employees = [
         {
@@ -1816,24 +3038,39 @@ def offices_detail(office_id):
             "is_primary": uo.is_primary,
             "is_active":  uo.user.is_active,
         }
-        for uo in assigned
+        for uo in (
+            UserOffice.query
+            .join(User, User.id == UserOffice.user_id)
+            .filter(UserOffice.office_id == office_id, User.deleted_at.is_(None))
+            .order_by(User.full_name)
+            .all()
+        )
     ]
+
+    # Sertakan info shift kantor ini
+    shifts = Shift.query.filter_by(office_id=office_id, is_active=True).order_by(Shift.shift_type).all()
+    shifts_data = [
+        {
+            "id":         s.id,
+            "name":       s.name,
+            "shift_type": s.shift_type,
+            "type_label": s.type_label,
+            "time_range": s.time_range_label,
+            "cutoff":     s.cutoff_label,
+            "color_hex":  s.color_hex,
+        }
+        for s in shifts
+    ]
+
     return jsonify(ok=True, office={
-        "id":      str(office.id),
-        "name":    office.name,
-        "address": office.address or "",
-    }, employees=employees)
+        "id": str(office.id), "name": office.name, "address": office.address or "",
+    }, employees=employees, shifts=shifts_data)
 
 
 @manager_bp.route("/offices.json")
 @login_required
-@role_required("manager")
+@role_required(ROLE_MANAGER)
 def manager_offices_json():
-    """Return ALL active offices as fresh JSON (used by GPS.js).
-    Manager boleh check-in dari kantor manapun yang aktif — bukan hanya
-    kantor yang di-assign via UserOffice.
-    """
-    all_active = Office.query.filter_by(is_active=True).all()
     offices = [
         {
             "id":            str(o.id),
@@ -1842,9 +3079,904 @@ def manager_offices_json():
             "lng":           float(o.longitude),
             "radius_meters": int(o.radius_meters),
         }
-        for o in all_active
+        for o in Office.query.filter_by(is_active=True).all()
     ]
     return jsonify({"offices": offices})
+
+
+# =============================================================================
+#  Manager — Bank Accounts (verifikasi)
+# =============================================================================
+
+@manager_bp.route("/bank-accounts")
+@login_required
+@role_required(ROLE_MANAGER)
+def manager_bank_accounts():
+    accounts = (
+        BankAccount.query
+        .filter_by(deleted_at=None)
+        .join(BankAccount.user)
+        .filter(User.deleted_at.is_(None), User.role == ROLE_EMPLOYEE)
+        .order_by(BankAccount.is_verified.asc(), BankAccount.created_at.desc())
+        .all()
+    )
+    return render_template("manager/bank_accounts.html", accounts=accounts)
+
+
+@manager_bp.route("/bank-accounts/<account_id>/verify", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def bank_account_verify(account_id):
+    account = BankAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    account.is_verified = True
+    account.verified_by = current_user.id
+    account.verified_at = now_wib()
+    write_audit("bank_account.verify", table="bank_accounts", record_id=account.id)
+    db.session.commit()
+    return jsonify({"status": "ok", "message": "Rekening berhasil diverifikasi."})
+
+
+@manager_bp.route("/bank-accounts/<account_id>/unverify", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def bank_account_unverify(account_id):
+    account = BankAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    account.is_verified = False
+    account.verified_by = None
+    account.verified_at = None
+    write_audit("bank_account.unverify", table="bank_accounts", record_id=account.id)
+    db.session.commit()
+    return jsonify({"status": "ok", "message": "Verifikasi rekening dibatalkan."})
+
+
+# =============================================================================
+#  Manager — Equipment & Pico
+# =============================================================================
+
+@manager_bp.route("/equipment")
+@login_required
+@role_required(ROLE_MANAGER)
+def equipment():
+    picos         = Pico.query.filter_by(deleted_at=None).order_by(Pico.pico_number.asc()).all()
+    pico_accounts = PicoAccount.query.filter_by(deleted_at=None).order_by(PicoAccount.pico_username.asc()).all()
+    equipments    = Equipment.query.filter_by(deleted_at=None).order_by(Equipment.category.asc(), Equipment.code.asc()).all()
+    employees     = User.query.filter_by(role="employee", is_active=True, deleted_at=None).order_by(User.full_name.asc()).all()
+
+    stats = {
+        "total_picos":          len(picos),
+        "active_picos":         sum(1 for p in picos if p.status == "active"),
+        "total_pico_accounts":  len(pico_accounts),
+        "active_pico_accounts": sum(1 for pa in pico_accounts if pa.status == "active"),
+        "total_equipment":      len(equipments),
+        "needs_attention":      sum(1 for p in picos if p.status in ("maintenance", "lost"))
+                                + sum(1 for e in equipments if e.status in ("maintenance", "lost")),
+    }
+
+    return render_template(
+        "manager/equipment.html",
+        picos=picos, pico_accounts=pico_accounts,
+        equipments=equipments, employees=employees, stats=stats,
+    )
+
+
+@manager_bp.route("/pico/<pico_id>")
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_detail(pico_id):
+    pico            = Pico.query.filter_by(id=pico_id, deleted_at=None).first_or_404()
+    tracker         = pico.tracker
+    current_account = pico.current_account
+
+    return jsonify({
+        "id":               pico.id,
+        "pico_number":      pico.pico_number,
+        "serial_number":    pico.serial_number,
+        "model":            pico.model,
+        "firmware_version": pico.firmware_version,
+        "purchase_date":    pico.purchase_date.isoformat() if pico.purchase_date else None,
+        "warranty_until":   pico.warranty_until.isoformat() if pico.warranty_until else None,
+        "status":           pico.status,
+        "status_label":     pico.status_label,
+        "notes":            pico.notes,
+        "current_account":  {
+            "id":            current_account.id,
+            "pico_username": current_account.pico_username,
+            "call_name":     current_account.call_name,
+            "user_name":     current_account.user.full_name if current_account.user else None,
+        } if current_account else None,
+        "tracker": {
+            "code":         tracker.code,
+            "name":         tracker.name,
+            "status":       tracker.status,
+            "status_label": tracker.status_label,
+        } if tracker else None,
+    })
+
+
+@manager_bp.route("/pico/<pico_id>/status", methods=["PATCH"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_status(pico_id):
+    pico       = Pico.query.filter_by(id=pico_id, deleted_at=None).first_or_404()
+    data       = request.get_json(silent=True) or {}
+    new_status = data.get("status", "").strip()
+
+    if new_status not in ("active", "maintenance", "retired", "lost"):
+        return jsonify({"message": _("Status tidak valid.")}), 400
+
+    old_status  = pico.status
+    pico.status = new_status
+    write_audit("pico.status_change", table="picos", record_id=pico.id,
+                old_data={"status": old_status}, new_data={"status": new_status})
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": _("Status headset diperbarui.")})
+
+
+@manager_bp.route("/pico/add", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_add():
+    data        = request.get_json(silent=True) or {}
+    pico_number = (data.get("pico_number") or "").strip()
+
+    if not pico_number:
+        return jsonify({"message": _("Nomor inventaris Pico wajib diisi.")}), 400
+    if Pico.query.filter_by(pico_number=pico_number, deleted_at=None).first():
+        return jsonify({"message": _("Nomor inventaris '%(n)s' sudah terdaftar.", n=pico_number)}), 409
+
+    serial = (data.get("serial_number") or "").strip() or None
+    if serial and Pico.query.filter_by(serial_number=serial, deleted_at=None).first():
+        return jsonify({"message": _("Serial number sudah terdaftar.")}), 409
+
+    def _parse_date(val):
+        return date.fromisoformat(val) if val else None
+
+    status = data.get("pico_status", "active")
+    if status not in ("active", "maintenance", "retired", "lost"):
+        status = "active"
+
+    pico = Pico(
+        pico_number      = pico_number,
+        serial_number    = serial,
+        model            = (data.get("pico_model") or "").strip() or None,
+        firmware_version = (data.get("firmware_version") or "").strip() or None,
+        purchase_date    = _parse_date(data.get("pico_purchase_date")),
+        warranty_until   = _parse_date(data.get("pico_warranty_until")),
+        status           = status,
+        notes            = (data.get("pico_notes") or "").strip() or None,
+    )
+    db.session.add(pico)
+    write_audit("pico.create", table="picos", new_data={"pico_number": pico_number})
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": _("Headset Pico berhasil ditambahkan."), "pico_id": pico.id})
+
+
+@manager_bp.route("/pico/<pico_id>/assign", methods=["PATCH"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_assign(pico_id):
+    pico            = Pico.query.filter_by(id=pico_id, deleted_at=None).first_or_404()
+    data            = request.get_json(silent=True) or {}
+    pico_account_id = (data.get("pico_account_id") or "").strip() or None
+
+    if pico_account_id:
+        pa = PicoAccount.query.filter_by(id=pico_account_id, deleted_at=None).first()
+        if not pa:
+            return jsonify({"message": _("Akun Pico tidak ditemukan.")}), 404
+
+        old_pa = PicoAccount.query.filter_by(current_pico_id=pico.id, deleted_at=None).first()
+        if old_pa and old_pa.id != pa.id:
+            old_pa.current_pico_id = None
+
+        old_pico_id        = pa.current_pico_id
+        pa.current_pico_id = pico.id
+        write_audit("pico.assign", table="picos", record_id=pico.id,
+                    old_data={"pico_account_id": str(old_pico_id) if old_pico_id else None},
+                    new_data={"pico_account_id": pa.id})
+        db.session.commit()
+        return jsonify({"status": "ok", "message": _("Akun ditetapkan ke headset."), "pico_username": pa.pico_username})
+
+    for pa in PicoAccount.query.filter_by(current_pico_id=pico.id, deleted_at=None).all():
+        pa.current_pico_id = None
+    write_audit("pico.unassign", table="picos", record_id=pico.id)
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Semua akun dilepas dari headset."), "pico_username": None})
+
+
+@manager_bp.route("/equipment/<equipment_id>")
+@login_required
+@role_required(ROLE_MANAGER)
+def equipment_detail(equipment_id):
+    eq = Equipment.query.filter_by(id=equipment_id, deleted_at=None).first_or_404()
+    return jsonify({
+        "id":                   eq.id,
+        "code":                 eq.code,
+        "name":                 eq.name,
+        "category":             eq.category,
+        "category_label":       eq.category_label,
+        "brand":                eq.brand,
+        "model":                eq.model,
+        "serial_number":        eq.serial_number,
+        "purchase_date":        eq.purchase_date.isoformat() if eq.purchase_date else None,
+        "warranty_until":       eq.warranty_until.isoformat() if eq.warranty_until else None,
+        "paired_pico_number":   eq.paired_pico.pico_number if eq.paired_pico else None,
+        "holder_name":          eq.holder.full_name if eq.holder else None,
+        "status":               eq.status,
+        "status_label":         eq.status_label,
+        "notes":                eq.notes,
+    })
+
+
+@manager_bp.route("/equipment/<equipment_id>/status", methods=["PATCH"])
+@login_required
+@role_required(ROLE_MANAGER)
+def equipment_status(equipment_id):
+    eq         = Equipment.query.filter_by(id=equipment_id, deleted_at=None).first_or_404()
+    data       = request.get_json(silent=True) or {}
+    new_status = data.get("status", "").strip()
+
+    if new_status not in ("available", "in_use", "maintenance", "retired", "lost"):
+        return jsonify({"message": _("Status tidak valid.")}), 400
+
+    old_status = eq.status
+    eq.status  = new_status
+    write_audit("equipment.status_change", table="equipment", record_id=eq.id,
+                old_data={"status": old_status}, new_data={"status": new_status})
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Status peralatan diperbarui.")})
+
+
+@manager_bp.route("/equipment/<equipment_id>/assign", methods=["PATCH"])
+@login_required
+@role_required(ROLE_MANAGER)
+def equipment_assign(equipment_id):
+    eq      = Equipment.query.filter_by(id=equipment_id, deleted_at=None).first_or_404()
+    data    = request.get_json(silent=True) or {}
+    user_id = (data.get("user_id") or "").strip() or None
+
+    if user_id:
+        user = User.query.filter_by(id=user_id, role=ROLE_EMPLOYEE, is_active=True, deleted_at=None).first()
+        if not user:
+            return jsonify({"message": _("Karyawan tidak ditemukan.")}), 404
+        user_name = user.full_name
+        if eq.status == "available":
+            eq.status = "in_use"
+    else:
+        user_name = None
+        if eq.status == "in_use":
+            eq.status = "available"
+
+    old_held_by        = eq.held_by_user_id
+    eq.held_by_user_id = user_id
+    write_audit("equipment.assign", table="equipment", record_id=eq.id,
+                old_data={"held_by_user_id": old_held_by}, new_data={"held_by_user_id": user_id})
+    db.session.commit()
+
+    msg = (_("%(name)s ditetapkan sebagai pemegang %(code)s.", name=user_name, code=eq.code)
+           if user_name else _("Pemegang %(code)s dilepas.", code=eq.code))
+    return jsonify({"status": "ok", "message": msg, "user_name": user_name})
+
+
+@manager_bp.route("/equipment/add", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def equipment_add():
+    data = request.get_json(silent=True) or {}
+    code = (data.get("code") or "").strip()
+    name = (data.get("name") or "").strip()
+    cat  = (data.get("category") or "other").strip()
+
+    if not code:
+        return jsonify({"message": _("Kode inventaris wajib diisi.")}), 400
+    if not name:
+        return jsonify({"message": _("Nama alat wajib diisi.")}), 400
+    if cat not in ("tracker", "camera", "cable", "charger", "mount", "storage", "other"):
+        cat = "other"
+    if Equipment.query.filter_by(code=code, deleted_at=None).first():
+        return jsonify({"message": _("Kode '%(c)s' sudah terdaftar.", c=code)}), 409
+
+    def _parse_date(val):
+        return date.fromisoformat(val) if val else None
+
+    status = data.get("status", "available")
+    if status not in ("available", "in_use", "maintenance", "retired", "lost"):
+        status = "available"
+
+    paired_pico_id = (data.get("paired_pico_id") or "").strip() or None
+    if paired_pico_id and not Pico.query.filter_by(id=paired_pico_id, deleted_at=None).first():
+        return jsonify({"message": _("Device Pico tidak ditemukan.")}), 400
+
+    eq = Equipment(
+        code           = code,
+        name           = name,
+        category       = cat,
+        brand          = (data.get("brand") or "").strip() or None,
+        model          = (data.get("model") or "").strip() or None,
+        serial_number  = (data.get("serial_number") or "").strip() or None,
+        purchase_date  = _parse_date(data.get("purchase_date")),
+        warranty_until = _parse_date(data.get("warranty_until")),
+        paired_pico_id = paired_pico_id,
+        status         = status,
+        notes          = (data.get("notes") or "").strip() or None,
+    )
+    db.session.add(eq)
+    write_audit("equipment.create", table="equipment", new_data={"code": code, "name": name})
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": _("Peralatan '%(n)s' berhasil ditambahkan.", n=name)})
+
+
+# =============================================================================
+#  Manager — Pico Accounts
+# =============================================================================
+
+@manager_bp.route("/pico-accounts")
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_accounts_list():
+    accounts = PicoAccount.query.filter_by(deleted_at=None).order_by(PicoAccount.pico_username.asc()).all()
+    rows = [
+        {
+            "id":            pa.id,
+            "pico_username": pa.pico_username,
+            "call_name":     pa.call_name,
+            "user_name":     pa.user.full_name if pa.user else None,
+            "user_id":       pa.user_id,
+            "current_pico":  pa.current_pico.pico_number if pa.current_pico else None,
+            "gender":        pa.gender,
+            "gender_label":  pa.gender_label,
+            "height_cm":     float(pa.height_cm)     if pa.height_cm     else None,
+            "arm_length_cm": float(pa.arm_length_cm) if pa.arm_length_cm else None,
+            "leg_length_cm": float(pa.leg_length_cm) if pa.leg_length_cm else None,
+            "status":        pa.status,
+            "status_label":  pa.status_label,
+            "notes":         pa.notes,
+        }
+        for pa in accounts
+    ]
+    return jsonify({"accounts": rows})
+
+
+@manager_bp.route("/pico-accounts/<account_id>")
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_account_detail(account_id):
+    pa = PicoAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    return jsonify({
+        "id":               pa.id,
+        "pico_username":    pa.pico_username,
+        "call_name":        pa.call_name,
+        "user_id":          pa.user_id,
+        "user_name":        pa.user.full_name if pa.user else None,
+        "current_pico_id":  pa.current_pico_id,
+        "current_pico":     pa.current_pico.pico_number if pa.current_pico else None,
+        "gender":           pa.gender,
+        "height_cm":        float(pa.height_cm)     if pa.height_cm     else None,
+        "arm_length_cm":    float(pa.arm_length_cm) if pa.arm_length_cm else None,
+        "leg_length_cm":    float(pa.leg_length_cm) if pa.leg_length_cm else None,
+        "status":           pa.status,
+        "notes":            pa.notes,
+    })
+
+
+@manager_bp.route("/pico-accounts/add", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_account_add():
+    data          = request.get_json(silent=True) or {}
+    pico_username = (data.get("pico_username") or "").strip()
+
+    if not pico_username:
+        return jsonify({"message": _("Username platform wajib diisi.")}), 400
+    if PicoAccount.query.filter_by(pico_username=pico_username).first():
+        return jsonify({"message": _("Username '%(u)s' sudah terdaftar.", u=pico_username)}), 409
+
+    user_id = (data.get("user_id") or "").strip() or None
+    if user_id:
+        if not User.query.filter_by(id=user_id, deleted_at=None).first():
+            return jsonify({"message": _("Karyawan tidak ditemukan.")}), 404
+        if PicoAccount.query.filter_by(user_id=user_id, deleted_at=None).first():
+            return jsonify({"message": _("Karyawan ini sudah memiliki akun Pico.")}), 409
+
+    current_pico_id = (data.get("current_pico_id") or "").strip() or None
+    if current_pico_id and not Pico.query.filter_by(id=current_pico_id, deleted_at=None).first():
+        return jsonify({"message": _("Device Pico tidak ditemukan.")}), 404
+
+    def _to_decimal(val):
+        if val in (None, ""):
+            return None
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return None
+
+    gender = data.get("gender") or None
+    if gender not in ("male", "female", "other"):
+        gender = None
+
+    status = data.get("status", "active")
+    if status not in ("active", "inactive", "resigned"):
+        status = "active"
+
+    pa = PicoAccount(
+        pico_username   = pico_username,
+        call_name       = (data.get("call_name") or "").strip() or None,
+        user_id         = user_id,
+        current_pico_id = current_pico_id,
+        gender          = gender,
+        height_cm       = _to_decimal(data.get("height_cm")),
+        arm_length_cm   = _to_decimal(data.get("arm_length_cm")),
+        leg_length_cm   = _to_decimal(data.get("leg_length_cm")),
+        status          = status,
+        notes           = (data.get("notes") or "").strip() or None,
+    )
+    db.session.add(pa)
+    write_audit("pico_account.create", table="pico_accounts",
+                new_data={"pico_username": pico_username, "user_id": user_id})
+    db.session.commit()
+
+    return jsonify({"status": "ok", "message": _("Akun Pico berhasil ditambahkan."), "account_id": pa.id})
+
+
+@manager_bp.route("/pico-accounts/<account_id>", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_account_update(account_id):
+    pa   = PicoAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    data = request.get_json(silent=True) or {}
+    old  = {"call_name": pa.call_name, "user_id": pa.user_id, "status": pa.status}
+
+    if "call_name" in data:
+        pa.call_name = (data["call_name"] or "").strip() or None
+
+    if "user_id" in data:
+        new_uid = (data["user_id"] or "").strip() or None
+        if new_uid and new_uid != pa.user_id:
+            if not User.query.filter_by(id=new_uid, deleted_at=None).first():
+                return jsonify({"message": _("Karyawan tidak ditemukan.")}), 404
+            existing = PicoAccount.query.filter(
+                PicoAccount.user_id == new_uid,
+                PicoAccount.id      != pa.id,
+                PicoAccount.deleted_at.is_(None),
+            ).first()
+            if existing:
+                return jsonify({"message": _("Karyawan ini sudah memiliki akun Pico lain.")}), 409
+        pa.user_id = new_uid
+
+    if "current_pico_id" in data:
+        new_pid = (data["current_pico_id"] or "").strip() or None
+        if new_pid and not Pico.query.filter_by(id=new_pid, deleted_at=None).first():
+            return jsonify({"message": _("Device Pico tidak ditemukan.")}), 404
+        pa.current_pico_id = new_pid
+
+    VALID_GENDER = ("male", "female", "other")
+    if "gender" in data:
+        g = data["gender"] or None
+        pa.gender = g if g in VALID_GENDER else None
+
+    def _to_decimal(val):
+        if val in (None, ""):
+            return None
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return None
+
+    if "height_cm"     in data: pa.height_cm     = _to_decimal(data["height_cm"])
+    if "arm_length_cm" in data: pa.arm_length_cm = _to_decimal(data["arm_length_cm"])
+    if "leg_length_cm" in data: pa.leg_length_cm = _to_decimal(data["leg_length_cm"])
+
+    if "status" in data and data["status"] in ("active", "inactive", "resigned"):
+        pa.status = data["status"]
+
+    if "notes" in data:
+        pa.notes = (data["notes"] or "").strip() or None
+
+    write_audit("pico_account.update", table="pico_accounts", record_id=pa.id,
+                old_data=old, new_data={"status": pa.status, "user_id": pa.user_id})
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Akun Pico diperbarui.")})
+
+
+@manager_bp.route("/pico-accounts/<account_id>/assign-device", methods=["PATCH"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_account_assign_device(account_id):
+    pa      = PicoAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    data    = request.get_json(silent=True) or {}
+    pico_id = (data.get("pico_id") or "").strip() or None
+    old_pico_id = pa.current_pico_id
+
+    if pico_id:
+        pico = Pico.query.filter_by(id=pico_id, deleted_at=None).first()
+        if not pico:
+            return jsonify({"message": _("Device Pico tidak ditemukan.")}), 404
+        pa.current_pico_id = pico_id
+        msg = _("Device ditetapkan ke akun %(u)s.", u=pa.pico_username)
+    else:
+        pa.current_pico_id = None
+        msg = _("Device dilepas dari akun %(u)s.", u=pa.pico_username)
+
+    write_audit("pico_account.assign_device", table="pico_accounts", record_id=pa.id,
+                old_data={"current_pico_id": str(old_pico_id) if old_pico_id else None},
+                new_data={"current_pico_id": pico_id})
+    db.session.commit()
+    return jsonify({"status": "ok", "message": msg})
+
+
+@manager_bp.route("/pico-accounts/<account_id>", methods=["DELETE"])
+@login_required
+@role_required(ROLE_MANAGER)
+def pico_account_delete(account_id):
+    pa = PicoAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    pa.deleted_at = now_wib()
+    pa.status     = "inactive"
+    write_audit("pico_account.delete", table="pico_accounts", record_id=pa.id,
+                old_data={"pico_username": pa.pico_username})
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Akun Pico '%(u)s' dinonaktifkan.", u=pa.pico_username)})
+
+
+# =============================================================================
+#  Manager — Performance
+# =============================================================================
+
+ALLOWED_EXTENSIONS = {"csv"}
+
+
+def _allowed_file(filename: str) -> bool:
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+INSPECT_RESULT_MAP = {
+    "INSPECT_PASSED":  "INSPECT_PASSED",
+    "INSPECT_FAILED":  "INSPECT_FAILED",
+    "INSPECT_WAITING": "INSPECT_WAITING",
+    "INSPECT_SKIPPED": "INSPECT_SKIPPED",
+}
+
+
+def _parse_dt(val) -> datetime | None:
+    if pd.isna(val) or not str(val).strip():
+        return None
+    try:
+        return pd.to_datetime(val).to_pydatetime().replace(tzinfo=None)
+    except Exception:
+        return None
+
+
+def _import_performance_csv(file_bytes: bytes, filename: str) -> dict:
+    try:
+        df = pd.read_csv(io.BytesIO(file_bytes))
+    except Exception as e:
+        return {"inserted": 0, "skipped": 0, "errors": [f"Gagal membaca CSV: {e}"]}
+
+    required_cols = {"project", "producer", "data_name"}
+    missing = required_cols - set(df.columns)
+    if missing:
+        return {"inserted": 0, "skipped": 0, "errors": [f"Kolom wajib tidak ada: {', '.join(missing)}"]}
+
+    inserted = 0
+    skipped  = 0
+    errors   = []
+    now      = now_wib().replace(tzinfo=None)
+
+    pico_map = {
+        pa.pico_username: (pa.id, pa.user_id)
+        for pa in PicoAccount.query.filter_by(deleted_at=None).all()
+    }
+
+    for _, row in df.iterrows():
+        project_code  = str(row.get("project",   "") or "").strip()
+        pico_username = str(row.get("producer",  "") or "").strip()
+        data_name     = str(row.get("data_name", "") or "").strip()
+
+        if not project_code or not pico_username or not data_name:
+            skipped += 1
+            continue
+
+        proj = ProductionProject.query.filter_by(project_code=project_code).first()
+        if not proj:
+            proj = ProductionProject(project_code=project_code, project_name=project_code, status="active")
+            db.session.add(proj)
+            db.session.flush()
+
+        if ProductionPerformance.query.filter_by(project_code=project_code, data_name=data_name).first():
+            skipped += 1
+            continue
+
+        pico_account_id, user_id = pico_map.get(pico_username, (None, None))
+
+        raw_result     = str(row.get("inspect_result", "") or "").strip().upper()
+        inspect_result = INSPECT_RESULT_MAP.get(raw_result)
+
+        try:
+            platform_task_id = int(row["platform_task_id"]) if pd.notna(row.get("platform_task_id")) else None
+        except (ValueError, TypeError):
+            platform_task_id = None
+
+        try:
+            perf = ProductionPerformance(
+                project_code              = project_code,
+                pico_username             = pico_username,
+                pico_account_id           = pico_account_id,
+                user_id                   = user_id,
+                data_name                 = data_name,
+                team                      = str(row.get("team", "") or "").strip() or None,
+                task_name                 = str(row.get("task_name", "") or "").strip() or None,
+                platform_task_id          = platform_task_id,
+                start_produce_time        = _parse_dt(row.get("start_produce_time")),
+                inspect_time              = _parse_dt(row.get("inspect_time")),
+                fps                       = float(row["fps"])            if pd.notna(row.get("fps")) else None,
+                video_duration            = float(row["video_duration"]) if pd.notna(row.get("video_duration")) else None,
+                inspect_result            = inspect_result,
+                inspect_error_type_en     = str(row.get("inspect_error_type_en", "") or "").strip() or None,
+                inspect_error_type_cn     = str(row.get("inspect_error_type_cn", "") or "").strip() or None,
+                inspect_issue_description = str(row.get("inspect_issue_description", "") or "").strip() or None,
+                import_batch              = filename,
+                imported_at               = now,
+            )
+            db.session.add(perf)
+            inserted += 1
+        except Exception as e:
+            errors.append(f"{data_name}: {e}")
+            db.session.rollback()
+            continue
+
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return {"inserted": 0, "skipped": skipped, "errors": [f"Commit gagal: {e}"]}
+
+    return {"inserted": inserted, "skipped": skipped, "errors": errors}
+
+
+@manager_bp.route("/performance/upload", methods=["GET"])
+@login_required
+@role_required(ROLE_MANAGER)
+def performance_upload():
+    recent_batches = (
+        db.session.query(
+            ProductionPerformance.import_batch,
+            ProductionPerformance.imported_at,
+            db.func.count(ProductionPerformance.id).label("total"),
+        )
+        .group_by(ProductionPerformance.import_batch, ProductionPerformance.imported_at)
+        .order_by(ProductionPerformance.imported_at.desc())
+        .limit(10)
+        .all()
+    )
+    return render_template("manager/performance_upload.html", recent_batches=recent_batches)
+
+
+@manager_bp.route("/performance/upload", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def performance_upload_post():
+    files = request.files.getlist("csv_files")
+    if not files or all(f.filename == "" for f in files):
+        return jsonify({"message": "Tidak ada file yang dipilih."}), 400
+
+    results = []
+    for f in files:
+        if not f or not _allowed_file(f.filename):
+            results.append({"filename": f.filename, "inserted": 0, "skipped": 0,
+                             "errors": ["Hanya file .csv yang diperbolehkan."]})
+            continue
+        filename   = secure_filename(f.filename)
+        file_bytes = f.read()
+        result     = _import_performance_csv(file_bytes, filename)
+        result["filename"] = filename
+        results.append(result)
+        write_audit("performance.import_csv", table="production_performances",
+                    new_data={"file": filename, "inserted": result["inserted"], "skipped": result["skipped"]})
+
+    return jsonify({
+        "status":  "ok",
+        "results": results,
+        "total":   {
+            "inserted": sum(r["inserted"] for r in results),
+            "skipped":  sum(r["skipped"]  for r in results),
+        },
+        "errors":  [e for r in results for e in r.get("errors", [])][:20],
+    })
+
+
+@manager_bp.route("/performance")
+@login_required
+@role_required(ROLE_MANAGER)
+def performance_dashboard():
+    projects = (
+        ProductionProject.query
+        .filter(ProductionProject.status.in_(["active", "completed"]))
+        .order_by(ProductionProject.created_at.desc())
+        .all()
+    )
+    top_producers = (
+        db.session.query(
+            ProductionPerformance.pico_username,
+            db.func.count(ProductionPerformance.id).label("total"),
+            db.func.sum(db.case((ProductionPerformance.inspect_result == "INSPECT_PASSED", 1), else_=0)).label("passed"),
+            db.func.sum(db.case((ProductionPerformance.inspect_result == "INSPECT_FAILED", 1), else_=0)).label("failed"),
+        )
+        .group_by(ProductionPerformance.pico_username)
+        .order_by(db.text("passed DESC"))
+        .limit(10)
+        .all()
+    )
+    return render_template("manager/performance_dashboard.html", projects=projects, top_producers=top_producers)
+
+
+@manager_bp.route("/performance/data")
+@login_required
+@role_required(ROLE_MANAGER)
+def performance_data():
+    project_code  = request.args.get("project_code", "")
+    pico_username = request.args.get("pico_username", "")
+    result_filter = request.args.get("inspect_result", "")
+    page          = max(1, int(request.args.get("page", 1)))
+    per_page      = min(100, max(10, int(request.args.get("per_page", 50))))
+
+    q = ProductionPerformance.query
+    if project_code:  q = q.filter_by(project_code=project_code)
+    if pico_username: q = q.filter_by(pico_username=pico_username)
+    if result_filter: q = q.filter_by(inspect_result=result_filter)
+
+    pagination = q.order_by(ProductionPerformance.start_produce_time.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    rows = [
+        {
+            "id":                r.id,
+            "project_code":      r.project_code,
+            "pico_username":     r.pico_username,
+            "data_name":         r.data_name,
+            "task_name":         r.task_name,
+            "start_produce":     r.start_produce_time.strftime("%Y-%m-%d %H:%M") if r.start_produce_time else None,
+            "inspect_time":      r.inspect_time.strftime("%Y-%m-%d %H:%M")       if r.inspect_time       else None,
+            "fps":               float(r.fps)   if r.fps   else None,
+            "duration":          r.duration_label,
+            "inspect_result":    r.inspect_result,
+            "result_label":      r.result_label,
+            "error_en":          r.inspect_error_type_en,
+            "issue_description": r.inspect_issue_description,
+        }
+        for r in pagination.items
+    ]
+
+    return jsonify({"rows": rows, "page": page, "per_page": per_page,
+                    "total": pagination.total, "pages": pagination.pages})
+
+
+# =============================================================================
+#  Manager — Company Day Offs
+# =============================================================================
+
+@manager_bp.route("/company-dayoffs")
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs():
+    year_str = request.args.get("year", "")
+    try:
+        year = int(year_str)
+    except ValueError:
+        year = today_wib().year
+
+    current_year = today_wib().year
+    all_offices  = Office.query.filter_by(is_active=True).order_by(Office.name).all()
+    dayoffs = (
+        CompanyDayOff.query
+        .filter(db.extract("year", CompanyDayOff.date) == year)
+        .order_by(CompanyDayOff.date.asc())
+        .all()
+    )
+
+    return render_template(
+        "manager/company_dayoffs.html",
+        dayoffs         = dayoffs,
+        all_offices     = all_offices,
+        selected_year   = year,
+        available_years = list(range(current_year - 1, current_year + 3)),
+    )
+
+
+@manager_bp.route("/company-dayoffs", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_create():
+    data       = request.get_json(silent=True) or {}
+    name       = (data.get("name") or "").strip()
+    dates_raw  = data.get("dates") or []
+    applies_to = data.get("applies_to", "all")
+    office_id  = (data.get("office_id") or "").strip() or None
+    note       = (data.get("note") or "").strip() or None
+
+    if not name:
+        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
+    if not dates_raw:
+        return jsonify({"message": _("Pilih minimal satu tanggal.")}), 400
+    if applies_to not in ("all", "office"):
+        return jsonify({"message": _("applies_to tidak valid.")}), 400
+    if applies_to == "office":
+        if not office_id:
+            return jsonify({"message": _("Pilih kantor untuk libur per-kantor.")}), 400
+        if not Office.query.get(office_id):
+            return jsonify({"message": _("Kantor tidak ditemukan.")}), 400
+
+    created = []
+    skipped = []
+    for ds in dates_raw:
+        try:
+            d = date.fromisoformat(ds)
+        except ValueError:
+            continue
+        if CompanyDayOff.query.filter(
+            CompanyDayOff.date       == d,
+            CompanyDayOff.applies_to == applies_to,
+            CompanyDayOff.office_id  == office_id,
+        ).first():
+            skipped.append(ds)
+            continue
+        db.session.add(CompanyDayOff(
+            date        = d,
+            name        = name,
+            applies_to  = applies_to,
+            office_id   = office_id if applies_to == "office" else None,
+            declared_by = current_user.id,
+            note        = note,
+        ))
+        created.append(ds)
+
+    if not created:
+        return jsonify({"message": _("Semua tanggal yang dipilih sudah terdaftar.")}), 409
+
+    for ds in created:
+        _apply_company_dayoff_to_attendance(date.fromisoformat(ds), applies_to, office_id)
+
+    write_audit("company_dayoff.create", table="company_day_offs",
+                new_data={"name": name, "dates": created, "applies_to": applies_to})
+    db.session.commit()
+
+    msg = _("%(n)s hari libur berhasil ditambahkan.", n=len(created))
+    if skipped:
+        msg += " " + _("%(n)s tanggal dilewati (sudah ada).", n=len(skipped))
+    return jsonify({"status": "ok", "message": msg, "created": created})
+
+
+@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["DELETE"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_delete(dayoff_id):
+    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
+    _revert_company_dayoff_attendance(dayoff)
+    write_audit("company_dayoff.delete", table="company_day_offs", record_id=dayoff.id,
+                old_data={"name": dayoff.name, "date": str(dayoff.date)})
+    db.session.delete(dayoff)
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Hari libur berhasil dihapus.")})
+
+
+@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_update(dayoff_id):
+    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
+    data   = request.get_json(silent=True) or {}
+    name   = (data.get("name") or "").strip()
+
+    if not name:
+        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
+
+    dayoff.name = name
+    dayoff.note = (data.get("note") or "").strip() or None
+    write_audit("company_dayoff.update", table="company_day_offs", record_id=dayoff.id,
+                new_data={"name": dayoff.name})
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Hari libur diperbarui.")})
 
 
 # =============================================================================
@@ -1858,44 +3990,37 @@ executive_bp = Blueprint("executive", __name__, url_prefix="/executive")
 @login_required
 @role_required(ROLE_EXECUTIVE)
 def dashboard():
-    today  = today_wib()
+    today   = today_wib()
     offices = Office.query.filter_by(is_active=True).all()
 
     office_cards = []
     for office in offices:
         employee_ids = [
-            uo.user_id for uo in UserOffice.query.filter_by(
-                office_id=office.id, is_primary=True
-            ).all()
+            uo.user_id for uo in UserOffice.query.filter_by(office_id=office.id, is_primary=True).all()
             if uo.user.role == ROLE_EMPLOYEE and uo.user.is_active
         ]
-        total = len(employee_ids)
-
-        logs_today = AttendanceLog.query.filter(
+        total   = len(employee_ids)
+        logs    = AttendanceLog.query.filter(
             AttendanceLog.user_id.in_(employee_ids),
             AttendanceLog.work_date == today,
         ).all()
-
-        present = sum(1 for l in logs_today if l.status in ("present", "late"))
-        late    = sum(1 for l in logs_today if l.status == "late")
-        pct     = round(present / total * 100) if total else 0
+        present = sum(1 for l in logs if l.status in ("present", "late"))
+        late    = sum(1 for l in logs if l.status == "late")
 
         office_cards.append({
             "office":  office,
             "total":   total,
             "present": present,
             "late":    late,
-            "pct":     pct,
+            "pct":     round(present / total * 100) if total else 0,
         })
-
-    trend_data = _build_trend(offices, days=30)
 
     return render_template(
         "executive/dashboard.html",
-        greeting      = greeting_now(),
-        today_label   = today_label(),
-        office_cards  = office_cards,
-        trend_data    = trend_data,
+        greeting     = greeting_now(),
+        today_label  = today_label(),
+        office_cards = office_cards,
+        trend_data   = _build_trend(offices, days=30),
     )
 
 
@@ -1907,286 +4032,63 @@ def report_download():
     try:
         year, month = map(int, month_str.split("-"))
     except ValueError:
-        now   = today_wib()
+        now = today_wib()
         year, month = now.year, now.month
 
     month_start = date(year, month, 1)
-    month_end   = date(year, month + 1, 1) - timedelta(days=1) if month < 12 \
-                  else date(year + 1, 1, 1) - timedelta(days=1)
+    month_end   = (
+        date(year, month + 1, 1) - timedelta(days=1)
+        if month < 12 else date(year + 1, 1, 1) - timedelta(days=1)
+    )
 
-    employees = User.query.filter_by(
-        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
-    ).order_by(User.full_name).all()
+    employees = User.query.filter_by(role=ROLE_EMPLOYEE, is_active=True, deleted_at=None).order_by(User.full_name).all()
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow([
-        "Nama", "Email", "Departemen", "Kantor",
-        "Hadir", "Terlambat", "Absen", "Sakit", "Izin",
-        "Rata-rata Jam Kerja",
-    ])
+    writer.writerow(["Nama", "Email", "Departemen", "Kantor", "Shift", "Hadir", "Terlambat",
+                     "Absen", "Sakit", "Izin", "Rata-rata Jam Kerja"])
 
     for emp in employees:
-        primary = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
+        primary     = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
         office_name = primary.office.name if primary else "-"
-
-        logs = AttendanceLog.query.filter(
+        shift       = get_user_shift(emp)
+        shift_name  = shift.type_label if shift else "—"
+        logs        = AttendanceLog.query.filter(
             AttendanceLog.user_id   == emp.id,
             AttendanceLog.work_date >= month_start,
             AttendanceLog.work_date <= month_end,
         ).all()
-        s = _summarize_logs(logs)
-        wm = [l.working_minutes for l in logs if l.working_minutes]
+        s   = _summarize_logs(logs)
+        wm  = [l.working_minutes for l in logs if l.working_minutes]
         avg = round(sum(wm) / len(wm) / 60, 1) if wm else 0
-
         writer.writerow([
-            emp.full_name, emp.email, emp.department or "-", office_name,
+            emp.full_name, emp.email, emp.department or "-", office_name, shift_name,
             s["present"], s["late"], s["absent"], s["sick"],
             s["day_off"] + s["extra_off"], avg,
         ])
 
     output.seek(0)
-    filename = f"laporan_eksekutif_{year}_{month:02d}.csv"
     return send_file(
         io.BytesIO(output.getvalue().encode("utf-8-sig")),
         mimetype      = "text/csv",
         as_attachment = True,
-        download_name = filename,
+        download_name = f"laporan_eksekutif_{year}_{month:02d}.csv",
     )
 
 
 # =============================================================================
-#  Private helpers
+#  Notifications — Employee & Manager
 # =============================================================================
 
-def _summarize_logs(logs) -> dict:
-    result = {"present": 0, "late": 0, "absent": 0,
-              "sick": 0, "day_off": 0, "extra_off": 0, "remote": 0}
-    for log in logs:
-        key = log.status if log.status in result else "absent"
-        result[key] += 1
-    return result
-
-
-def _count_working_days(user: "User",
-                        date_from: date,
-                        date_to: date,
-                        company_dayoff_dates: set) -> int:
-    """
-    Hitung jumlah hari kerja yang diharapkan untuk user dalam rentang
-    [date_from, date_to] (inklusif).
-
-    Hari yang DIKECUALIKAN:
-      • Hari libur mingguan — hari yang tidak ada dalam work_days pada
-        WorkSchedule aktif karyawan. Jika tidak ada schedule, default
-        Senin–Jumat (isoweekday 1–5).
-      • Hari libur perusahaan (CompanyDayOff) yang berlaku untuk karyawan
-        ini — diteruskan sebagai company_dayoff_dates.
-    """
-    # Ambil jadwal aktif
-    schedule = WorkSchedule.query.filter(
-        WorkSchedule.user_id        == user.id,
-        WorkSchedule.effective_from <= date_to,
-        db.or_(
-            WorkSchedule.effective_until == None,   # noqa: E711
-            WorkSchedule.effective_until >= date_from,
-        ),
-    ).order_by(WorkSchedule.effective_from.desc()).first()
-
-    # work_days: list of ISO weekday int, 1=Senin … 7=Minggu
-    if schedule and schedule.work_days:
-        work_days_set = set(schedule.work_days)
-    else:
-        work_days_set = {1, 2, 3, 4, 5}   # default Senin–Jumat
-
-    count  = 0
-    cursor = date_from
-    one_day = timedelta(days=1)
-    while cursor <= date_to:
-        if cursor.isoweekday() in work_days_set and cursor not in company_dayoff_dates:
-            count += 1
-        cursor += one_day
-    return count
-
-
-def _last_n_months(n: int) -> list[dict]:
-    months = []
-    now = today_wib()
-    for i in range(n):
-        m = now.month - i
-        y = now.year
-        while m <= 0:
-            m += 12
-            y -= 1
-        months.append({
-            "year":  y,
-            "month": m,
-            "value": f"{y}-{m:02d}",
-            "label": f"{MONTHS_ID[m]} {y}",
-        })
-    return months
-
-
-def mark_absent_at_cutoff() -> int:
-    """
-    Dipanggil oleh scheduler setiap hari pukul 09:00 WIB.
-    Untuk setiap karyawan aktif yang belum punya AttendanceLog hari ini
-    (dan bukan hari libur/izin), buat record status='absent'.
-    Mengembalikan jumlah record yang dibuat.
-    """
-    today  = today_wib()
-    cutoff = WIB  # timezone saja, waktu sudah 09:00 saat dipanggil scheduler
-    count  = 0
-
-    employees = User.query.filter_by(
-        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
-    ).all()
-
-    for emp in employees:
-        # ── Perlindungan karyawan baru ──────────────────────────────────────
-        # Jangan buat record absent untuk hari di mana akun belum ada.
-        # Scheduler berjalan jam 09:00 WIB untuk hari 'today'. Karyawan yang
-        # baru dibuat HARI INI (created_at.date() == today) tidak boleh di-absent
-        # karena mereka baru saja di-onboarding dan belum mengenal sistem.
-        # Absent hanya dibuat untuk karyawan yang akunnya dibuat SEBELUM today.
-        if emp.created_at:
-            emp_created_date = (
-                emp.created_at.date()
-                if not emp.created_at.tzinfo
-                else emp.created_at.astimezone(WIB).date()
-            )
-        else:
-            emp_created_date = today
-
-        if emp_created_date >= today:
-            continue  # akun baru dibuat hari ini atau lebih baru → skip, tidak absent
-
-        # Sudah ada log hari ini? lewati
-        existing = AttendanceLog.query.filter_by(
-            user_id=emp.id, work_date=today
-        ).first()
-        if existing:
-            continue
-
-        # Cek apakah ada izin/libur yang disetujui untuk hari ini
-        approved_leave = LeaveRequest.query.filter(
-            LeaveRequest.user_id    == emp.id,
-            LeaveRequest.status     == "approved",
-            LeaveRequest.start_date <= today,
-            LeaveRequest.end_date   >= today,
-        ).first()
-        if approved_leave:
-            continue
-
-        # Cek libur perusahaan (CompanyDayOff)
-        company_off = CompanyDayOff.query.filter(
-            CompanyDayOff.date == today,
-            (CompanyDayOff.applies_to == "all") |
-            (CompanyDayOff.office_id.in_([
-                uo.office_id for uo in UserOffice.query.filter_by(user_id=emp.id).all()
-            ]))
-        ).first()
-        if company_off:
-            continue
-
-        # Cek jadwal kerja — apakah hari ini hari libur mingguan karyawan
-        schedule = WorkSchedule.query.filter(
-            WorkSchedule.user_id        == emp.id,
-            WorkSchedule.effective_from <= today,
-            (WorkSchedule.effective_until == None) | (WorkSchedule.effective_until >= today),
-        ).order_by(WorkSchedule.effective_from.desc()).first()
-
-        if schedule:
-            # work_days: list int, 1=Senin…7=Minggu (ISO weekday)
-            work_days = schedule.work_days or []
-            if today.isoweekday() not in work_days:
-                continue  # hari libur mingguan, jangan buat absent
-
-        # Ambil kantor utama
-        user_office = UserOffice.query.filter_by(
-            user_id=emp.id, is_primary=True
-        ).first()
-        if not user_office:
-            continue
-
-        log = AttendanceLog(
-            user_id   = emp.id,
-            office_id = user_office.office_id,
-            work_date = today,
-            status    = "absent",
-            source    = "system",
-        )
-        db.session.add(log)
-
-        # Kirim notifikasi in-app ke manager
-        _notify_managers_absent(emp, today)
-        count += 1
-
-    if count:
-        db.session.commit()
-    return count
-
-
-def _notify_managers_absent(employee: "User", work_date: date) -> None:
-    """Buat notifikasi in-app untuk semua manager aktif bahwa employee tidak hadir."""
-    managers = User.query.filter_by(
-        role=ROLE_MANAGER, is_active=True, deleted_at=None
-    ).all()
-    for mgr in managers:
-        notif = Notification(
-            user_id  = mgr.id,
-            type     = "absent_alert",
-            title    = f"{employee.full_name} tidak hadir",
-            body     = f"{employee.full_name} belum melakukan absensi pada {work_date.strftime('%d/%m/%Y')} dan telah ditandai Tidak Hadir.",
-            channel  = "in_app",
-            ref_type = "attendance",
-        )
-        db.session.add(notif)
-
-
-def _build_trend(offices, days: int = 30) -> list[dict]:
-    today = today_wib()
-    result = []
-    for delta in range(days - 1, -1, -1):
-        d = today - timedelta(days=delta)
-        for office in offices:
-            employee_ids = [
-                uo.user_id for uo in UserOffice.query.filter_by(
-                    office_id=office.id, is_primary=True
-                ).all()
-            ]
-            if not employee_ids:
-                continue
-            total = len(employee_ids)
-            present = AttendanceLog.query.filter(
-                AttendanceLog.user_id.in_(employee_ids),
-                AttendanceLog.work_date == d,
-                AttendanceLog.status.in_(["present", "late"]),
-            ).count()
-            result.append({
-                "date":        d.isoformat(),
-                "office_name": office.name,
-                "pct":         round(present / total * 100) if total else 0,
-            })
-    return result
-
-
-# =============================================================================
-#  Push Notification Endpoints
-# =============================================================================
-
-@employee_bp.route("/notifications")
-@login_required
-def notifications_list():
-    """Ambil notifikasi in-app untuk user yang sedang login (max 30, unread dulu)."""
+def _notifications_payload(user_id: str) -> dict:
     notifs = (
         Notification.query
-        .filter_by(user_id=current_user.id)
+        .filter_by(user_id=user_id)
         .order_by(Notification.is_read.asc(), Notification.created_at.desc())
         .limit(30)
         .all()
     )
-    return jsonify({
+    return {
         "unread": sum(1 for n in notifs if not n.is_read),
         "notifications": [
             {
@@ -2201,7 +4103,13 @@ def notifications_list():
             }
             for n in notifs
         ],
-    })
+    }
+
+
+@employee_bp.route("/notifications")
+@login_required
+def notifications_list():
+    return jsonify(_notifications_payload(current_user.id))
 
 
 @employee_bp.route("/notifications/<notif_id>/read", methods=["POST"])
@@ -2223,34 +4131,11 @@ def notifications_read_all():
     return jsonify({"status": "ok"})
 
 
-# Manager juga bisa akses endpoint notifikasi yang sama lewat manager_bp
 @manager_bp.route("/notifications")
 @login_required
 @role_required(ROLE_MANAGER)
 def manager_notifications_list():
-    notifs = (
-        Notification.query
-        .filter_by(user_id=current_user.id)
-        .order_by(Notification.is_read.asc(), Notification.created_at.desc())
-        .limit(30)
-        .all()
-    )
-    return jsonify({
-        "unread": sum(1 for n in notifs if not n.is_read),
-        "notifications": [
-            {
-                "id":         n.id,
-                "type":       n.type,
-                "title":      n.title,
-                "body":       n.body,
-                "is_read":    n.is_read,
-                "created_at": n.created_at.strftime("%d/%m/%Y %H:%M"),
-                "ref_type":   n.ref_type,
-                "ref_id":     n.ref_id,
-            }
-            for n in notifs
-        ],
-    })
+    return jsonify(_notifications_payload(current_user.id))
 
 
 @manager_bp.route("/notifications/<notif_id>/read", methods=["POST"])
@@ -2274,256 +4159,251 @@ def manager_notifications_read_all():
     return jsonify({"status": "ok"})
 
 
-# ── Internal endpoint dipanggil oleh scheduler (dilindungi secret key) ────────
+# =============================================================================
+#  Internal / Scheduler
+# =============================================================================
+
 @employee_bp.route("/internal/run-absent-cutoff", methods=["POST"])
 def internal_absent_cutoff():
     """
-    Dipanggil oleh APScheduler (atau cron eksternal) setiap hari 09:00 WIB.
-    Dilindungi header X-Internal-Key agar tidak bisa dipanggil sembarang orang.
+    Trigger manual auto-absent per shift via HTTP.
+    Header X-Internal-Key wajib cocok dengan INTERNAL_SCHEDULER_KEY di .env
+
+    POST /internal/run-absent-cutoff
+    POST /internal/run-absent-cutoff?shift_type=management
+    POST /internal/run-absent-cutoff?shift_type=shift_1
+    POST /internal/run-absent-cutoff?shift_type=shift_2
     """
-    from flask import current_app
-    key = request.headers.get("X-Internal-Key", "")
+    key      = request.headers.get("X-Internal-Key", "")
     expected = current_app.config.get("INTERNAL_SCHEDULER_KEY", "")
     if not expected or key != expected:
         return jsonify({"error": "unauthorized"}), 401
 
-    count = mark_absent_at_cutoff()
-    return jsonify({"status": "ok", "marked_absent": count})    
+    shift_type = request.args.get("shift_type")  # None = semua shift
+    if shift_type and shift_type not in ("management", "shift_1", "shift_2"):
+        return jsonify({"error": f"shift_type tidak valid: {shift_type}"}), 400
 
-# =============================================================================
-#  Manager Blueprint — /manager/company-dayoffs
-#  Libur perusahaan yang berlaku untuk seluruh karyawan (atau per-kantor)
-# =============================================================================
-
-@manager_bp.route("/company-dayoffs")
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs():
-    """Halaman daftar & kelola libur perusahaan."""
-    year_str = request.args.get("year", "")
-    try:
-        year = int(year_str)
-    except ValueError:
-        year = today_wib().year
-
-    all_offices  = Office.query.filter_by(is_active=True).order_by(Office.name).all()
-    dayoffs = (
-        CompanyDayOff.query
-        .filter(
-            db.extract("year", CompanyDayOff.date) == year
-        )
-        .order_by(CompanyDayOff.date.asc())
-        .all()
-    )
-
-    # Tahun tersedia (untuk dropdown navigasi)
-    current_year = today_wib().year
-    available_years = list(range(current_year - 1, current_year + 3))
-
-    return render_template(
-        "manager/company_dayoffs.html",
-        dayoffs         = dayoffs,
-        all_offices     = all_offices,
-        selected_year   = year,
-        available_years = available_years,
-    )
+    count = mark_absent_at_cutoff(shift_type=shift_type)
+    return jsonify({
+        "status":        "ok",
+        "shift_type":    shift_type or "all",
+        "marked_absent": count,
+    })
 
 
-@manager_bp.route("/company-dayoffs", methods=["POST"])
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs_create():
-    """Buat satu atau lebih hari libur perusahaan."""
-    data = request.get_json(silent=True) or {}
-
-    name       = (data.get("name") or "").strip()
-    dates_raw  = data.get("dates") or []       # list string ISO: ["2026-08-17"]
-    applies_to = data.get("applies_to", "all") # "all" atau "office"
-    office_id  = (data.get("office_id") or "").strip() or None
-    note       = (data.get("note") or "").strip() or None
-
-    if not name:
-        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
-    if not dates_raw:
-        return jsonify({"message": _("Pilih minimal satu tanggal.")}), 400
-    if applies_to not in ("all", "office"):
-        return jsonify({"message": _("applies_to tidak valid.")}), 400
-    if applies_to == "office" and not office_id:
-        return jsonify({"message": _("Pilih kantor untuk libur per-kantor.")}), 400
-    if applies_to == "office":
-        if not Office.query.get(office_id):
-            return jsonify({"message": _("Kantor tidak ditemukan.")}), 400
-
-    created = []
-    skipped = []
-    for ds in dates_raw:
-        try:
-            d = date.fromisoformat(ds)
-        except ValueError:
-            continue
-
-        # Cegah duplikat di tanggal + scope yang sama
-        existing = CompanyDayOff.query.filter(
-            CompanyDayOff.date       == d,
-            CompanyDayOff.applies_to == applies_to,
-            CompanyDayOff.office_id  == office_id,
-        ).first()
-        if existing:
-            skipped.append(ds)
-            continue
-
-        dayoff = CompanyDayOff(
-            date        = d,
-            name        = name,
-            applies_to  = applies_to,
-            office_id   = office_id if applies_to == "office" else None,
-            declared_by = current_user.id,
-            note        = note,
-        )
-        db.session.add(dayoff)
-        created.append(ds)
-
-    if not created:
-        return jsonify({
-            "message": _("Semua tanggal yang dipilih sudah terdaftar sebagai libur.")
-        }), 409
-
-    # Untuk setiap tanggal yang dibuat, tandai attendance_log karyawan
-    # yang belum punya log hari itu sebagai day_off (supaya absen otomatis
-    # tidak akan menimpa mereka).
-    for ds in created:
-        d = date.fromisoformat(ds)
-        _apply_company_dayoff_to_attendance(d, applies_to, office_id)
-
-    write_audit(
-        "company_dayoff.create",
-        table    = "company_day_offs",
-        new_data = {"name": name, "dates": created, "applies_to": applies_to},
-    )
-    db.session.commit()
-
-    msg = _("%(n)s hari libur berhasil ditambahkan.", n=len(created))
-    if skipped:
-        msg += " " + _("%(n)s tanggal dilewati (sudah ada).", n=len(skipped))
-    return jsonify({"status": "ok", "message": msg, "created": created})
-
-
-@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["DELETE"])
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs_delete(dayoff_id):
-    """Hapus hari libur perusahaan."""
-    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
-
-    # Kembalikan attendance_log yang di-set day_off oleh libur ini
-    _revert_company_dayoff_attendance(dayoff)
-
-    write_audit(
-        "company_dayoff.delete",
-        table     = "company_day_offs",
-        record_id = dayoff.id,
-        old_data  = {"name": dayoff.name, "date": str(dayoff.date)},
-    )
-    db.session.delete(dayoff)
-    db.session.commit()
-    return jsonify({"status": "ok", "message": _("Hari libur berhasil dihapus.")})
-
-
-@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["PUT"])
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs_update(dayoff_id):
-    """Edit nama / catatan hari libur (tanggal tidak bisa diubah)."""
-    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
-    data   = request.get_json(silent=True) or {}
-
-    name = (data.get("name") or "").strip()
-    if not name:
-        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
-
-    dayoff.name = name
-    dayoff.note = (data.get("note") or "").strip() or None
-    write_audit(
-        "company_dayoff.update",
-        table     = "company_day_offs",
-        record_id = dayoff.id,
-        new_data  = {"name": dayoff.name},
-    )
-    db.session.commit()
-    return jsonify({"status": "ok", "message": _("Hari libur diperbarui.")})
-
-
-# ── Private helpers untuk sinkronisasi attendance ─────────────────────────────
-
-def _apply_company_dayoff_to_attendance(work_date: date,
-                                         applies_to: str,
-                                         office_id: str | None) -> None:
+def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
     """
-    Untuk semua karyawan aktif yang tercakup libur ini:
-    - Kalau sudah ada log (hadir/terlambat/absent), update status-nya ke 'day_off'
-    - Kalau belum ada log, buat baru dengan status 'day_off'
-    Tidak menyentuh log yang sudah approved leave (sick/day_off/extra_off dari request).
+    Tandai karyawan yang belum absen sebagai 'absent' setelah cutoff shift-nya.
+
+    Dipanggil oleh APScheduler 3× sehari:
+      • 07:30 WIB → shift_type='shift_1'    (cutoff 07:30)
+      • 09:00 WIB → shift_type='management' (cutoff 09:00)
+      • 17:00 WIB → shift_type='shift_2'    (cutoff 17:00)
+
+    Parameter
+    ---------
+    shift_type : str | None
+        Jika diisi, hanya proses karyawan yang shift aktifnya = shift_type.
+        Jika None (mode lama / manual), proses semua karyawan yang belum absen.
+
+    Returns
+    -------
+    int — jumlah record absent yang dibuat
     """
-    employees = _get_affected_employees(applies_to, office_id)
+    today = today_wib()
+    now   = now_wib()
+    count = 0
+
+    employees = User.query.filter_by(
+        role       = ROLE_EMPLOYEE,
+        is_active  = True,
+        deleted_at = None,
+    ).all()
 
     for emp in employees:
-        log = AttendanceLog.query.filter_by(
-            user_id=emp.id, work_date=work_date
-        ).first()
+        # 1. Skip karyawan baru dibuat hari ini
+        emp_created_date = (
+            emp.created_at.date() if emp.created_at and not emp.created_at.tzinfo
+            else emp.created_at.astimezone(WIB).date() if emp.created_at
+            else today
+        )
+        if emp_created_date >= today:
+            continue
 
+        # 2. Resolve shift karyawan ini
+        shift = get_user_shift(emp, at=now)
+
+        # 3. Filter per shift_type jika dipanggil dari scheduler spesifik
+        if shift_type is not None:
+            if shift is None or shift.shift_type != shift_type:
+                continue
+
+        # 4. Hitung shift_date yang relevan
+        shift_date = resolve_shift_date(shift, now) if shift else today
+
+        # 5. Sudah ada log untuk (user, shift, shift_date)?
+        if shift:
+            existing = AttendanceLog.query.filter_by(
+                user_id    = emp.id,
+                shift_id   = shift.id,
+                shift_date = shift_date,
+            ).first()
+        else:
+            existing = AttendanceLog.query.filter_by(
+                user_id   = emp.id,
+                work_date = today,
+            ).first()
+
+        if existing:
+            continue
+
+        # 6. Ada izin yang disetujui?
+        if LeaveRequest.query.filter(
+            LeaveRequest.user_id    == emp.id,
+            LeaveRequest.status     == "approved",
+            LeaveRequest.start_date <= shift_date,
+            LeaveRequest.end_date   >= shift_date,
+        ).first():
+            continue
+
+        # 7. Hari libur perusahaan?
+        emp_office_ids = [uo.office_id for uo in UserOffice.query.filter_by(user_id=emp.id).all()]
+        if CompanyDayOff.query.filter(
+            CompanyDayOff.date == shift_date,
+            (CompanyDayOff.applies_to == "all") |
+            (CompanyDayOff.office_id.in_(emp_office_ids)),
+        ).first():
+            continue
+
+        # 8. Jadwal kerja — hari libur mingguan?
+        schedule = WorkSchedule.query.filter(
+            WorkSchedule.user_id        == emp.id,
+            WorkSchedule.effective_from <= shift_date,
+            (WorkSchedule.effective_until == None) |  # noqa: E711
+            (WorkSchedule.effective_until >= shift_date),
+        ).order_by(WorkSchedule.effective_from.desc()).first()
+
+        if schedule:
+            work_days = schedule.work_days or []
+            if shift_date.isoweekday() not in work_days:
+                continue
+
+        # 9. Ambil kantor utama
+        user_office = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
+        if not user_office:
+            continue
+
+        # 10. Buat record absent
+        db.session.add(AttendanceLog(
+            user_id    = emp.id,
+            office_id  = user_office.office_id,
+            shift_id   = shift.id if shift else None,
+            work_date  = shift_date,
+            shift_date = shift_date,
+            status     = "absent",
+            source     = "system",
+        ))
+        _notify_managers_absent(emp, shift_date, shift)
+        count += 1
+
+    if count:
+        db.session.commit()
+    return count
+
+
+def _notify_managers_absent(
+    employee: User,
+    work_date: date,
+    shift: Shift | None = None,
+) -> None:
+    """Kirim notifikasi ke semua manager aktif saat karyawan ditandai absent."""
+    shift_info = f" [{shift.type_label}]" if shift else ""
+    for mgr in User.query.filter_by(role=ROLE_MANAGER, is_active=True, deleted_at=None).all():
+        db.session.add(Notification(
+            user_id  = mgr.id,
+            type     = "absent_alert",
+            title    = f"{employee.full_name} tidak hadir{shift_info}",
+            body     = (
+                f"{employee.full_name} belum absensi pada "
+                f"{work_date.strftime('%d/%m/%Y')}{shift_info} "
+                f"dan ditandai Tidak Hadir."
+            ),
+            channel  = "in_app",
+            ref_type = "attendance",
+        ))
+
+
+def _build_trend(offices: list, days: int = 30) -> list[dict]:
+    today  = today_wib()
+    result = []
+    for delta in range(days - 1, -1, -1):
+        d = today - timedelta(days=delta)
+        for office in offices:
+            employee_ids = [
+                uo.user_id for uo in UserOffice.query.filter_by(office_id=office.id, is_primary=True).all()
+            ]
+            if not employee_ids:
+                continue
+            total   = len(employee_ids)
+            present = AttendanceLog.query.filter(
+                AttendanceLog.user_id.in_(employee_ids),
+                AttendanceLog.work_date == d,
+                AttendanceLog.status.in_(["present", "late"]),
+            ).count()
+            result.append({
+                "date":        d.isoformat(),
+                "office_name": office.name,
+                "pct":         round(present / total * 100) if total else 0,
+            })
+    return result
+
+
+# =============================================================================
+#  Helpers: Company Day Off attendance sync
+# =============================================================================
+
+def _apply_company_dayoff_to_attendance(work_date: date, applies_to: str,
+                                         office_id: str | None) -> None:
+    for emp in _get_affected_employees(applies_to, office_id):
+        log = AttendanceLog.query.filter_by(user_id=emp.id, work_date=work_date).first()
         if log:
-            # Jangan timpa jika sudah ada izin yang disetujui
             if log.leave_request_id:
                 continue
-            log.status            = "day_off"
-            log.company_day_off_id = None   # field opsional, simpan referensi jika ada
+            log.status = "day_off"
         else:
-            user_office = UserOffice.query.filter_by(
-                user_id=emp.id, is_primary=True
-            ).first()
+            user_office = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
             if not user_office:
                 continue
-            new_log = AttendanceLog(
-                user_id   = emp.id,
-                office_id = user_office.office_id,
-                work_date = work_date,
-                status    = "day_off",
-                source    = "system",
-            )
-            db.session.add(new_log)
+            shift = get_user_shift(emp)
+            db.session.add(AttendanceLog(
+                user_id    = emp.id,
+                office_id  = user_office.office_id,
+                shift_id   = shift.id if shift else None,
+                work_date  = work_date,
+                shift_date = work_date,
+                status     = "day_off",
+                source     = "system",
+            ))
 
 
-def _revert_company_dayoff_attendance(dayoff: "CompanyDayOff") -> None:
-    """
-    Saat libur dihapus: kembalikan log karyawan yang status-nya 'day_off'
-    (karena libur ini, bukan izin pribadi) ke status 'absent',
-    agar scheduler / manajer bisa mengoreksi.
-    Hanya log dengan source='system' dan tanpa leave_request_id yang dibalik.
-    """
-    employees = _get_affected_employees(dayoff.applies_to, dayoff.office_id)
-    emp_ids   = [e.id for e in employees]
-
-    logs = AttendanceLog.query.filter(
+def _revert_company_dayoff_attendance(dayoff: CompanyDayOff) -> None:
+    emp_ids = [e.id for e in _get_affected_employees(dayoff.applies_to, dayoff.office_id)]
+    for log in AttendanceLog.query.filter(
         AttendanceLog.user_id.in_(emp_ids),
         AttendanceLog.work_date        == dayoff.date,
         AttendanceLog.status           == "day_off",
         AttendanceLog.leave_request_id == None,   # noqa: E711
         AttendanceLog.source           == "system",
-    ).all()
-
-    for log in logs:
+    ).all():
         log.status = "absent"
 
 
-def _get_affected_employees(applies_to: str, office_id: str | None):
-    """Kembalikan list User karyawan aktif yang terdampak libur."""
-    query = User.query.filter_by(
-        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
-    )
+def _get_affected_employees(applies_to: str, office_id: str | None) -> list[User]:
+    query = User.query.filter_by(role=ROLE_EMPLOYEE, is_active=True, deleted_at=None)
     if applies_to == "office" and office_id:
-        emp_ids_in_office = [
+        emp_ids = [
             uo.user_id for uo in
             UserOffice.query.filter_by(office_id=office_id, is_primary=True).all()
         ]
-        query = query.filter(User.id.in_(emp_ids_in_office))
+        query = query.filter(User.id.in_(emp_ids))
     return query.all()

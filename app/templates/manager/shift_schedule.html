@@ -1,0 +1,645 @@
+{% extends "base.html" %} {% block title %}Jadwal Shift{% endblock %} {# ──
+Head: load CSS terpisah ──────────────────────────────────────────────── #} {%
+block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/shift_schedule.css') }}"
+/>
+{% endblock %} {% block content %} {# ── Data dari server (JSON untuk
+JavaScript) ─────────────────────────────── #}
+<script>
+  const EMP_DATA         = {{ emp_data         | tojson }};
+  const SHIFTS_BY_OFFICE = {{ shifts_by_office | tojson }};
+  const ALL_OFFICES      = {{ all_offices_json | tojson }};
+  const CSRF_TOKEN       = document.querySelector('meta[name="csrf-token"]').content;
+</script>
+
+{# ── Page header ────────────────────────────────────────────────────────────
+#}
+<div class="page-header">
+  <div class="page-header-inner">
+    <div>
+      <div class="page-header-sub">{{ _('Manager') }}</div>
+      <div class="page-header-name">{{ _('Jadwal Shift') }}</div>
+    </div>
+    <div
+      class="page-header-right"
+      style="display: flex; gap: 0.5rem; flex-wrap: wrap"
+    >
+      {# Bulk Assign — FITUR BARU #}
+      <button class="btn btn-secondary btn-sm" id="btn-open-bulk">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="13"
+          height="13"
+        >
+          <rect x="3" y="3" width="7" height="7" />
+          <rect x="14" y="3" width="7" height="7" />
+          <rect x="3" y="14" width="7" height="7" />
+          <path d="M14 17h7M17.5 14v7" />
+        </svg>
+        {{ _('Assign Massal') }}
+      </button>
+
+      <button class="btn btn-primary btn-sm" id="btn-open-swap">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="13"
+          height="13"
+        >
+          <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+          <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+        {{ _('Tukar Shift') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ── Root node (dipakai JS untuk baca filter_office_id) ─────────────────────
+#}
+<div
+  id="shift-page-root"
+  data-filter-office="{{ filter_office_id }}"
+  class="container"
+  style="padding-top: 1.25rem"
+>
+  {# ── Filter kantor ────────────────────────────────────────────────────────
+  #} {% if all_offices|length > 1 %}
+  <div class="tabs" style="margin-bottom: 1.1rem; flex-wrap: wrap">
+    <button
+      class="tab {% if not filter_office_id %}active{% endif %}"
+      data-office=""
+    >
+      {{ _('Semua') }}
+    </button>
+    {% for office in all_offices %}
+    <button
+      class="tab {% if filter_office_id == office.id|string %}active{% endif %}"
+      data-office="{{ office.id }}"
+    >
+      {{ office.name }}
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %} {# ── Stat cards
+  ─────────────────────────────────────────────────────────── #}
+  <div class="mgr-stat-row" style="margin-bottom: 1.25rem">
+    <div class="mgr-stat-card">
+      <span class="mgr-stat-num" id="cnt-management" style="color: #1b4f72"
+        >—</span
+      >
+      <span class="mgr-stat-lbl">{{ _('Manajemen / Kantor') }}</span>
+    </div>
+    <div class="mgr-stat-card">
+      <span class="mgr-stat-num" id="cnt-shift1" style="color: #1e8449">—</span>
+      <span class="mgr-stat-lbl">{{ _('Shift 1 (Pagi)') }}</span>
+    </div>
+    <div class="mgr-stat-card">
+      <span class="mgr-stat-num" id="cnt-shift2" style="color: #ba4a00">—</span>
+      <span class="mgr-stat-lbl">{{ _('Shift 2 (Sore–Malam)') }}</span>
+    </div>
+    <div class="mgr-stat-card">
+      <span
+        class="mgr-stat-num"
+        id="cnt-unassigned"
+        style="color: var(--text-faint)"
+        >—</span
+      >
+      <span class="mgr-stat-lbl">{{ _('Belum di-assign') }}</span>
+    </div>
+  </div>
+
+  {# ── Tabel karyawan ───────────────────────────────────────────────────────
+  #}
+  <div class="mgr-table-card">
+    <div class="mgr-table-header">
+      <span class="mgr-table-title">{{ _('Daftar Karyawan & Shift') }}</span>
+      <span
+        class="mgr-td-muted"
+        style="font-size: 0.75rem"
+        id="visible-count"
+      ></span>
+    </div>
+    <div class="table-wrap">
+      <table class="mgr-table" id="shift-table">
+        <thead>
+          <tr>
+            <th>{{ _('Karyawan') }}</th>
+            <th class="sched-col-office">{{ _('Kantor') }}</th>
+            <th>{{ _('Shift Aktif') }}</th>
+            <th class="sched-col-period">{{ _('Periode') }}</th>
+            <th class="sched-col-upcoming">{{ _('Berikutnya') }}</th>
+            <th style="text-align: right">{{ _('Aksi') }}</th>
+          </tr>
+        </thead>
+        <tbody id="shift-tbody">
+          {% for emp in emp_data %}
+          <tr
+            data-office-id="{{ emp.office_id or '' }}"
+            data-emp-id="{{ emp.id }}"
+          >
+            {# Karyawan #}
+            <td>
+              <div class="mgr-employee-cell">
+                <div class="mgr-avatar mgr-avatar-sm">{{ emp.initials }}</div>
+                <div>
+                  <span class="mgr-emp-name">{{ emp.full_name }}</span>
+                  <span class="mgr-emp-dept">{{ emp.department }}</span>
+                </div>
+              </div>
+            </td>
+
+            {# Kantor #}
+            <td class="sched-col-office mgr-td-muted">{{ emp.office_name }}</td>
+
+            {# Shift aktif #}
+            <td>
+              {% if emp.shift %}
+              <span
+                class="badge"
+                style="background:{{ emp.shift.color_hex }}22;
+                           color:{{ emp.shift.color_hex }};"
+              >
+                {{ emp.shift.type_label }}
+              </span>
+              <div
+                style="
+                  font-size: 0.68rem;
+                  color: var(--text-faint);
+                  margin-top: 2px;
+                "
+              >
+                {{ emp.shift.time_range }}
+              </div>
+              {% else %}
+              <span class="badge badge-pending">—</span>
+              {% endif %}
+            </td>
+
+            {# Periode berlaku #}
+            <td
+              class="sched-col-period"
+              style="font-size: 0.78rem; color: var(--text-muted)"
+            >
+              {% if emp.eff_from_label %} {{ emp.eff_from_label }} {% if
+              emp.eff_until_label %} – {{ emp.eff_until_label }} {% else %} – {{
+              _('sekarang') }} {% endif %} {% else %}—{% endif %}
+            </td>
+
+            {# Periode berikutnya #}
+            <td class="sched-col-upcoming" style="font-size: 0.78rem">
+              {% if emp.upcoming %} {% if emp.upcoming.shift %}
+              <span
+                class="badge"
+                style="background:{{ emp.upcoming.shift.color_hex }}22;
+                             color:{{ emp.upcoming.shift.color_hex }};
+                             font-size:0.65rem;"
+              >
+                {{ emp.upcoming.shift.type_label }}
+              </span>
+              {% endif %}
+              <div
+                style="
+                  font-size: 0.68rem;
+                  color: var(--text-faint);
+                  margin-top: 2px;
+                "
+              >
+                {{ _('mulai') }} {{ emp.upcoming.eff_from_label }}
+              </div>
+              {% else %}
+              <span style="color: var(--text-faint)">—</span>
+              {% endif %}
+            </td>
+
+            {# Aksi #}
+            <td style="text-align: right">
+              <button
+                class="btn-action btn-set-period"
+                data-emp="{{ emp | tojson | forceescape }}"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  width="12"
+                  height="12"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                <span>{{ _('Atur Periode') }}</span>
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="mgr-empty">
+              {{ _('Belum ada karyawan.') }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{# end container #} {#
+══════════════════════════════════════════════════════════════ MODAL: Atur
+Periode Shift (individual)
+══════════════════════════════════════════════════════════════ #}
+<div class="modal-overlay" id="modal-set">
+  <div class="modal-box modal-box-sm">
+    <div class="modal-header">
+      <span class="modal-title">{{ _('Atur Periode Shift') }}</span>
+      <button class="modal-close" data-close="modal-set">×</button>
+    </div>
+    <div class="modal-body">
+      {# Employee info strip #}
+      <div class="sched-emp-strip">
+        <div
+          class="mgr-avatar"
+          id="set-avatar"
+          style="width: 36px; height: 36px; font-size: 0.7rem; flex-shrink: 0"
+        >
+          AB
+        </div>
+        <div>
+          <div class="sched-emp-strip-name" id="set-emp-name">—</div>
+          <div class="sched-emp-strip-dept" id="set-emp-dept">—</div>
+        </div>
+        <div
+          class="sched-current-badge"
+          id="set-current-badge"
+          style="margin-left: auto"
+        ></div>
+      </div>
+
+      <div
+        class="form-grid"
+        style="grid-template-columns: 1fr; gap: 0.85rem; margin-top: 1rem"
+      >
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Shift') }} <span class="req">*</span></label
+          >
+          <select class="form-input form-select" id="set-shift-id">
+            <option value="">{{ _('Pilih shift...') }}</option>
+          </select>
+        </div>
+        <div
+          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem"
+        >
+          <div class="form-group" style="margin-bottom: 0">
+            <label class="form-label"
+              >{{ _('Berlaku Mulai') }} <span class="req">*</span></label
+            >
+            <input type="date" class="form-input" id="set-eff-from" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0">
+            <label
+              class="form-label"
+              style="display: flex; align-items: center; gap: 0.3rem"
+            >
+              {{ _('Berlaku Sampai') }}
+              <span
+                style="
+                  color: var(--text-faint);
+                  font-weight: 400;
+                  font-size: 0.72rem;
+                "
+              >
+                ({{ _('opsional') }})
+              </span>
+            </label>
+            <input type="date" class="form-input" id="set-eff-until" />
+          </div>
+        </div>
+        <div class="notice notice-info" style="margin: 0; font-size: 0.75rem">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="14"
+            height="14"
+            style="flex-shrink: 0"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          {{ _('Default 2 minggu. Kosongkan "Berlaku Sampai" untuk jadwal tanpa
+          batas.') }}
+        </div>
+      </div>
+
+      <div
+        id="set-error"
+        class="form-error"
+        style="display: none; margin-top: 0.75rem"
+      ></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" data-close="modal-set">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn-modal-submit" id="btn-set-submit">
+        <svg
+          class="spin"
+          id="set-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="14"
+          height="14"
+          style="display: none"
+        >
+          <path
+            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83
+                   M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+          />
+        </svg>
+        {{ _('Simpan') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ══════════════════════════════════════════════════════════════ MODAL: Tukar
+Shift ══════════════════════════════════════════════════════════════ #}
+<div class="modal-overlay" id="modal-swap">
+  <div class="modal-box modal-box-sm">
+    <div class="modal-header">
+      <span class="modal-title">{{ _('Tukar Shift') }}</span>
+      <button class="modal-close" data-close="modal-swap">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="notice notice-warning" style="margin-bottom: 1rem">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="14"
+          height="14"
+          style="flex-shrink: 0"
+        >
+          <path
+            d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3
+                   L13.71 3.86a2 2 0 00-3.42 0z"
+          />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        {{ _('Pertukaran berlaku seketika dan permanen sampai diubah lagi.') }}
+      </div>
+      <div class="form-grid" style="grid-template-columns: 1fr; gap: 0">
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Karyawan A') }} <span class="req">*</span></label
+          >
+          <select class="form-input form-select" id="swap-user-a">
+            <option value="">{{ _('Pilih karyawan...') }}</option>
+          </select>
+          <div class="sched-shift-hint" id="swap-a-info"></div>
+        </div>
+        <div class="sched-swap-arrow">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="18"
+            height="18"
+          >
+            <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+            <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </div>
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Karyawan B') }} <span class="req">*</span></label
+          >
+          <select class="form-input form-select" id="swap-user-b">
+            <option value="">{{ _('Pilih karyawan...') }}</option>
+          </select>
+          <div class="sched-shift-hint" id="swap-b-info"></div>
+        </div>
+      </div>
+      <div id="swap-preview" class="sched-swap-preview" style="display: none">
+        <div class="sched-swap-preview-label">
+          {{ _('Preview pertukaran:') }}
+        </div>
+        <div id="swap-preview-rows"></div>
+      </div>
+      <div
+        id="swap-error"
+        class="form-error"
+        style="display: none; margin-top: 0.75rem"
+      ></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" data-close="modal-swap">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn-modal-submit btn-submit-add" id="btn-swap-submit">
+        <svg
+          class="spin"
+          id="swap-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="14"
+          height="14"
+          style="display: none"
+        >
+          <path
+            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83
+                   M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+          />
+        </svg>
+        {{ _('Tukar Sekarang') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ══════════════════════════════════════════════════════════════ MODAL: Bulk
+Assign Shift (FITUR BARU)
+══════════════════════════════════════════════════════════════ #}
+<div class="modal-overlay" id="modal-bulk">
+  <div class="modal-box" style="max-width: 680px">
+    <div class="modal-header">
+      <span class="modal-title">{{ _('Assign Shift Massal') }}</span>
+      <button class="modal-close" data-close="modal-bulk">×</button>
+    </div>
+    <div class="modal-body">
+      {# ── Toolbar filter & search ──── #}
+      <div class="bulk-toolbar">
+        <input
+          type="text"
+          class="form-input"
+          id="bulk-search"
+          placeholder="{{ _('Cari nama / departemen...') }}"
+          oninput="onBulkSearch()"
+          autocomplete="off"
+        />
+        <select
+          class="form-input form-select"
+          id="bulk-filter-office"
+          onchange="onBulkOfficeChange()"
+        >
+          <option value="">{{ _('Semua Kantor') }}</option>
+        </select>
+      </div>
+
+      {# ── Chips: karyawan terpilih ──── #}
+      <div id="bulk-chips-wrapper" style="margin-bottom: 0.75rem">
+        <div
+          style="
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 0.35rem;
+          "
+        >
+          {{ _('Terpilih:') }}
+        </div>
+        <div id="bulk-chips-container" class="bulk-chips-container">
+          <span class="bulk-chips-empty"
+            >{{ _('Belum ada karyawan dipilih.') }}</span
+          >
+        </div>
+      </div>
+
+      {# ── Tabel karyawan ──── #}
+      <div class="bulk-emp-table-wrap">
+        <table class="bulk-emp-table">
+          <thead>
+            <tr>
+              <th class="col-check">
+                {# Select-all checkbox #}
+                <input
+                  type="checkbox"
+                  id="bulk-check-all"
+                  title="{{ _('Pilih semua') }}"
+                  onchange="bulkToggleAll(this)"
+                />
+              </th>
+              <th>{{ _('Karyawan') }}</th>
+              <th>{{ _('Kantor') }}</th>
+              <th>{{ _('Shift Saat Ini') }}</th>
+            </tr>
+          </thead>
+          <tbody id="bulk-emp-tbody">
+            {# Diisi oleh JavaScript openBulkModal() #}
+            <tr class="bulk-loading-row">
+              <td colspan="4"><span class="bulk-loading-spinner"></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {# ── Shift + tanggal ──── #}
+      <div class="bulk-footer-row">
+        <span class="bulk-selected-label">
+          {{ _('Terpilih:') }}
+          <span id="bulk-selected-count" class="bulk-selected-count">0</span>
+          {{ _('karyawan') }}
+        </span>
+        <select class="form-input form-select" id="bulk-shift-id">
+          <option value="">{{ _('Pilih shift...') }}</option>
+        </select>
+      </div>
+
+      <div class="bulk-date-grid">
+        <div class="form-group" style="margin-bottom: 0">
+          <label class="form-label"
+            >{{ _('Berlaku Mulai') }} <span class="req">*</span></label
+          >
+          <input type="date" class="form-input" id="bulk-eff-from" />
+        </div>
+        <div class="form-group" style="margin-bottom: 0">
+          <label
+            class="form-label"
+            style="display: flex; align-items: center; gap: 0.3rem"
+          >
+            {{ _('Berlaku Sampai') }}
+            <span
+              style="
+                color: var(--text-faint);
+                font-weight: 400;
+                font-size: 0.72rem;
+              "
+            >
+              ({{ _('opsional') }})
+            </span>
+          </label>
+          <input type="date" class="form-input" id="bulk-eff-until" />
+        </div>
+      </div>
+
+      <div class="bulk-info-notice">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="14"
+          height="14"
+          style="flex-shrink: 0; margin-top: 1px"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        {{ _('Jadwal yang tumpang-tindih akan dipotong otomatis. Default 2
+        minggu. Kosongkan "Berlaku Sampai" untuk jadwal tanpa batas.') }}
+      </div>
+
+      <div id="bulk-error" class="form-error" style="display: none"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" data-close="modal-bulk">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn-modal-submit" id="btn-bulk-submit">
+        <svg
+          class="spin"
+          id="bulk-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="14"
+          height="14"
+          style="display: none"
+        >
+          <path
+            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83
+                   M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+          />
+        </svg>
+        {{ _('Simpan Semua') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/shift_schedule.js') }}"></script>
+{% endblock %}
