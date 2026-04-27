@@ -325,7 +325,7 @@ DATA JSON — embed server-side, dikonsumsi JS. Field-by-field manual (aman, TID
 menggunakan | tojson pada objek SQLAlchemy secara langsung).
 ═══════════════════════════════════════════════════════════════════════════ #}
 <script id="rpt-log-data" type="application/json">
-  [{% for row in report_rows %}{"id":{{ loop.index }},"name":{{ row.user.full_name | tojson }},"dept":{{ (row.user.department or row.user.role) | tojson }},"initials":{{ row.user.full_name[:2].upper() | tojson }},"stats":{"present":{{ row.stats.present }},"late":{{ row.stats.late }},"absent":{{ row.stats.absent }},"day_off":{{ row.stats.day_off }},"extra_off":{{ row.stats.extra_off }},"sick":{{ row.stats.sick }},"remote":{{ row.stats.remote }}},"logs":[{% for lg in row.logs %}{"date":{{ lg.work_date.isoformat() | tojson }},"dow":{{ lg.work_date.weekday() }},"status":{{ lg.status | tojson }},"check_in":{{ (lg.check_in_str if lg.check_in_at else "") | tojson }},"check_out":{{ (lg.check_out_at.strftime("%H:%M") if lg.check_out_at else "") | tojson }},"duration":{{ lg.working_minutes or 0 }},"late_min":{{ lg.late_minutes or 0 }},"source":{{ (lg.source or "gps") | tojson }},"corrector":{{ (lg.corrector_name or "") | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]
+  [{% for row in report_rows %}{"id":{{ loop.index }},"name":{{ row.user.full_name | tojson }},"dept":{{ (row.user.department or row.user.role) | tojson }},"initials":{{ row.user.full_name[:2].upper() | tojson }},"stats":{"present":{{ row.stats.present }},"late":{{ row.stats.late }},"absent":{{ row.stats.absent }},"day_off":{{ row.stats.day_off }},"extra_off":{{ row.stats.extra_off }},"sick":{{ row.stats.sick }},"remote":{{ row.stats.remote }}},"logs":[{% for lg in row.logs %}{"date":{{ lg.work_date.isoformat() | tojson }},"dow":{{ lg.work_date.weekday() }},"status":{{ lg.status | tojson }},"check_in":{{ (lg.check_in_str if lg.check_in_at else "") | tojson }},"check_out":{{ (lg.check_out_at.strftime("%H:%M") if lg.check_out_at else "") | tojson }},"duration":{{ lg.working_minutes or 0 }},"late_min":{{ lg.late_minutes or 0 }},"source":{{ (lg.source or "gps") | tojson }},"corrector":{{ (lg.corrector_name or "") | tojson }},"shift_type":{{ (lg.shift.shift_type if lg.shift else "") | tojson }},"shift_label":{{ (lg.shift.name if lg.shift else "") | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]
 </script>
 
 {# ── Log Absensi Per Karyawan ── #}
@@ -512,6 +512,16 @@ menggunakan | tojson pada objek SQLAlchemy secara langsung).
       <option value="extra_off">{{ _('Izin') }}</option>
       <option value="sick">{{ _('Sakit') }}</option>
       <option value="remote">{{ _('Remote') }}</option>
+    </select>
+    <select
+      id="log-filter-shift"
+      class="filter-select"
+      aria-label="{{ _('Filter shift') }}"
+    >
+      <option value="">{{ _('Semua Shift') }}</option>
+      <option value="shift_1">{{ _('Shift 1') }}</option>
+      <option value="management">{{ _('Management') }}</option>
+      <option value="shift_2">{{ _('Shift 2') }}</option>
     </select>
     <span class="log-count" id="log-count" aria-live="polite"></span>
   </div>

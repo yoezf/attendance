@@ -65,6 +65,7 @@
     openCards = {};
   var searchQ = "",
     filterSt = "",
+    filterShift = "",
     viewMode = "log";
 
   // ─── DOM refs ───────────────────────────────────────────────────────────────
@@ -77,6 +78,7 @@
   var elNext = document.getElementById("log-next");
   var elSearch = document.getElementById("log-search");
   var elFilterSt = document.getElementById("log-filter-status");
+  var elFilterShift = document.getElementById("log-filter-shift");
   var elSubtitle = document.getElementById("section-log-subtitle");
   var dateFrom = document.getElementById("dateFrom");
   var dateTo = document.getElementById("dateTo");
@@ -123,6 +125,13 @@
         });
         if (!hasStatus) return false;
       }
+      if (filterShift) {
+        // Tampilkan karyawan yang memiliki setidaknya satu log dengan shift ini
+        var hasShift = emp.logs.some(function (lg) {
+          return lg.shift_type === filterShift;
+        });
+        if (!hasShift) return false;
+      }
       return true;
     });
     currentPage = 0;
@@ -133,14 +142,16 @@
   function updateCount() {
     if (!elCount) return;
     var total = filtered.reduce(function (acc, emp) {
+      var logs = emp.logs;
       if (filterSt)
-        return (
-          acc +
-          emp.logs.filter(function (lg) {
-            return lg.status === filterSt;
-          }).length
-        );
-      return acc + emp.logs.length;
+        logs = logs.filter(function (lg) {
+          return lg.status === filterSt;
+        });
+      if (filterShift)
+        logs = logs.filter(function (lg) {
+          return lg.shift_type === filterShift;
+        });
+      return acc + logs.length;
     }, 0);
     elCount.textContent = (I18N.rptCount || "{emp} karyawan · {total} log")
       .replace("{emp}", filtered.length)
@@ -834,6 +845,12 @@
   if (elFilterSt) {
     elFilterSt.addEventListener("change", function () {
       filterSt = elFilterSt.value;
+      applyFilters();
+    });
+  }
+  if (elFilterShift) {
+    elFilterShift.addEventListener("change", function () {
+      filterShift = elFilterShift.value;
       applyFilters();
     });
   }

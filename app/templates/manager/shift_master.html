@@ -391,10 +391,30 @@ endblock %} {% block head %}
             </span>
           </div>
           <div class="sm-info-row">
+            <span class="sm-info-label">{{ _('Window Check-in') }}</span>
+            <span
+              class="sm-info-val"
+              id="val-checkin-window-{{ s.id }}"
+              style="color: #0369a1"
+            >
+              {{ s.checkin_window_label }}
+            </span>
+          </div>
+          <div class="sm-info-row">
             <span class="sm-info-label">{{ _('Batas Check-in') }}</span>
             <span class="sm-info-val cutoff" id="val-cutoff-{{ s.id }}"
               >{{ s.cutoff_time }}</span
             >
+          </div>
+          <div class="sm-info-row">
+            <span class="sm-info-label">{{ _('Window Check-out') }}</span>
+            <span
+              class="sm-info-val"
+              id="val-checkout-window-{{ s.id }}"
+              style="color: #7c3aed"
+            >
+              {{ s.checkout_window_label }}
+            </span>
           </div>
           <div class="sm-info-row">
             <span class="sm-info-label">{{ _('Toleransi Terlambat') }}</span>
@@ -523,6 +543,78 @@ Shift ════════════════════════�
           />
         </div>
 
+        {# Buka check-in sebelum jam kerja #}
+        <div class="form-group">
+          <label
+            class="form-label"
+            style="display: flex; align-items: center; gap: 0.3rem"
+          >
+            {{ _('Buka Check-in Sebelum (mnt)') }}
+            <span
+              title="{{ _('Berapa menit sebelum jam kerja, check-in sudah bisa dilakukan. Contoh: 120 = 2 jam sebelum masuk.') }}"
+              style="cursor: help; color: var(--text-faint)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="12"
+                height="12"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </span>
+          </label>
+          <input
+            type="number"
+            class="form-input"
+            id="edit-checkin-open-before"
+            min="0"
+            max="480"
+            step="15"
+            placeholder="120"
+          />
+        </div>
+
+        {# Toleransi check-out setelah jam selesai #}
+        <div class="form-group">
+          <label
+            class="form-label"
+            style="display: flex; align-items: center; gap: 0.3rem"
+          >
+            {{ _('Toleransi Check-out Setelah (mnt)') }}
+            <span
+              title="{{ _('Berapa menit setelah jam selesai, check-out masih diperbolehkan. Contoh: 120 = sampai 2 jam setelah jam pulang.') }}"
+              style="cursor: help; color: var(--text-faint)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="12"
+                height="12"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </span>
+          </label>
+          <input
+            type="number"
+            class="form-input"
+            id="edit-checkout-grace"
+            min="0"
+            max="480"
+            step="15"
+            placeholder="120"
+          />
+        </div>
+
         {# Warna #}
         <div class="form-group">
           <label class="form-label">{{ _('Warna Label') }}</label>
@@ -595,7 +687,10 @@ Shift ════════════════════════�
         </svg>
         <span
           >{{ _('Batas Check-in adalah jam terakhir karyawan bisa absen. Lewat
-          jam ini, sistem otomatis mencatat "Tidak Hadir".') }}</span
+          jam ini, sistem otomatis mencatat "Tidak Hadir". Buka Check-in
+          menentukan seberapa awal (sebelum jam kerja) sistem sudah menerima
+          absensi masuk. Toleransi Check-out menentukan berapa lama setelah jam
+          selesai, absensi pulang masih bisa dilakukan.') }}</span
         >
       </div>
 
@@ -687,6 +782,10 @@ Shift ════════════════════════�
     document.getElementById("edit-cutoff").value = shiftData.cutoff_time || "";
     document.getElementById("edit-tolerance").value =
       shiftData.late_tolerance_minutes ?? 15;
+    document.getElementById("edit-checkin-open-before").value =
+      shiftData.checkin_open_before_minutes ?? 120;
+    document.getElementById("edit-checkout-grace").value =
+      shiftData.checkout_grace_minutes ?? 120;
     document.getElementById("edit-color").value =
       shiftData.color_hex || "#4f6ef7";
     document.getElementById("edit-color-hex").value =
@@ -733,6 +832,11 @@ Shift ════════════════════════�
       cutoff_time: document.getElementById("edit-cutoff").value,
       late_tolerance_minutes:
         parseInt(document.getElementById("edit-tolerance").value) || 15,
+      checkin_open_before_minutes:
+        parseInt(document.getElementById("edit-checkin-open-before").value) ||
+        120,
+      checkout_grace_minutes:
+        parseInt(document.getElementById("edit-checkout-grace").value) || 120,
       color_hex:
         document.getElementById("edit-color-hex").value.trim() || "#4f6ef7",
       crosses_midnight: document.getElementById("edit-crosses-midnight")
@@ -771,6 +875,36 @@ Shift ════════════════════════�
 
       if (el("val-tol"))
         el("val-tol").textContent = body.late_tolerance_minutes + " mnt";
+
+      // Perbarui window check-in
+      if (el("val-checkin-window")) {
+        const openBefore = body.checkin_open_before_minutes || 120;
+        const [wsh, wsm] = body.work_start.split(":").map(Number);
+        const openMin = wsh * 60 + wsm - openBefore;
+        const oh = Math.floor((((openMin % 1440) + 1440) % 1440) / 60);
+        const om = (((openMin % 1440) + 1440) % 1440) % 60;
+        el("val-checkin-window").textContent =
+          String(oh).padStart(2, "0") +
+          ":" +
+          String(om).padStart(2, "0") +
+          " – " +
+          body.cutoff_time;
+      }
+
+      // Perbarui window check-out
+      if (el("val-checkout-window")) {
+        const grace = body.checkout_grace_minutes || 120;
+        const [weh, wem] = body.work_end.split(":").map(Number);
+        const closeMin = weh * 60 + wem + grace;
+        const ch = Math.floor((closeMin % 1440) / 60);
+        const cm = (closeMin % 1440) % 60;
+        el("val-checkout-window").textContent =
+          body.work_start +
+          " – " +
+          String(ch).padStart(2, "0") +
+          ":" +
+          String(cm).padStart(2, "0");
+      }
 
       // Update aksen warna kartu
       const card = document.getElementById(`card-${sid}`);

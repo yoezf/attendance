@@ -202,20 +202,41 @@ def is_past_cutoff(now: datetime | None = None) -> bool:
     return (t.hour, t.minute) >= (9, 0)
 
 
-def is_past_cutoff_for_user(user: User, now: datetime | None = None) -> bool:
+def is_past_cutoff_for_user(user, now=None):
     """
-    True jika waktu sekarang sudah melewati cutoff_time shift user ini.
-
-    1. Resolve shift aktif user via get_user_shift()
-    2. Bandingkan now.time() dengan shift.cutoff_time
-    3. Fallback ke is_past_cutoff() jika user tidak punya shift
+    True HANYA jika waktu sekarang sudah melewati cutoff_time shift user.
+    Tidak lagi mengembalikan True untuk kasus "terlalu awal" (sebelum window).
+ 
+    PERUBAHAN: Fungsi lama menggunakan 'not shift.is_checkin_allowed(now)'
+    yang mengembalikan True untuk KEDUA kondisi (terlalu awal DAN terlambat).
+    Sekarang dipisah agar pesan error di _do_checkin tepat sasaran.
     """
     t     = now or now_wib()
     shift = get_user_shift(user, at=t)
     if shift is None:
         return is_past_cutoff(t)
-    return not shift.is_checkin_allowed(t)
+ 
+    now_time = t.time().replace(second=0, microsecond=0)
+    cutoff   = shift.cutoff_time.replace(second=0, microsecond=0)
+    return now_time >= cutoff
 
+def is_too_early_for_user(user, now=None):
+    """
+    True jika waktu sekarang SEBELUM window check-in shift user dibuka.
+    (work_start - 30 menit). Fungsi baru, dipanggil setelah is_past_cutoff_for_user.
+    """
+    t     = now or now_wib()
+    shift = get_user_shift(user, at=t)
+    if shift is None:
+        return False  # Fallback management: tidak ada "too early"
+ 
+    from datetime import timedelta
+    now_time  = t.time().replace(second=0, microsecond=0)
+    open_dt   = (
+        datetime.combine(t.date(), shift.work_start) - timedelta(minutes=30)
+    )
+    open_from = open_dt.time()
+    return now_time < open_from
 
 def write_audit(
     action: str,
@@ -289,19 +310,33 @@ def _last_n_months(n: int) -> list[dict]:
 
 def _count_working_days(user: User, date_from: date, date_to: date,
                          company_dayoff_dates: set) -> int:
+    # Karyawan baru: hari kerja dimulai dari tanggal akun dibuat, bukan dari date_from
+    if user.created_at:
+        created_date = (
+            user.created_at.date() if not user.created_at.tzinfo
+            else user.created_at.astimezone(WIB).date()
+        )
+        effective_from = max(date_from, created_date)
+    else:
+        effective_from = date_from
+
+    # Jika akun dibuat setelah range selesai, hari kerja = 0
+    if effective_from > date_to:
+        return 0
+
     schedule = WorkSchedule.query.filter(
         WorkSchedule.user_id        == user.id,
         WorkSchedule.effective_from <= date_to,
         db.or_(
             WorkSchedule.effective_until == None,   # noqa: E711
-            WorkSchedule.effective_until >= date_from,
+            WorkSchedule.effective_until >= effective_from,
         ),
     ).order_by(WorkSchedule.effective_from.desc()).first()
 
     work_days_set = set(schedule.work_days) if (schedule and schedule.work_days) else {1, 2, 3, 4, 5}
 
     count  = 0
-    cursor = date_from
+    cursor = effective_from
     while cursor <= date_to:
         if cursor.isoweekday() in work_days_set and cursor not in company_dayoff_dates:
             count += 1
@@ -328,7 +363,8 @@ def _build_checkin_status(user: User) -> dict:
     past_cutoff=True jika:
       - sudah melewati cutoff_time shift (terlambat), ATAU
       - belum masuk window check-in (terlalu awal sebelum shift buka)
-    Return: today_log, past_cutoff, active_shift
+    can_checkout=True jika sekarang masih dalam window check-out shift.
+    Return: today_log, past_cutoff, can_checkout, active_shift
     """
     now       = now_wib()
     today     = now.date()
@@ -341,6 +377,21 @@ def _build_checkin_status(user: User) -> dict:
         checkin_allowed = not is_past_cutoff(now)
 
     cutoff = not checkin_allowed
+
+    # Cek apakah sekarang masih dalam window check-out
+    # (work_start s/d work_end + checkout_grace_minutes)
+    if shift:
+        can_checkout = shift.is_checkout_allowed(now)
+    else:
+        # Fallback: izinkan check-out sampai 2 jam setelah jam pulang kantor
+        can_checkout = True
+        uo = UserOffice.query.filter_by(user_id=user.id, is_primary=True).first()
+        if uo and uo.office and uo.office.work_end:
+            from datetime import timedelta
+            close = (
+                datetime.combine(today, uo.office.work_end) + timedelta(minutes=120)
+            ).time()
+            can_checkout = now.time() <= close
 
     # Cari log hari ini (atau shift_date hari ini untuk shift malam)
     if shift:
@@ -359,70 +410,164 @@ def _build_checkin_status(user: User) -> dict:
     return {
         "today_log":    today_log,
         "past_cutoff":  cutoff,
+        "can_checkout": can_checkout,
         "active_shift": shift,
     }
 
 
+def _build_shift_breakdown(today_attendance: list[dict]) -> list[dict]:
+    """
+    Hitung ringkasan kehadiran per tipe shift dari today_attendance.
+    Return list of dict: [{ shift_type, shift_label, present, late, absent,
+                             izin, sakit, pending, total }]
+    """
+    from collections import defaultdict
+
+    SHIFT_ORDER  = ["shift_1", "management", "shift_2"]
+    SHIFT_LABELS = {
+        "shift_1":    "Shift 1 (Pagi)",
+        "management": "Manajemen",
+        "shift_2":    "Shift 2 (Sore–Malam)",
+    }
+
+    buckets: dict[str, dict] = defaultdict(lambda: {
+        "present": 0, "late": 0, "absent": 0,
+        "izin": 0, "sakit": 0, "pending": 0, "other": 0,
+    })
+
+    for row in today_attendance:
+        st = row.get("shift_type", "management")
+        s  = row.get("status", "pending")
+        if s in ("present",):
+            buckets[st]["present"] += 1
+        elif s == "late":
+            buckets[st]["late"] += 1
+        elif s == "absent":
+            buckets[st]["absent"] += 1
+        elif s == "extra_off":
+            buckets[st]["izin"] += 1
+        elif s == "sick":
+            buckets[st]["sakit"] += 1
+        elif s == "pending":
+            buckets[st]["pending"] += 1
+        else:
+            buckets[st]["other"] += 1
+
+    result = []
+    seen_types = set(buckets.keys())
+    # Urutan: shift_1 → management → shift_2, lalu sisanya
+    ordered = [t for t in SHIFT_ORDER if t in seen_types] + \
+              [t for t in seen_types  if t not in SHIFT_ORDER]
+
+    for st in ordered:
+        b = buckets[st]
+        total = sum(b.values())
+        if total == 0:
+            continue
+        result.append({
+            "shift_type":  st,
+            "shift_label": SHIFT_LABELS.get(st, st),
+            "present":     b["present"],
+            "late":        b["late"],
+            "absent":      b["absent"],
+            "izin":        b["izin"],
+            "sakit":       b["sakit"],
+            "pending":     b["pending"],
+            "total":       total,
+        })
+
+    return result
+
+
 def _build_monthly_chart_data(employee_ids: list[str]) -> dict:
     """
-    Bangun data chart izin / sakit / alpha untuk bulan ini.
-    Return dict dengan keys: labels, izin, sakit, alpha
+    Bangun data chart hadir / izin / sakit / alpha per hari untuk bulan ini.
+    Shift-aware: gunakan shift_date (bukan work_date) jika tersedia.
+    Deduplication: 1 karyawan dihitung 1× per hari per status (pakai log terpenting).
+    Return dict dengan keys: labels, hadir, izin, sakit, alpha
     """
     today       = today_wib()
     month_start = today.replace(day=1)
 
     logs = AttendanceLog.query.filter(
         AttendanceLog.user_id.in_(employee_ids),
-        AttendanceLog.work_date >= month_start,
-        AttendanceLog.work_date <= today,
+        db.or_(
+            db.and_(
+                AttendanceLog.shift_date != None,  # noqa: E711
+                AttendanceLog.shift_date >= month_start,
+                AttendanceLog.shift_date <= today,
+            ),
+            db.and_(
+                AttendanceLog.shift_date == None,  # noqa: E711
+                AttendanceLog.work_date  >= month_start,
+                AttendanceLog.work_date  <= today,
+            ),
+        ),
     ).all()
 
-    by_date: dict[str, dict] = {}
+    # Prioritas status per (user, date): present > late > sick > extra_off > absent
+    STATUS_PRIORITY = {"present": 5, "late": 4, "sick": 3, "extra_off": 2, "absent": 1}
+
+    # Kumpulkan status terbaik per (user_id, date_str)
+    best: dict[tuple, str] = {}
     for log in logs:
-        ds = log.work_date.isoformat()
+        d = (log.shift_date or log.work_date).isoformat()
+        key = (str(log.user_id), d)
+        cur_prio = STATUS_PRIORITY.get(best.get(key, ""), 0)
+        new_prio = STATUS_PRIORITY.get(log.status, 0)
+        if new_prio > cur_prio:
+            best[key] = log.status
+
+    by_date: dict[str, dict] = {}
+    for (uid, ds), status in best.items():
         if ds not in by_date:
-            by_date[ds] = {"izin": 0, "sakit": 0, "alpha": 0}
-        if log.status == "extra_off":
+            by_date[ds] = {"hadir": 0, "izin": 0, "sakit": 0, "alpha": 0}
+        if status in ("present", "late"):
+            by_date[ds]["hadir"] += 1
+        elif status == "extra_off":
             by_date[ds]["izin"] += 1
-        elif log.status == "sick":
+        elif status == "sick":
             by_date[ds]["sakit"] += 1
-        elif log.status == "absent":
+        elif status == "absent":
             by_date[ds]["alpha"] += 1
 
     sorted_dates = sorted(by_date.keys())
 
-    total_hadir = sum(
-        1 for log in logs
-        if log.status in ("present", "late")
-    )
-
     return {
         "labels":      sorted_dates,
-        "izin":        [by_date[d]["izin"]  for d in sorted_dates],
-        "sakit":       [by_date[d]["sakit"] for d in sorted_dates],
-        "alpha":       [by_date[d]["alpha"] for d in sorted_dates],
-        "total_hadir": total_hadir,
-        "total_izin":  sum(by_date[d]["izin"]  for d in sorted_dates),
-        "total_sakit": sum(by_date[d]["sakit"] for d in sorted_dates),
-        "total_alpha": sum(by_date[d]["alpha"] for d in sorted_dates),
+        "hadir":       [by_date[d]["hadir"]  for d in sorted_dates],
+        "izin":        [by_date[d]["izin"]   for d in sorted_dates],
+        "sakit":       [by_date[d]["sakit"]  for d in sorted_dates],
+        "alpha":       [by_date[d]["alpha"]  for d in sorted_dates],
+        "total_hadir": sum(by_date[d]["hadir"]  for d in sorted_dates),
+        "total_izin":  sum(by_date[d]["izin"]   for d in sorted_dates),
+        "total_sakit": sum(by_date[d]["sakit"]  for d in sorted_dates),
+        "total_alpha": sum(by_date[d]["alpha"]  for d in sorted_dates),
     }
 
 
-def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
-                offices_to_check: list) -> dict:
+def _do_checkin(user, lat, lng, accuracy, offices_to_check):
     """
-    Core check-in logic — dipakai oleh employee dan manager.
-    Kini shift-aware: simpan shift_id + shift_date ke AttendanceLog.
-    Returns (status_code: int, response_dict: dict).
+    Core check-in logic — shift-aware, dengan semua bug fixes.
+ 
+    Perubahan dari versi lama:
+      • Guard "too early" dan "past cutoff" dipisah (BUG-3 fix)
+      • existing query tidak pakai filter office_id (BUG-1 fix)
+      • check_in_at disimpan sebagai naive datetime (BUG-4 fix)
+      • db.session.commit() di-wrap try/except IntegrityError (BUG-2 fix)
     """
-    now   = now_wib()
-    today = now.date()
-
+    from sqlalchemy.exc import IntegrityError
+ 
+    now      = now_wib()
+    now_naive = now.replace(tzinfo=None)   # ← BUG-4 FIX: selalu naive
+    today    = now.date()
+ 
     # Resolve shift aktif user
     shift      = get_user_shift(user, at=now)
     shift_date = resolve_shift_date(shift, now) if shift else today
-
-    # Cek cutoff shift-aware
+ 
+    # ── Guard 1: Sudah melewati cutoff? ──────────────────────────────────────
+    # BUG-3 FIX: is_past_cutoff_for_user sekarang HANYA cek now >= cutoff_time
     if is_past_cutoff_for_user(user, now=now):
         cutoff_label = shift.cutoff_label if shift else "09:00"
         return 403, {
@@ -430,24 +575,26 @@ def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
             "message": _("Absensi sudah ditutup. Jam masuk adalah sebelum %(t)s WIB.",
                          t=cutoff_label),
         }
-
-    # Cek apakah belum waktunya check-in (terlalu awal — sebelum window shift)
-    if shift and not shift.is_checkin_allowed(now):
+ 
+    # ── Guard 2: Terlalu awal (sebelum window check-in dibuka)? ──────────────
+    # BUG-3 FIX: Guard terpisah dengan is_too_early_for_user + pesan yang tepat
+    if shift and is_too_early_for_user(user, now=now):
         from datetime import timedelta as _td
+        open_before = getattr(shift, 'checkin_open_before_minutes', 120) or 120
         open_time = (
-            datetime.combine(now.date(), shift.work_start) - _td(minutes=30)
+            datetime.combine(now.date(), shift.work_start) - _td(minutes=open_before)
         ).strftime("%H:%M")
         return 403, {
             "status":  "too_early",
             "message": _("Absensi belum dibuka. Check-in tersedia mulai %(t)s WIB.",
                          t=open_time),
         }
-
-    # Cari kantor dalam radius
+ 
+    # ── Cari kantor dalam radius ──────────────────────────────────────────────
     office   = None
     distance = None
     nearest  = None
-
+ 
     for o in offices_to_check:
         d = haversine(lat, lng, float(o.latitude), float(o.longitude))
         if nearest is None or d < nearest:
@@ -456,48 +603,49 @@ def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
             office   = o
             distance = d
             break
-
+ 
     if not office:
         return 200, {
             "status":  "outside",
             "message": _("Anda di luar radius semua kantor. Jarak terdekat %(dist)s m.",
                          dist=int(nearest or 0)),
         }
-
-    # Sudah check-in untuk shift ini hari ini?
+ 
+    # ── Sudah check-in untuk shift ini? ──────────────────────────────────────
     if shift:
         existing_today = AttendanceLog.query.filter(
-            AttendanceLog.user_id    == user.id,
-            AttendanceLog.shift_id   == shift.id,
-            AttendanceLog.shift_date == shift_date,
-            AttendanceLog.check_in_at != None,  # noqa: E711
+            AttendanceLog.user_id     == user.id,
+            AttendanceLog.shift_id    == shift.id,
+            AttendanceLog.shift_date  == shift_date,
+            AttendanceLog.check_in_at != None,   # noqa: E711
         ).first()
     else:
         existing_today = AttendanceLog.query.filter(
             AttendanceLog.user_id     == user.id,
             AttendanceLog.work_date   == today,
-            AttendanceLog.check_in_at != None,  # noqa: E711
+            AttendanceLog.check_in_at != None,   # noqa: E711
         ).first()
-
+ 
     if existing_today:
         return 409, {"status": "error", "message": _("Anda sudah check-in hari ini.")}
-
-    # Cari log yang sudah ada (misal dibuat oleh sistem / absent)
+ 
+    # ── Cari log existing (absent dari scheduler, day_off, dst.) ─────────────
+    # BUG-1 FIX: HAPUS filter office_id — scheduler mungkin pakai primary_office
+    # yang berbeda dari kantor yang terdeteksi GPS. Filter hanya per shift context.
     if shift:
         existing = AttendanceLog.query.filter_by(
             user_id    = user.id,
             shift_id   = shift.id,
             shift_date = shift_date,
-            office_id  = office.id,
+            # office_id TIDAK difilter — inilah root cause duplikat
         ).first()
     else:
         existing = AttendanceLog.query.filter_by(
             user_id   = user.id,
             work_date = today,
-            office_id = office.id,
         ).first()
-
-    # Hitung keterlambatan — gunakan shift jika tersedia, fallback ke konfigurasi kantor
+ 
+    # Hitung keterlambatan
     if shift:
         if shift.is_late(now):
             late_minutes = shift.late_minutes_for(now)
@@ -518,9 +666,10 @@ def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
         else:
             late_minutes = 0
             status       = "present"
-
+ 
+    # BUG-4 FIX: check_in_at disimpan sebagai NAIVE (strip timezone)
     fields = dict(
-        check_in_at         = now,
+        check_in_at         = now_naive,   # ← sebelumnya: now (aware)
         check_in_lat        = lat,
         check_in_lng        = lng,
         gps_accuracy_meters = accuracy,
@@ -529,10 +678,13 @@ def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
         late_minutes        = late_minutes,
         source              = "gps",
     )
-
+ 
     if existing:
+        # Update record lama (misal: absent → present)
         for k, v in fields.items():
             setattr(existing, k, v)
+        # Pastikan office_id diperbarui ke kantor yang terdeteksi GPS
+        existing.office_id = office.id
         log = existing
     else:
         log = AttendanceLog(
@@ -544,33 +696,276 @@ def _do_checkin(user: User, lat: float, lng: float, accuracy: float | None,
             **fields,
         )
         db.session.add(log)
-
+ 
     write_audit("attendance.checkin", table="attendance_logs", record_id=log.id,
                 new_data={"status": status, "late_minutes": late_minutes,
                           "shift_type": shift.shift_type if shift else None})
-    db.session.commit()
-
+ 
+    # BUG-2 FIX: Tangkap IntegrityError (race condition / double-tap / duplicate)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        # Kemungkinan: race condition antara dua request concurrent (double-tap)
+        # Cek apakah sekarang sudah ada check-in yang valid
+        if shift:
+            actual = AttendanceLog.query.filter(
+                AttendanceLog.user_id     == user.id,
+                AttendanceLog.shift_id    == shift.id,
+                AttendanceLog.shift_date  == shift_date,
+                AttendanceLog.check_in_at != None,   # noqa: E711
+            ).first()
+        else:
+            actual = AttendanceLog.query.filter(
+                AttendanceLog.user_id     == user.id,
+                AttendanceLog.work_date   == today,
+                AttendanceLog.check_in_at != None,   # noqa: E711
+            ).first()
+ 
+        if actual:
+            # Request concurrent lain sudah berhasil check-in
+            return 409, {"status": "error", "message": _("Anda sudah check-in hari ini.")}
+        # Kasus lain yang tidak terduga
+        return 500, {"status": "error", "message": _("Gagal menyimpan absensi. Coba lagi.")}
+ 
     msg = (
         _("Check-in berhasil. Terlambat %(menit)s menit.", menit=late_minutes)
         if late_minutes else _("Check-in berhasil.")
     )
-
+ 
     return 200, {
         "status":        "ok",
         "attend_status": status,
         "late_minutes":  late_minutes,
-        "check_in_at":   now.strftime("%H:%M"),
+        "check_in_at":   now_naive.strftime("%H:%M"),
         "message":       msg,
     }
+ 
 
-
-def _do_checkout(user: User, lat: float, lng: float) -> tuple[int, dict]:
-    """Core check-out logic dipakai oleh employee dan manager."""
-    today = today_wib()
-    now   = now_wib()
-
-    # Cari log check-in aktif — cek berdasarkan shift jika memungkinkan
+def _do_checkin(user, lat, lng, accuracy, offices_to_check):
+    """
+    Core check-in logic — shift-aware, dengan semua bug fixes.
+ 
+    Perubahan dari versi lama:
+      • Guard "too early" dan "past cutoff" dipisah (BUG-3 fix)
+      • existing query tidak pakai filter office_id (BUG-1 fix)
+      • check_in_at disimpan sebagai naive datetime (BUG-4 fix)
+      • db.session.commit() di-wrap try/except IntegrityError (BUG-2 fix)
+    """
+    from sqlalchemy.exc import IntegrityError
+ 
+    now      = now_wib()
+    now_naive = now.replace(tzinfo=None)   # ← BUG-4 FIX: selalu naive
+    today    = now.date()
+ 
+    # Resolve shift aktif user
+    shift      = get_user_shift(user, at=now)
+    shift_date = resolve_shift_date(shift, now) if shift else today
+ 
+    # ── Guard 1: Sudah melewati cutoff? ──────────────────────────────────────
+    # BUG-3 FIX: is_past_cutoff_for_user sekarang HANYA cek now >= cutoff_time
+    if is_past_cutoff_for_user(user, now=now):
+        cutoff_label = shift.cutoff_label if shift else "09:00"
+        return 403, {
+            "status":  "cutoff",
+            "message": _("Absensi sudah ditutup. Jam masuk adalah sebelum %(t)s WIB.",
+                         t=cutoff_label),
+        }
+ 
+    # ── Guard 2: Terlalu awal (sebelum window check-in dibuka)? ──────────────
+    # BUG-3 FIX: Guard terpisah dengan is_too_early_for_user + pesan yang tepat
+    if shift and is_too_early_for_user(user, now=now):
+        from datetime import timedelta as _td
+        open_before = getattr(shift, 'checkin_open_before_minutes', 120) or 120
+        open_time = (
+            datetime.combine(now.date(), shift.work_start) - _td(minutes=open_before)
+        ).strftime("%H:%M")
+        return 403, {
+            "status":  "too_early",
+            "message": _("Absensi belum dibuka. Check-in tersedia mulai %(t)s WIB.",
+                         t=open_time),
+        }
+ 
+    # ── Cari kantor dalam radius ──────────────────────────────────────────────
+    office   = None
+    distance = None
+    nearest  = None
+ 
+    for o in offices_to_check:
+        d = haversine(lat, lng, float(o.latitude), float(o.longitude))
+        if nearest is None or d < nearest:
+            nearest = d
+        if d <= o.radius_meters:
+            office   = o
+            distance = d
+            break
+ 
+    if not office:
+        return 200, {
+            "status":  "outside",
+            "message": _("Anda di luar radius semua kantor. Jarak terdekat %(dist)s m.",
+                         dist=int(nearest or 0)),
+        }
+ 
+    # ── Sudah check-in untuk shift ini? ──────────────────────────────────────
+    if shift:
+        existing_today = AttendanceLog.query.filter(
+            AttendanceLog.user_id     == user.id,
+            AttendanceLog.shift_id    == shift.id,
+            AttendanceLog.shift_date  == shift_date,
+            AttendanceLog.check_in_at != None,   # noqa: E711
+        ).first()
+    else:
+        existing_today = AttendanceLog.query.filter(
+            AttendanceLog.user_id     == user.id,
+            AttendanceLog.work_date   == today,
+            AttendanceLog.check_in_at != None,   # noqa: E711
+        ).first()
+ 
+    if existing_today:
+        return 409, {"status": "error", "message": _("Anda sudah check-in hari ini.")}
+ 
+    # ── Cari log existing (absent dari scheduler, day_off, dst.) ─────────────
+    # BUG-1 FIX: HAPUS filter office_id — scheduler mungkin pakai primary_office
+    # yang berbeda dari kantor yang terdeteksi GPS. Filter hanya per shift context.
+    if shift:
+        existing = AttendanceLog.query.filter_by(
+            user_id    = user.id,
+            shift_id   = shift.id,
+            shift_date = shift_date,
+            # office_id TIDAK difilter — inilah root cause duplikat
+        ).first()
+    else:
+        existing = AttendanceLog.query.filter_by(
+            user_id   = user.id,
+            work_date = today,
+        ).first()
+ 
+    # Hitung keterlambatan
+    if shift:
+        if shift.is_late(now):
+            late_minutes = shift.late_minutes_for(now)
+            status       = "late"
+        else:
+            late_minutes = 0
+            status       = "present"
+    else:
+        work_start_dt = now.replace(
+            hour=office.work_start.hour,
+            minute=office.work_start.minute,
+            second=0, microsecond=0,
+        )
+        tolerance = timedelta(minutes=office.late_tolerance_minutes)
+        if now > work_start_dt + tolerance:
+            late_minutes = int((now - work_start_dt).total_seconds() / 60)
+            status       = "late"
+        else:
+            late_minutes = 0
+            status       = "present"
+ 
+    # BUG-4 FIX: check_in_at disimpan sebagai NAIVE (strip timezone)
+    fields = dict(
+        check_in_at         = now_naive,   # ← sebelumnya: now (aware)
+        check_in_lat        = lat,
+        check_in_lng        = lng,
+        gps_accuracy_meters = accuracy,
+        distance_meters     = round(distance, 2),
+        status              = status,
+        late_minutes        = late_minutes,
+        source              = "gps",
+    )
+ 
+    if existing:
+        # Update record lama (misal: absent → present)
+        for k, v in fields.items():
+            setattr(existing, k, v)
+        # Pastikan office_id diperbarui ke kantor yang terdeteksi GPS
+        existing.office_id = office.id
+        log = existing
+    else:
+        log = AttendanceLog(
+            user_id    = user.id,
+            office_id  = office.id,
+            shift_id   = shift.id if shift else None,
+            work_date  = shift_date,
+            shift_date = shift_date,
+            **fields,
+        )
+        db.session.add(log)
+ 
+    write_audit("attendance.checkin", table="attendance_logs", record_id=log.id,
+                new_data={"status": status, "late_minutes": late_minutes,
+                          "shift_type": shift.shift_type if shift else None})
+ 
+    # BUG-2 FIX: Tangkap IntegrityError (race condition / double-tap / duplicate)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        # Kemungkinan: race condition antara dua request concurrent (double-tap)
+        # Cek apakah sekarang sudah ada check-in yang valid
+        if shift:
+            actual = AttendanceLog.query.filter(
+                AttendanceLog.user_id     == user.id,
+                AttendanceLog.shift_id    == shift.id,
+                AttendanceLog.shift_date  == shift_date,
+                AttendanceLog.check_in_at != None,   # noqa: E711
+            ).first()
+        else:
+            actual = AttendanceLog.query.filter(
+                AttendanceLog.user_id     == user.id,
+                AttendanceLog.work_date   == today,
+                AttendanceLog.check_in_at != None,   # noqa: E711
+            ).first()
+ 
+        if actual:
+            # Request concurrent lain sudah berhasil check-in
+            return 409, {"status": "error", "message": _("Anda sudah check-in hari ini.")}
+        # Kasus lain yang tidak terduga
+        return 500, {"status": "error", "message": _("Gagal menyimpan absensi. Coba lagi.")}
+ 
+    msg = (
+        _("Check-in berhasil. Terlambat %(menit)s menit.", menit=late_minutes)
+        if late_minutes else _("Check-in berhasil.")
+    )
+ 
+    return 200, {
+        "status":        "ok",
+        "attend_status": status,
+        "late_minutes":  late_minutes,
+        "check_in_at":   now_naive.strftime("%H:%M"),
+        "message":       msg,
+    }
+ 
+ 
+# ─────────────────────────────────────────────────────────────────────────────
+#  BUG-6 FIX: _do_checkout
+#
+#  SEBELUM: Checkout lookup hanya berdasarkan shift SEKARANG (saat checkout).
+#    Jika manager ubah shift karyawan di tengah hari kerja:
+#      - Check-in jam 07:00 dengan shift_1 → record: shift_id=shift_1_id
+#      - Manager ubah WorkSchedule ke management jam 08:00
+#      - Checkout jam 15:00 → get_user_shift() return management
+#      - Query: filter(shift_id=management_id) → tidak ketemu → "belum check-in"
+#
+#  SESUDAH: Jika tidak ditemukan dengan shift sekarang, fallback ke lookup
+#    berdasarkan user_id + work_date saja (tanpa filter shift_id).
+#    Log yang ditemukan pasti milik hari ini, tinggal verifikasi check_in_at.
+# ─────────────────────────────────────────────────────────────────────────────
+ 
+def _do_checkout(user, lat, lng):
+    """Core check-out logic — dengan fallback jika shift berubah mid-day."""
+    from sqlalchemy.exc import IntegrityError
+ 
+    today     = today_wib()
+    now       = now_wib()
+    now_naive = now.replace(tzinfo=None)
+ 
     shift = get_user_shift(user, at=now)
+ 
+    # ── Lookup log check-in aktif ─────────────────────────────────────────────
+    log = None
+ 
     if shift:
         shift_date = resolve_shift_date(shift, now)
         log = AttendanceLog.query.filter(
@@ -580,47 +975,51 @@ def _do_checkout(user: User, lat: float, lng: float) -> tuple[int, dict]:
             AttendanceLog.check_in_at  != None,   # noqa: E711
             AttendanceLog.check_out_at == None,   # noqa: E711
         ).first()
-    else:
+ 
+    # BUG-6 FIX: Fallback jika shift berubah mid-day (shift sekarang != saat check-in)
+    # Cari log berdasarkan work_date saja, tanpa filter shift_id
+    if log is None:
         log = AttendanceLog.query.filter(
             AttendanceLog.user_id      == user.id,
             AttendanceLog.work_date    == today,
             AttendanceLog.check_in_at  != None,   # noqa: E711
             AttendanceLog.check_out_at == None,   # noqa: E711
-        ).first()
-
+        ).order_by(AttendanceLog.check_in_at.desc()).first()
+ 
     if not log:
-        # Cek sudah check-out?
-        if shift:
-            already_out = AttendanceLog.query.filter(
-                AttendanceLog.user_id      == user.id,
-                AttendanceLog.shift_id     == shift.id,
-                AttendanceLog.shift_date   == resolve_shift_date(shift, now),
-                AttendanceLog.check_out_at != None,  # noqa: E711
-            ).first()
-        else:
-            already_out = AttendanceLog.query.filter(
-                AttendanceLog.user_id      == user.id,
-                AttendanceLog.work_date    == today,
-                AttendanceLog.check_out_at != None,  # noqa: E711
-            ).first()
-
+        # Sudah check-out sebelumnya?
+        already_out = AttendanceLog.query.filter(
+            AttendanceLog.user_id      == user.id,
+            AttendanceLog.work_date    == today,
+            AttendanceLog.check_out_at != None,   # noqa: E711
+        ).first()
+ 
         if already_out:
             return 409, {"status": "error", "message": _("Anda sudah check-out hari ini.")}
         return 400, {"status": "error", "message": _("Anda belum check-in hari ini.")}
-
-    check_in_naive  = log.check_in_at.replace(tzinfo=None) if log.check_in_at.tzinfo else log.check_in_at
-    now_naive       = now.replace(tzinfo=None)
+ 
+    # Hitung durasi kerja
+    check_in_naive  = (
+        log.check_in_at.replace(tzinfo=None)
+        if log.check_in_at and log.check_in_at.tzinfo
+        else log.check_in_at
+    )
     working_minutes = max(0, int((now_naive - check_in_naive).total_seconds() / 60))
-
+ 
     log.check_out_at    = now_naive
     log.check_out_lat   = lat
     log.check_out_lng   = lng
     log.working_minutes = working_minutes
-
+ 
     write_audit("attendance.checkout", table="attendance_logs", record_id=log.id,
                 new_data={"check_out_at": now_naive.isoformat(), "working_minutes": working_minutes})
-    db.session.commit()
-
+ 
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return 500, {"status": "error", "message": _("Gagal menyimpan check-out. Coba lagi.")}
+ 
     hours, mins = divmod(working_minutes, 60)
     return 200, {
         "status":          "ok",
@@ -629,7 +1028,7 @@ def _do_checkout(user: User, lat: float, lng: float) -> tuple[int, dict]:
         "message":         _("Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm.",
                               jam=hours, menit=mins),
     }
-
+ 
 
 # =============================================================================
 #  Blueprint: auth
@@ -1081,11 +1480,26 @@ def dashboard():
     employees    = User.query.filter_by(role=ROLE_EMPLOYEE, is_active=True, deleted_at=None).all()
     employee_ids = [e.id for e in employees]
 
-    logs_today  = AttendanceLog.query.filter(
+    # ── Ambil semua log hari ini: gunakan shift_date untuk shift-aware,
+    #    fallback ke work_date untuk log lama (shift_id IS NULL).
+    logs_today = AttendanceLog.query.filter(
         AttendanceLog.user_id.in_(employee_ids),
-        AttendanceLog.work_date == today,
-    ).all()
-    logs_by_uid = {str(l.user_id): l for l in logs_today}
+        db.or_(
+            AttendanceLog.shift_date == today,   # log shift-aware
+            db.and_(
+                AttendanceLog.shift_date == None,  # noqa: E711
+                AttendanceLog.work_date  == today, # log era lama
+            ),
+        ),
+    ).options(joinedload(AttendanceLog.shift)).all()
+
+    # Index logs per (user_id, shift_id) — satu user bisa punya banyak log
+    # (mis. shift_1 pagi + shift_2 sore). shift_id=None dikelompokkan terpisah.
+    from collections import defaultdict
+    logs_by_uid_shift: dict[tuple, AttendanceLog] = {}
+    for lg in logs_today:
+        key = (str(lg.user_id), str(lg.shift_id) if lg.shift_id else "__legacy__")
+        logs_by_uid_shift[key] = lg
 
     primary_offices = {
         str(uo.user_id): uo.office
@@ -1095,31 +1509,107 @@ def dashboard():
         ).all()
     }
 
+    # Resolve shift aktif per karyawan (untuk karyawan yang belum check-in)
+    now_dt = now_wib()
+    emp_shifts: dict[str, list[Shift]] = {}
+    for emp in employees:
+        shift = get_user_shift(emp, at=now_dt)
+        emp_shifts[str(emp.id)] = [shift] if shift else []
+
     filter_office_id = request.args.get("office_id")
 
+    # ── Bangun baris tabel per (karyawan × shift) ─────────────────────────────
     today_attendance = []
     for emp in employees:
         emp_office = primary_offices.get(str(emp.id))
         if filter_office_id and (not emp_office or str(emp_office.id) != filter_office_id):
             continue
-        log = logs_by_uid.get(str(emp.id))
-        today_attendance.append({
-            "name":       emp.full_name,
-            "department": emp.department or "—",
-            "office":     emp_office.name if emp_office else "—",
-            "status":     log.status if log else "absent",
-            "check_in":   log.check_in_at.strftime("%H:%M")  if log and log.check_in_at  else None,
-            "check_out":  log.check_out_at.strftime("%H:%M") if log and log.check_out_at else None,
-        })
+
+        # Kumpulkan semua log karyawan ini hari ini
+        emp_logs = [
+            lg for (uid, _sid), lg in logs_by_uid_shift.items()
+            if uid == str(emp.id)
+        ]
+
+        if emp_logs:
+            # Ada log → tampilkan satu baris per log (per shift)
+            for lg in emp_logs:
+                shift_obj  = lg.shift
+                shift_label = shift_obj.name if shift_obj else "—"
+                shift_type  = shift_obj.shift_type if shift_obj else "management"
+                today_attendance.append({
+                    "name":        emp.full_name,
+                    "department":  emp.department or "—",
+                    "office":      emp_office.name if emp_office else "—",
+                    "shift_label": shift_label,
+                    "shift_type":  shift_type,
+                    "status":      lg.status,
+                    "check_in":    lg.check_in_at.strftime("%H:%M")  if lg.check_in_at  else None,
+                    "check_out":   lg.check_out_at.strftime("%H:%M") if lg.check_out_at else None,
+                    "late_minutes": lg.late_minutes or 0,
+                })
+        else:
+            # Belum ada log sama sekali → tampilkan sebagai "belum hadir"
+            # per shift yang dijadwalkan hari ini
+            shifts_today = emp_shifts.get(str(emp.id), [])
+            if not shifts_today:
+                # Karyawan tanpa shift config
+                today_attendance.append({
+                    "name":        emp.full_name,
+                    "department":  emp.department or "—",
+                    "office":      emp_office.name if emp_office else "—",
+                    "shift_label": "—",
+                    "shift_type":  "management",
+                    "status":      "pending",
+                    "check_in":    None,
+                    "check_out":   None,
+                    "late_minutes": 0,
+                })
+            else:
+                for sh in shifts_today:
+                    today_attendance.append({
+                        "name":        emp.full_name,
+                        "department":  emp.department or "—",
+                        "office":      emp_office.name if emp_office else "—",
+                        "shift_label": sh.name,
+                        "shift_type":  sh.shift_type,
+                        "status":      "pending",
+                        "check_in":    None,
+                        "check_out":   None,
+                        "late_minutes": 0,
+                    })
+
+    # ── Stat cards: hitung unik per karyawan (bukan per baris shift) ──────────
+    # Agar 1 karyawan yang hadir di 2 shift tidak dihitung 2×
+    uid_statuses: dict[str, set] = defaultdict(set)
+    for row in today_attendance:
+        uid_statuses[row["name"]].add(row["status"])
+
+    def _has(uid_set, *statuses):
+        return any(s in uid_set for s in statuses)
+
+    # Total karyawan unik (bukan baris)
+    unique_employees = len(uid_statuses)
+    # Hadir = pernah present/late di salah satu shift (tidak semua absent)
+    stat_present = sum(1 for s in uid_statuses.values() if _has(s, "present", "late"))
+    stat_late    = sum(1 for s in uid_statuses.values() if "late"      in s)
+    stat_absent  = sum(1 for s in uid_statuses.values() if _has(s, "absent"))
+    stat_izin    = sum(1 for s in uid_statuses.values() if "extra_off" in s)
+    stat_sakit   = sum(1 for s in uid_statuses.values() if "sick"      in s)
+    stat_pending = sum(1 for s in uid_statuses.values() if "pending"   in s and not _has(s, "present", "late", "extra_off", "sick", "day_off"))
 
     team_stats = {
-        "total":   len(today_attendance),
-        "present": sum(1 for r in today_attendance if r["status"] in ("present", "late")),
-        "late":    sum(1 for r in today_attendance if r["status"] == "late"),
-        "absent":  sum(1 for r in today_attendance if r["status"] == "absent"),
-        "izin":    sum(1 for r in today_attendance if r["status"] == "extra_off"),
-        "sakit":   sum(1 for r in today_attendance if r["status"] == "sick"),
+        "total":   unique_employees,
+        "present": stat_present,
+        "late":    stat_late,
+        "absent":  stat_absent,
+        "izin":    stat_izin,
+        "sakit":   stat_sakit,
+        "pending": stat_pending,
     }
+
+    # ── Stat per shift (untuk breakdown bawah stat cards) ────────────────────
+    shift_breakdown = _build_shift_breakdown(today_attendance)
 
     pending_leave_objs = (
         LeaveRequest.query
@@ -1160,6 +1650,7 @@ def dashboard():
         office           = office,
         offices          = offices,
         team_stats       = team_stats,
+        shift_breakdown  = shift_breakdown,
         today_attendance = today_attendance,
         pending_leaves   = pending_leaves,
         all_offices      = all_offices,
@@ -2792,7 +3283,22 @@ def reports():
     report_rows = []
     for _emp_id, group in groupby(all_logs, key=lambda lg: lg.user_id):
         logs = list(group)
-        report_rows.append({"user": logs[0].user, "stats": _summarize_logs(logs), "logs": logs})
+        emp  = logs[0].user
+
+        # Buang log yang tanggalnya sebelum akun karyawan dibuat.
+        # Ini mencegah catatan day_off/absent muncul di laporan untuk
+        # karyawan yang belum ada sebagai karyawan pada hari tersebut.
+        if emp.created_at:
+            created_date = (
+                emp.created_at.date() if not emp.created_at.tzinfo
+                else emp.created_at.astimezone(WIB).date()
+            )
+            logs = [lg for lg in logs if (lg.shift_date or lg.work_date) >= created_date]
+
+        if not logs:
+            continue
+
+        report_rows.append({"user": emp, "stats": _summarize_logs(logs), "logs": logs})
 
     all_company_dayoffs = CompanyDayOff.query.filter(
         CompanyDayOff.date >= range_start,
@@ -4191,37 +4697,28 @@ def internal_absent_cutoff():
     })
 
 
-def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
+def mark_absent_at_cutoff(shift_type=None):
     """
     Tandai karyawan yang belum absen sebagai 'absent' setelah cutoff shift-nya.
-
-    Dipanggil oleh APScheduler 3× sehari:
-      • 07:30 WIB → shift_type='shift_1'    (cutoff 07:30)
-      • 09:00 WIB → shift_type='management' (cutoff 09:00)
-      • 17:00 WIB → shift_type='shift_2'    (cutoff 17:00)
-
-    Parameter
-    ---------
-    shift_type : str | None
-        Jika diisi, hanya proses karyawan yang shift aktifnya = shift_type.
-        Jika None (mode lama / manual), proses semua karyawan yang belum absen.
-
-    Returns
-    -------
-    int — jumlah record absent yang dibuat
+ 
+    Perubahan dari versi lama:
+      • Default work_days {1..5} dipakai jika schedule = None (BUG-5 fix)
+      • try/except IntegrityError di db.session.commit() (BUG-2 fix)
     """
+    from sqlalchemy.exc import IntegrityError
+ 
     today = today_wib()
     now   = now_wib()
     count = 0
-
+ 
     employees = User.query.filter_by(
         role       = ROLE_EMPLOYEE,
         is_active  = True,
         deleted_at = None,
     ).all()
-
+ 
     for emp in employees:
-        # 1. Skip karyawan baru dibuat hari ini
+        # 1. Skip karyawan yang baru dibuat hari ini
         emp_created_date = (
             emp.created_at.date() if emp.created_at and not emp.created_at.tzinfo
             else emp.created_at.astimezone(WIB).date() if emp.created_at
@@ -4229,18 +4726,18 @@ def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
         )
         if emp_created_date >= today:
             continue
-
-        # 2. Resolve shift karyawan ini
+ 
+        # 2. Resolve shift
         shift = get_user_shift(emp, at=now)
-
+ 
         # 3. Filter per shift_type jika dipanggil dari scheduler spesifik
         if shift_type is not None:
             if shift is None or shift.shift_type != shift_type:
                 continue
-
-        # 4. Hitung shift_date yang relevan
+ 
+        # 4. Tanggal efektif shift
         shift_date = resolve_shift_date(shift, now) if shift else today
-
+ 
         # 5. Sudah ada log untuk (user, shift, shift_date)?
         if shift:
             existing = AttendanceLog.query.filter_by(
@@ -4253,10 +4750,10 @@ def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
                 user_id   = emp.id,
                 work_date = today,
             ).first()
-
+ 
         if existing:
             continue
-
+ 
         # 6. Ada izin yang disetujui?
         if LeaveRequest.query.filter(
             LeaveRequest.user_id    == emp.id,
@@ -4265,7 +4762,7 @@ def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
             LeaveRequest.end_date   >= shift_date,
         ).first():
             continue
-
+ 
         # 7. Hari libur perusahaan?
         emp_office_ids = [uo.office_id for uo in UserOffice.query.filter_by(user_id=emp.id).all()]
         if CompanyDayOff.query.filter(
@@ -4274,25 +4771,30 @@ def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
             (CompanyDayOff.office_id.in_(emp_office_ids)),
         ).first():
             continue
-
-        # 8. Jadwal kerja — hari libur mingguan?
+ 
+        # 8. BUG-5 FIX: Default work_days jika tidak ada schedule
         schedule = WorkSchedule.query.filter(
             WorkSchedule.user_id        == emp.id,
             WorkSchedule.effective_from <= shift_date,
             (WorkSchedule.effective_until == None) |  # noqa: E711
             (WorkSchedule.effective_until >= shift_date),
         ).order_by(WorkSchedule.effective_from.desc()).first()
-
+ 
         if schedule:
-            work_days = schedule.work_days or []
-            if shift_date.isoweekday() not in work_days:
-                continue
-
+            work_days = set(schedule.work_days or [1, 2, 3, 4, 5])
+        else:
+            # BUG-5 FIX: Sebelumnya ini dilewati saat schedule=None
+            # Karyawan tanpa schedule diasumsikan kerja Senin–Jumat
+            work_days = {1, 2, 3, 4, 5}
+ 
+        if shift_date.isoweekday() not in work_days:
+            continue
+ 
         # 9. Ambil kantor utama
         user_office = UserOffice.query.filter_by(user_id=emp.id, is_primary=True).first()
         if not user_office:
             continue
-
+ 
         # 10. Buat record absent
         db.session.add(AttendanceLog(
             user_id    = emp.id,
@@ -4305,11 +4807,22 @@ def mark_absent_at_cutoff(shift_type: str | None = None) -> int:
         ))
         _notify_managers_absent(emp, shift_date, shift)
         count += 1
-
+ 
     if count:
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # BUG-2 FIX: Bisa terjadi jika ada race condition dengan check-in user
+            # Rollback seluruh batch, log error, dan return 0
+            db.session.rollback()
+            current_app.logger.error(
+                f"[mark_absent_at_cutoff] IntegrityError pada batch shift_type={shift_type}. "
+                "Kemungkinan race condition dengan check-in. Batch dibatalkan."
+            )
+            return 0
+ 
     return count
-
+ 
 
 def _notify_managers_absent(
     employee: User,
@@ -4362,12 +4875,24 @@ def _build_trend(offices: list, days: int = 30) -> list[dict]:
 #  Helpers: Company Day Off attendance sync
 # =============================================================================
 
-def _apply_company_dayoff_to_attendance(work_date: date, applies_to: str,
-                                         office_id: str | None) -> None:
+def _apply_company_dayoff_to_attendance(work_date, applies_to, office_id):
     for emp in _get_affected_employees(applies_to, office_id):
+        # Karyawan yang akunnya dibuat setelah tanggal libur tidak perlu dicatat —
+        # mereka belum ada sebagai karyawan pada hari itu.
+        if emp.created_at:
+            created_date = (
+                emp.created_at.date() if not emp.created_at.tzinfo
+                else emp.created_at.astimezone(WIB).date()
+            )
+            if created_date > work_date:
+                continue
+
         log = AttendanceLog.query.filter_by(user_id=emp.id, work_date=work_date).first()
         if log:
             if log.leave_request_id:
+                continue
+            # BUG-7 FIX: Jangan overwrite jika karyawan sudah check-in aktual
+            if log.check_in_at:
                 continue
             log.status = "day_off"
         else:
@@ -4384,7 +4909,7 @@ def _apply_company_dayoff_to_attendance(work_date: date, applies_to: str,
                 status     = "day_off",
                 source     = "system",
             ))
-
+ 
 
 def _revert_company_dayoff_attendance(dayoff: CompanyDayOff) -> None:
     emp_ids = [e.id for e in _get_affected_employees(dayoff.applies_to, dayoff.office_id)]

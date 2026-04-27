@@ -277,6 +277,10 @@ class Shift(db.Model):
                                     comment="Menit toleransi keterlambatan setelah work_start")
     crosses_midnight       = Column(Boolean, nullable=False, default=False,
                                     comment="True jika shift melewati tengah malam (Shift 2: 16:00–24:00)")
+    checkin_open_before_minutes = Column(Integer, nullable=False, default=120,
+                                    comment="Berapa menit sebelum work_start karyawan sudah bisa check-in")
+    checkout_grace_minutes      = Column(Integer, nullable=False, default=120,
+                                    comment="Berapa menit toleransi check-out setelah work_end")
     is_active              = Column(Boolean, nullable=False, default=True,
                                     comment="Soft-disable; False = nonaktif tanpa hapus data historis")
     color_hex              = Column(String(7),
@@ -321,11 +325,11 @@ class Shift(db.Model):
     def is_checkin_allowed(self, now: datetime) -> bool:
         """
         True jika jam sekarang berada dalam window check-in shift ini:
-          work_start - 30 menit  ≤  now  <  cutoff_time
+          work_start - checkin_open_before_minutes  ≤  now  <  cutoff_time
 
-        Batas bawah (open_from) = work_start dikurangi 30 menit:
-          - Mencegah karyawan Shift 2 (16:00) check-in jam 12 siang.
-          - Masih memberi fleksibilitas 30 menit sebelum shift dimulai.
+        Batas bawah (open_from) = work_start dikurangi checkin_open_before_minutes
+        (default 120 menit / 2 jam), sehingga karyawan tidak bisa check-in terlalu
+        jauh sebelum shift dimulai (misal Shift 2 jam 16:00 tidak bisa check-in jam 09:00).
 
         Untuk shift normal (crosses_midnight=False): perbandingan langsung.
         Untuk shift malam (crosses_midnight=True): logika sama karena
@@ -335,14 +339,56 @@ class Shift(db.Model):
         now_time = now.time().replace(second=0, microsecond=0)
         cutoff   = self.cutoff_time.replace(second=0, microsecond=0)
 
-        # Hitung open_from = work_start - 30 menit (batas bawah check-in)
-        open_dt   = (
+        # Hitung open_from = work_start - checkin_open_before_minutes
+        open_before = self.checkin_open_before_minutes or 120
+        open_dt     = (
             datetime.combine(now.date(), self.work_start)
-            - timedelta(minutes=30)
+            - timedelta(minutes=open_before)
         )
         open_from = open_dt.time()
 
         return open_from <= now_time < cutoff
+
+    def is_checkout_allowed(self, now: datetime) -> bool:
+        """
+        True jika jam sekarang berada dalam window check-out shift ini:
+          work_start  ≤  now  ≤  work_end + checkout_grace_minutes
+
+        Karyawan boleh check-out kapan saja setelah shift dimulai hingga
+        checkout_grace_minutes menit setelah work_end (default 120 menit).
+        """
+        from datetime import timedelta
+        now_time  = now.time().replace(second=0, microsecond=0)
+        start     = self.work_start.replace(second=0, microsecond=0)
+        close_dt  = (
+            datetime.combine(now.date(), self.work_end)
+            + timedelta(minutes=self.checkout_grace_minutes or 120)
+        )
+        close_time = close_dt.time()
+
+        if self.crosses_midnight:
+            # Shift malam: window check-out bisa melewati tengah malam
+            # Cukup cek now >= work_start (close_time bisa < start karena wrap)
+            return now_time >= start or now_time <= close_time
+        return start <= now_time <= close_time
+
+    @property
+    def checkin_window_label(self) -> str:
+        """Label window buka–tutup check-in, e.g. '06:20 – 08:30'"""
+        from datetime import timedelta
+        open_before = self.checkin_open_before_minutes or 120
+        open_dt  = datetime.combine(datetime.today(), self.work_start) - timedelta(minutes=open_before)
+        fmt      = lambda t: t.strftime("%H:%M")  # noqa: E731
+        return f"{fmt(open_dt.time())} – {fmt(self.cutoff_time)}"
+
+    @property
+    def checkout_window_label(self) -> str:
+        """Label window buka–tutup check-out, e.g. '08:30 – 17:00'"""
+        from datetime import timedelta
+        grace    = self.checkout_grace_minutes or 120
+        close_dt = datetime.combine(datetime.today(), self.work_end) + timedelta(minutes=grace)
+        fmt      = lambda t: t.strftime("%H:%M")  # noqa: E731
+        return f"{fmt(self.work_start)} – {fmt(close_dt.time())}"
 
     def is_late(self, check_in_at: datetime) -> bool:
         """True jika check-in melewati work_start + late_tolerance_minutes."""

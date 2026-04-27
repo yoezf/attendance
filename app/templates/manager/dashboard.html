@@ -4,8 +4,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
   rel="stylesheet"
   href="{{ url_for('static', filename='css/dashboard.css') }}"
 />
-{% endblock %} {% block content %} {#
-═══════════════════════════════════════════════ PAGE HEADER ═══════════════ #}
+{% endblock %} {% block content %} {# ══════════════════════════ PAGE HEADER
+══════════════════════════════════ #}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
@@ -24,8 +24,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
 </div>
 
 <div class="dash-body">
-  {# ═══════════════════════════════════════════════ NOTIFIKASI PANEL ═══════ #}
-  {% if notifications %}
+  {# ══════════════════════════ NOTIFIKASI ═══════════════════════════════════
+  #} {% if notifications %}
   <div class="dash-notif-panel" id="dash-notif-panel">
     <div class="dash-notif-header">
       <div class="dash-notif-title-row">
@@ -121,13 +121,11 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
       {% endfor %}
     </div>
   </div>
-  {% endif %} {# ═══════════════════════════════════════════════ ABSENSI MANAJER
-  ════════ #}
+  {% endif %} {# ══════════════════════════ ABSENSI MANAJER
+  ══════════════════════════════ #}
   <section class="mgr-checkin-section">
     <p class="mgr-checkin-section-label">{{ _('Absensi saya hari ini') }}</p>
-
     <div class="mgr-checkin-strip">
-      {# GPS status pill #}
       <div
         class="mgr-gps-status gps-detecting"
         id="gps-status"
@@ -138,8 +136,6 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
         <span class="gps-status-text">{{ _('Mendeteksi lokasi...') }}</span>
         <span id="gps-accuracy"></span>
       </div>
-
-      {# Time summary #}
       <div class="mgr-time-row">
         <div class="mgr-time-item">
           <span class="mgr-time-label">{{ _('Masuk') }}</span>
@@ -176,9 +172,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
           </span>
         </div>
       </div>
-
-      {# Action button — 4 states #} {% if past_cutoff and not (today_log and
-      today_log.check_in_at) %}
+      {% if past_cutoff and not (today_log and today_log.check_in_at) %}
       <button class="btn-mgr-checkin btn-mgr-absent" disabled>
         <svg
           viewBox="0 0 24 24"
@@ -194,7 +188,6 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
         </svg>
         {{ _('Alpha – Absensi Ditutup') }}
       </button>
-
       {% elif today_log and today_log.check_out_at %}
       <button class="btn-mgr-checkin btn-mgr-done" disabled>
         <svg
@@ -209,11 +202,10 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
         </svg>
         {{ _('Selesai') }}
       </button>
-
       {% elif today_log and today_log.check_in_at %}
       <button
-        class="btn-mgr-checkin btn-mgr-out"
-        id="btn-main"
+        class="btn-mgr-checkin btn-mgr-checkout"
+        id="btn-checkin"
         onclick="doCheckin('checkout')"
         disabled
       >
@@ -225,17 +217,16 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
           stroke-linecap="round"
           stroke-linejoin="round"
         >
-          <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
           <polyline points="16 17 21 12 16 7" />
           <line x1="21" y1="12" x2="9" y2="12" />
         </svg>
         {{ _('Check-out') }}
       </button>
-
       {% else %}
       <button
-        class="btn-mgr-checkin btn-mgr-in"
-        id="btn-main"
+        class="btn-mgr-checkin"
+        id="btn-checkin"
         onclick="doCheckin('checkin')"
         disabled
       >
@@ -258,7 +249,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
     <p class="checkin-note" id="checkin-note"></p>
   </section>
 
-  {# ═══════════════════════════════════════════════ STAT CARDS ════════════ #}
+  {# ══════════════════════════ STAT CARDS ═══════════════════════════════════
+  #}
   <div class="mgr-section-label">{{ _('Tim hari ini') }}</div>
   <div class="mgr-stat-row">
     <div class="mgr-stat-card">
@@ -285,28 +277,183 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
       <span class="mgr-stat-num">{{ team_stats.absent }}</span>
       <span class="mgr-stat-lbl">{{ _('Alpha') }}</span>
     </div>
+    <div class="mgr-stat-card mgr-stat-neutral">
+      <span class="mgr-stat-num">{{ team_stats.pending or 0 }}</span>
+      <span class="mgr-stat-lbl">{{ _('Belum absen') }}</span>
+    </div>
   </div>
 
-  {# ═══════════════════════════════════════════════ TABEL KEHADIRAN ════════ #}
+  {# ══════════════════════════ BREAKDOWN PER SHIFT ══════════════════════════
+  #} {% if shift_breakdown and shift_breakdown|length >= 1 %}
+  <div class="mgr-section-label">{{ _('Ringkasan per shift') }}</div>
+  <div class="mgr-shift-breakdown">
+    {% for sb in shift_breakdown %}
+    <div class="mgr-shift-card mgr-shift-{{ sb.shift_type }}">
+      <div class="mgr-shift-card-header">
+        <span class="mgr-shift-badge mgr-shift-badge--{{ sb.shift_type }}">
+          {% if sb.shift_type == 'shift_1' %}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          {% elif sb.shift_type == 'shift_2' %}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          {% else %}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+          </svg>
+          {% endif %} {{ sb.shift_label }}
+        </span>
+        <span class="mgr-shift-total">{{ sb.total }} {{ _('orang') }}</span>
+      </div>
+      <div class="mgr-shift-stats">
+        <div class="mgr-shift-stat">
+          <span class="mgr-shift-stat-num mgr-shift-stat--present"
+            >{{ sb.present + sb.late }}</span
+          >
+          <span class="mgr-shift-stat-lbl">{{ _('Hadir') }}</span>
+        </div>
+        <div class="mgr-shift-stat">
+          <span class="mgr-shift-stat-num mgr-shift-stat--late"
+            >{{ sb.late }}</span
+          >
+          <span class="mgr-shift-stat-lbl">{{ _('Terlambat') }}</span>
+        </div>
+        <div class="mgr-shift-stat">
+          <span class="mgr-shift-stat-num mgr-shift-stat--absent"
+            >{{ sb.absent }}</span
+          >
+          <span class="mgr-shift-stat-lbl">{{ _('Alpha') }}</span>
+        </div>
+        <div class="mgr-shift-stat">
+          <span class="mgr-shift-stat-num mgr-shift-stat--izin"
+            >{{ sb.izin }}</span
+          >
+          <span class="mgr-shift-stat-lbl">{{ _('Izin') }}</span>
+        </div>
+        <div class="mgr-shift-stat">
+          <span class="mgr-shift-stat-num mgr-shift-stat--sakit"
+            >{{ sb.sakit }}</span
+          >
+          <span class="mgr-shift-stat-lbl">{{ _('Sakit') }}</span>
+        </div>
+        {% if sb.pending %}
+        <div class="mgr-shift-stat">
+          <span class="mgr-shift-stat-num mgr-shift-stat--pending"
+            >{{ sb.pending }}</span
+          >
+          <span class="mgr-shift-stat-lbl">{{ _('Menunggu') }}</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %} {# ══════════════════════════ TABEL KEHADIRAN
+  ══════════════════════════════ #}
   <div class="mgr-table-card">
     <div class="mgr-table-header">
       <span class="mgr-table-title">{{ _('Kehadiran hari ini') }}</span>
-      <div class="mgr-filter-tabs">
-        <button
-          class="mgr-filter-tab active"
-          onclick="filterTable(this, 'all')"
+      <div class="mgr-filter-tabs-wrap">
+        <div class="mgr-filter-tabs" id="filter-tabs-status">
+          <button
+            class="mgr-filter-tab active"
+            onclick="filterTable(this, 'all', 'status')"
+          >
+            {{ _('Semua') }}
+          </button>
+          <button
+            class="mgr-filter-tab"
+            onclick="filterTable(this, 'present', 'status')"
+          >
+            {{ _('Hadir') }}
+          </button>
+          <button
+            class="mgr-filter-tab"
+            onclick="filterTable(this, 'late', 'status')"
+          >
+            {{ _('Terlambat') }}
+          </button>
+          <button
+            class="mgr-filter-tab"
+            onclick="filterTable(this, 'extra_off', 'status')"
+          >
+            {{ _('Izin') }}
+          </button>
+          <button
+            class="mgr-filter-tab"
+            onclick="filterTable(this, 'sick', 'status')"
+          >
+            {{ _('Sakit') }}
+          </button>
+          <button
+            class="mgr-filter-tab"
+            onclick="filterTable(this, 'absent', 'status')"
+          >
+            {{ _('Alpha') }}
+          </button>
+          <button
+            class="mgr-filter-tab"
+            onclick="filterTable(this, 'pending', 'status')"
+          >
+            {{ _('Belum') }}
+          </button>
+        </div>
+        {% if shift_breakdown and shift_breakdown|length > 1 %}
+        <div
+          class="mgr-filter-tabs mgr-filter-tabs--shift"
+          id="filter-tabs-shift"
         >
-          {{ _('Semua') }}
-        </button>
-        <button class="mgr-filter-tab" onclick="filterTable(this, 'present')">
-          {{ _('Hadir') }}
-        </button>
-        <button class="mgr-filter-tab" onclick="filterTable(this, 'late')">
-          {{ _('Terlambat') }}
-        </button>
-        <button class="mgr-filter-tab" onclick="filterTable(this, 'absent')">
-          {{ _('Belum') }}
-        </button>
+          <button
+            class="mgr-filter-tab mgr-filter-tab--shift active"
+            onclick="filterTable(this, 'all', 'shift')"
+          >
+            {{ _('Semua Shift') }}
+          </button>
+          {% for sb in shift_breakdown %}
+          <button
+            class="mgr-filter-tab mgr-filter-tab--shift"
+            onclick="filterTable(this, '{{ sb.shift_type }}', 'shift')"
+          >
+            {{ sb.shift_label }}
+          </button>
+          {% endfor %}
+        </div>
+        {% endif %}
       </div>
     </div>
 
@@ -315,7 +462,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
         <thead>
           <tr>
             <th>{{ _('Karyawan') }}</th>
-            <th>{{ _('Kantor') }}</th>
+            <th>{{ _('Shift') }}</th>
             <th>{{ _('Masuk') }}</th>
             <th>{{ _('Keluar') }}</th>
             <th>{{ _('Status') }}</th>
@@ -323,7 +470,10 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
         </thead>
         <tbody>
           {% for row in today_attendance %}
-          <tr data-status="{{ row.status }}">
+          <tr
+            data-status="{{ row.status }}"
+            data-shift="{{ row.shift_type or 'management' }}"
+          >
             <td>
               <div class="mgr-employee-cell">
                 <div class="mgr-avatar">{{ row.name[:2]|upper }}</div>
@@ -333,24 +483,48 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
                 </div>
               </div>
             </td>
-            <td class="mgr-td-muted">{{ row.office }}</td>
-            <td class="mgr-td-mono">{{ row.check_in or '—' }}</td>
+            <td>
+              <span class="shift-chip shift-chip--{{ row.shift_type }}"
+                >{{ row.shift_label }}</span
+              >
+            </td>
+            <td class="mgr-td-mono">
+              {{ row.check_in or '—' }} {% if row.late_minutes and
+              row.late_minutes > 0 %}
+              <span class="late-badge-sm">+{{ row.late_minutes }}m</span>
+              {% endif %}
+            </td>
             <td class="mgr-td-mono">{{ row.check_out or '—' }}</td>
             <td>
-              {% if row.status == 'present' %}
-              <span class="status-pill pill-present">{{ _('Hadir') }}</span>
-              {% elif row.status == 'late' %}
-              <span class="status-pill pill-late">{{ _('Terlambat') }}</span>
-              {% elif row.status == 'absent' %}
-              <span class="status-pill pill-absent">{{ _('Alpha') }}</span>
-              {% elif row.status == 'day_off' %}
-              <span class="status-pill pill-off">{{ _('Libur') }}</span>
-              {% elif row.status == 'sick' %}
-              <span class="status-pill pill-sick">{{ _('Sakit') }}</span>
-              {% elif row.status == 'extra_off' %}
-              <span class="status-pill pill-off">{{ _('Izin') }}</span>
-              {% else %}
-              <span class="status-pill pill-absent">{{ row.status }}</span>
+              {% if row.status == 'present' %}<span
+                class="status-pill pill-present"
+                >{{ _('Hadir') }}</span
+              >
+              {% elif row.status == 'late' %}<span class="status-pill pill-late"
+                >{{ _('Terlambat') }}</span
+              >
+              {% elif row.status == 'absent' %}<span
+                class="status-pill pill-absent"
+                >{{ _('Alpha') }}</span
+              >
+              {% elif row.status == 'day_off' %}<span
+                class="status-pill pill-off"
+                >{{ _('Libur') }}</span
+              >
+              {% elif row.status == 'sick' %}<span class="status-pill pill-sick"
+                >{{ _('Sakit') }}</span
+              >
+              {% elif row.status == 'extra_off' %}<span
+                class="status-pill pill-izin"
+                >{{ _('Izin') }}</span
+              >
+              {% elif row.status == 'pending' %}<span
+                class="status-pill pill-pending"
+                >{{ _('Belum') }}</span
+              >
+              {% else %}<span class="status-pill pill-absent"
+                >{{ row.status }}</span
+              >
               {% endif %}
             </td>
           </tr>
@@ -366,8 +540,55 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
     </div>
   </div>
 
-  {# ═══════════════════════════════════════════════ PENDING LEAVES ═════════ #}
-  {% if pending_leaves %}
+  {# ══════════════════════════ CHART BULANAN ════════════════════════════════
+  #}
+  <div class="mgr-section-label">{{ _('Tren bulan ini') }}</div>
+  <div class="mgr-chart-card">
+    <div class="mgr-chart-summary">
+      <div class="mgr-chart-sum-item">
+        <span
+          class="mgr-chart-sum-num"
+          style="color: var(--color-text-success, #16a34a)"
+          >{{ chart_data.total_hadir or 0 }}</span
+        >
+        <span class="mgr-chart-sum-lbl">{{ _('Total hadir') }}</span>
+      </div>
+      <div class="mgr-chart-sum-item">
+        <span
+          class="mgr-chart-sum-num"
+          style="color: var(--color-text-info, #3b82f6)"
+          >{{ chart_data.total_izin or 0 }}</span
+        >
+        <span class="mgr-chart-sum-lbl">{{ _('Total izin') }}</span>
+      </div>
+      <div class="mgr-chart-sum-item">
+        <span
+          class="mgr-chart-sum-num"
+          style="color: var(--color-text-warning, #d97706)"
+          >{{ chart_data.total_sakit or 0 }}</span
+        >
+        <span class="mgr-chart-sum-lbl">{{ _('Total sakit') }}</span>
+      </div>
+      <div class="mgr-chart-sum-item">
+        <span
+          class="mgr-chart-sum-num"
+          style="color: var(--color-text-danger, #dc2626)"
+          >{{ chart_data.total_alpha or 0 }}</span
+        >
+        <span class="mgr-chart-sum-lbl">{{ _('Total alpha') }}</span>
+      </div>
+    </div>
+    {% if chart_data.labels %}
+    <div class="mgr-chart-wrap">
+      <canvas id="attendance-chart" height="220"></canvas>
+    </div>
+    {% else %}
+    <p class="mgr-chart-empty">{{ _('Belum ada data bulan ini') }}</p>
+    {% endif %}
+  </div>
+
+  {# ══════════════════════════ PENDING LEAVES ═══════════════════════════════
+  #} {% if pending_leaves %}
   <div class="mgr-section-label">
     {{ _('Menunggu persetujuan') }} ({{ pending_leaves|length }})
   </div>
@@ -435,7 +656,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
       gpsProcessing:          "{{ _('Memproses...') }}",
       gpsUpdatingPage:        "{{ _('Memperbarui halaman...') }}",
       gpsConnectionError:     "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
-      cutoffReached:          "{{ _('Absensi sudah ditutup (lewat jam 09:00).') }}",
+      cutoffReached:          "{{ _('Absensi sudah ditutup (lewat jam cutoff shift Anda).') }}",
       confirmApprove:         "{{ _('Setujui pengajuan ini?') }}",
       confirmReject:          "{{ _('Tolak pengajuan ini?') }}",
       requestError:           "{{ _('Terjadi kesalahan. Coba lagi.') }}",
