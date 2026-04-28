@@ -169,6 +169,33 @@
   display: block;
 }
 
+/* ── Section label note (sub-label kecil di samping judul section) ──────── */
+.mgr-section-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mgr-section-note {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+/* ── Stat verification note ─────────────────────────────────────────────── */
+.mgr-stat-note {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  background: var(--color-background-secondary, #f9fafb);
+  border: 1px solid var(--color-border-secondary, #e5e7eb);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-top: -4px;
+  line-height: 1.5;
+}
+
 /* ── Chart card empty state ──────────────────────────────────────────────── */
 .mgr-chart-empty {
   text-align: center;
@@ -177,6 +204,8 @@
   color: var(--color-text-tertiary);
   margin: 0;
 }
+/* (chart card & chart wrap styles retained for backward-compat but section
+   is no longer rendered in dashboard) */
 
 /* ── Responsive adjustments ──────────────────────────────────────────────── */
 @media (max-width: 640px) {
@@ -456,5 +485,68 @@
 @media (max-width: 640px) {
   .mgr-filter-tabs-wrap {
     align-items: flex-start;
+  }
+}
+
+/* ── Shift breakdown — improved layout (v2) ──────────────────────────────── */
+
+/* Grid lebih responsif: 3 kolom di desktop, 1 kolom di mobile */
+.mgr-shift-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+/* Card lebih compact dan rapi */
+.mgr-shift-card {
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+/* Hadir total — angka besar + sub-label terlambat */
+.mgr-shift-stat--hadir {
+  color: #16a34a;
+}
+
+.mgr-shift-stat-sub {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-align: center;
+  margin-top: 1px;
+  line-height: 1.2;
+}
+
+/* Sembunyikan stat yang nilainya 0 agar tidak memenuhi space */
+.mgr-shift-stat[data-zero="true"] {
+  display: none;
+}
+
+/* Divider tipis antara header dan stats */
+.mgr-shift-card-divider {
+  height: 1px;
+  background: var(--color-border-primary, #e5e7eb);
+  margin: 0 -2px;
+}
+
+/* Stats row — wrap lebih natural */
+.mgr-shift-stats {
+  gap: 10px 14px;
+  row-gap: 8px;
+}
+
+.mgr-shift-stat-num {
+  font-size: 20px;
+}
+
+/* Responsive: 2 kolom di tablet */
+@media (max-width: 900px) {
+  .mgr-shift-breakdown {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .mgr-shift-breakdown {
+    grid-template-columns: 1fr;
   }
 }

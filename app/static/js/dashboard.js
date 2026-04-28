@@ -24,6 +24,7 @@ function filterTable(btn, value, dimension) {
   }
 
   // Apply combined filter
+  // NOTE: data-shift now holds shift_label (string), not shift_type
   document
     .querySelectorAll("#attendance-table tbody tr[data-status]")
     .forEach((row) => {
@@ -110,91 +111,5 @@ function _syncNotifBadge() {
     if (panel) panel.remove();
   }
 }
-
-/* ── Monthly Attendance Chart ─────────────────────────────── */
-(function initChart() {
-  const canvas = document.getElementById("attendance-chart");
-  if (!canvas) return;
-
-  const cd = window.APP.CHART_DATA;
-  if (!cd || !cd.labels || cd.labels.length === 0) return;
-
-  // Format label tanggal jadi singkat: "2025-04-01" → "1/4"
-  const labels = cd.labels.map((d) => {
-    const parts = d.split("-");
-    return parseInt(parts[2]) + "/" + parseInt(parts[1]);
-  });
-
-  const datasets = [];
-
-  if (cd.hadir) {
-    datasets.push({
-      label: "Hadir",
-      data: cd.hadir,
-      borderColor: "#16a34a",
-      backgroundColor: "rgba(22,163,74,0.10)",
-      tension: 0.3,
-      fill: false,
-      pointRadius: 3,
-    });
-  }
-
-  datasets.push(
-    {
-      label: "Izin",
-      data: cd.izin,
-      borderColor: "#3b82f6",
-      backgroundColor: "rgba(59,130,246,0.10)",
-      tension: 0.3,
-      fill: false,
-      pointRadius: 3,
-    },
-    {
-      label: "Sakit",
-      data: cd.sakit,
-      borderColor: "#d97706",
-      backgroundColor: "rgba(217,119,6,0.10)",
-      tension: 0.3,
-      fill: false,
-      pointRadius: 3,
-    },
-    {
-      label: "Alpha",
-      data: cd.alpha,
-      borderColor: "#dc2626",
-      backgroundColor: "rgba(220,38,38,0.10)",
-      tension: 0.3,
-      fill: false,
-      pointRadius: 3,
-    },
-  );
-
-  new Chart(canvas, {
-    type: "line",
-    data: { labels, datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: "top",
-          labels: { boxWidth: 12, font: { size: 12 } },
-        },
-        tooltip: { mode: "index", intersect: false },
-      },
-      scales: {
-        x: {
-          grid: { display: false },
-          ticks: { font: { size: 11 } },
-        },
-        y: {
-          beginAtZero: true,
-          ticks: { stepSize: 1, font: { size: 11 } },
-          grid: { color: "rgba(0,0,0,0.05)" },
-        },
-      },
-    },
-  });
-})();
 
 /* eof */

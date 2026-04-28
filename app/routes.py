@@ -417,63 +417,78 @@ def _build_checkin_status(user: User) -> dict:
 
 def _build_shift_breakdown(today_attendance: list[dict]) -> list[dict]:
     """
-    Hitung ringkasan kehadiran per tipe shift dari today_attendance.
-    Return list of dict: [{ shift_type, shift_label, present, late, absent,
-                             izin, sakit, pending, total }]
+    Hitung ringkasan kehadiran per shift dari today_attendance.
+
+    Breakdown kini berbasis (shift_type, shift_label) — bukan hanya shift_type —
+    sehingga shift inventaris (mis. "Inventaris Pagi" vs "Inventaris Sore") dengan
+    shift_type yang sama tetap dipisah secara visual.
+
+    Return list of dict:
+        [{ shift_type, shift_label, present, late, hadir_total,
+           absent, izin, sakit, pending, total }]
     """
     from collections import defaultdict
 
-    SHIFT_ORDER  = ["shift_1", "management", "shift_2"]
-    SHIFT_LABELS = {
-        "shift_1":    "Shift 1 (Pagi)",
-        "management": "Manajemen",
-        "shift_2":    "Shift 2 (Sore–Malam)",
-    }
+    # Urutan tampilan: shift_1 → management → shift_2 → lainnya (alfabet)
+    SHIFT_TYPE_ORDER = ["shift_1", "management", "shift_2"]
 
-    buckets: dict[str, dict] = defaultdict(lambda: {
+    # bucket key = (shift_type, shift_label) agar shift inventaris tidak
+    # tercampur meski shift_type-nya sama dengan shift lain
+    buckets: dict[tuple, dict] = defaultdict(lambda: {
         "present": 0, "late": 0, "absent": 0,
         "izin": 0, "sakit": 0, "pending": 0, "other": 0,
     })
+    # Simpan label canonical per key (sudah pasti sama, tapi butuh untuk output)
+    label_map: dict[tuple, str] = {}
 
     for row in today_attendance:
-        st = row.get("shift_type", "management")
-        s  = row.get("status", "pending")
-        if s in ("present",):
-            buckets[st]["present"] += 1
+        st    = row.get("shift_type") or "management"
+        label = row.get("shift_label") or st
+        key   = (st, label)
+        label_map[key] = label
+
+        s = row.get("status", "pending")
+        if s == "present":
+            buckets[key]["present"] += 1
         elif s == "late":
-            buckets[st]["late"] += 1
+            buckets[key]["late"] += 1
         elif s == "absent":
-            buckets[st]["absent"] += 1
+            buckets[key]["absent"] += 1
         elif s == "extra_off":
-            buckets[st]["izin"] += 1
+            buckets[key]["izin"] += 1
         elif s == "sick":
-            buckets[st]["sakit"] += 1
+            buckets[key]["sakit"] += 1
         elif s == "pending":
-            buckets[st]["pending"] += 1
+            buckets[key]["pending"] += 1
         else:
-            buckets[st]["other"] += 1
+            buckets[key]["other"] += 1
+
+    # ── Urutkan: prioritas SHIFT_TYPE_ORDER, lalu alfabet per label ──────────
+    def _sort_key(key):
+        st, lbl = key
+        type_rank = SHIFT_TYPE_ORDER.index(st) if st in SHIFT_TYPE_ORDER else len(SHIFT_TYPE_ORDER)
+        return (type_rank, lbl)
 
     result = []
-    seen_types = set(buckets.keys())
-    # Urutan: shift_1 → management → shift_2, lalu sisanya
-    ordered = [t for t in SHIFT_ORDER if t in seen_types] + \
-              [t for t in seen_types  if t not in SHIFT_ORDER]
-
-    for st in ordered:
-        b = buckets[st]
+    for key in sorted(buckets.keys(), key=_sort_key):
+        b     = buckets[key]
         total = sum(b.values())
         if total == 0:
             continue
+        st, lbl = key
         result.append({
-            "shift_type":  st,
-            "shift_label": SHIFT_LABELS.get(st, st),
-            "present":     b["present"],
-            "late":        b["late"],
-            "absent":      b["absent"],
-            "izin":        b["izin"],
-            "sakit":       b["sakit"],
-            "pending":     b["pending"],
-            "total":       total,
+            "shift_type":   st,
+            "shift_label":  lbl,
+            "present":      b["present"],
+            "late":         b["late"],
+            "hadir_total":  b["present"] + b["late"],
+            "absent":       b["absent"],
+            "izin":         b["izin"],
+            "sakit":        b["sakit"],
+            "pending":      b["pending"],
+            # total mencakup semua status termasuk 'other' (day_off, dll)
+            # agar angka di card konsisten dengan jumlah baris di tabel
+            "total":        total,
         })
 
     return result
@@ -835,12 +850,31 @@ def _do_checkin(user, lat, lng, accuracy, offices_to_check):
             shift_date = shift_date,
             # office_id TIDAK difilter — inilah root cause duplikat
         ).first()
+
+        # BUG-LEGACY FIX: Cari legacy absent log (shift_id=NULL, shift_date=NULL)
+        # yang dibuat scheduler lama sebelum migrasi multi-shift system.
+        # Jika tidak ada log shift-aware, tapi ada legacy absent log untuk
+        # work_date yang sama → migrate record ke shift system agar tidak membuat
+        # 2 record (hadir + alpha) untuk karyawan yang sama di hari yang sama.
+        if not existing:
+            legacy = AttendanceLog.query.filter(
+                AttendanceLog.user_id     == user.id,
+                AttendanceLog.shift_id    == None,    # noqa: E711 — legacy record
+                AttendanceLog.work_date   == shift_date,
+                AttendanceLog.check_in_at == None,    # noqa: E711 — belum check-in
+            ).first()
+            if legacy:
+                # Migrate: update shift info di record legacy
+                # sehingga check-in update record ini (bukan buat duplikat baru)
+                legacy.shift_id   = shift.id
+                legacy.shift_date = shift_date
+                existing = legacy
     else:
         existing = AttendanceLog.query.filter_by(
             user_id   = user.id,
             work_date = today,
         ).first()
- 
+
     # Hitung keterlambatan
     if shift:
         if shift.is_late(now):
@@ -1531,6 +1565,15 @@ def dashboard():
             if uid == str(emp.id)
         ]
 
+        # DEDUP FIX: Buang log absent/legacy tanpa check_in_at jika sudah ada
+        # log yang punya check_in_at (check-in aktual). Mencegah tampilan
+        # "hadir + alpha" akibat legacy record (shift_id=NULL) yang tidak
+        # ter-update saat karyawan check-in dengan shift system baru.
+        if len(emp_logs) > 1:
+            actual_checkin_logs = [lg for lg in emp_logs if lg.check_in_at is not None]
+            if actual_checkin_logs:
+                emp_logs = actual_checkin_logs
+
         if emp_logs:
             # Ada log → tampilkan satu baris per log (per shift)
             for lg in emp_logs:
@@ -1631,7 +1674,7 @@ def dashboard():
         for leave in pending_leave_objs
     ]
 
-    chart_data = _build_monthly_chart_data(employee_ids)
+    chart_data = {}  # "tren bulan ini" dihapus dari tampilan — kirim dict kosong agar template tidak error
 
     notifications = (
         Notification.query
@@ -1655,7 +1698,7 @@ def dashboard():
         pending_leaves   = pending_leaves,
         all_offices      = all_offices,
         filter_office_id = filter_office_id,
-        chart_data       = chart_data,
+        chart_data       = chart_data,        # dict kosong — template tidak menampilkan section ini
         notifications    = notifications,
         **checkin_ctx,
     )

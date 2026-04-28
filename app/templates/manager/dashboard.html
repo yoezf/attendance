@@ -251,7 +251,10 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
 
   {# ══════════════════════════ STAT CARDS ═══════════════════════════════════
   #}
-  <div class="mgr-section-label">{{ _('Tim hari ini') }}</div>
+  <div class="mgr-section-label">
+    {{ _('Tim hari ini') }}
+    <span class="mgr-section-note">{{ _('dihitung per karyawan unik') }}</span>
+  </div>
   <div class="mgr-stat-row">
     <div class="mgr-stat-card">
       <span class="mgr-stat-num">{{ team_stats.total }}</span>
@@ -282,101 +285,76 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
       <span class="mgr-stat-lbl">{{ _('Belum absen') }}</span>
     </div>
   </div>
+  {# Verifikasi total — membantu manager memastikan angka tidak hilang #}
+  {%- set _verified = (team_stats.present + team_stats.late + team_stats.izin + team_stats.sakit + team_stats.absent + (team_stats.pending or 0)) %}
+  {%- if _verified != team_stats.total %}
+  <p class="mgr-stat-note">
+    ⓘ {{ _('Catatan: sebagian karyawan mungkin tercatat di lebih dari satu shift atau berstatus libur (day off).') }}
+    {{ _('Total terverifikasi') }}: {{ _verified }} / {{ team_stats.total }}
+  </p>
+  {% endif %}
 
   {# ══════════════════════════ BREAKDOWN PER SHIFT ══════════════════════════
   #} {% if shift_breakdown and shift_breakdown|length >= 1 %}
-  <div class="mgr-section-label">{{ _('Ringkasan per shift') }}</div>
+  <div class="mgr-section-label">
+    {{ _('Ringkasan per shift') }}
+    <span class="mgr-section-note">{{ _('baris tabel, bisa > total karyawan jika 1 orang ≥ 2 shift') }}</span>
+  </div>
   <div class="mgr-shift-breakdown">
     {% for sb in shift_breakdown %}
     <div class="mgr-shift-card mgr-shift-{{ sb.shift_type }}">
       <div class="mgr-shift-card-header">
         <span class="mgr-shift-badge mgr-shift-badge--{{ sb.shift_type }}">
+          {# Icon berdasarkan shift_type: sun → shift_1, moon → shift_2, building → management, clock → lainnya #}
           {% if sb.shift_type == 'shift_1' %}
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-          >
-            <circle cx="12" cy="12" r="5" />
-            <line x1="12" y1="1" x2="12" y2="3" />
-            <line x1="12" y1="21" x2="12" y2="23" />
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-            <line x1="1" y1="12" x2="3" y2="12" />
-            <line x1="21" y1="12" x2="23" y2="12" />
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
           </svg>
           {% elif sb.shift_type == 'shift_2' %}
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-          >
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          {% elif sb.shift_type == 'management' %}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
           </svg>
           {% else %}
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-          >
-            <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
           </svg>
-          {% endif %} {{ sb.shift_label }}
+          {% endif %}
+          {{ sb.shift_label }}
         </span>
         <span class="mgr-shift-total">{{ sb.total }} {{ _('orang') }}</span>
       </div>
+      <div class="mgr-shift-card-divider"></div>
       <div class="mgr-shift-stats">
-        <div class="mgr-shift-stat">
-          <span class="mgr-shift-stat-num mgr-shift-stat--present"
-            >{{ sb.present + sb.late }}</span
-          >
+        <div class="mgr-shift-stat mgr-shift-stat--hadir" {% if sb.hadir_total == 0 %}data-zero="true"{% endif %}>
+          <span class="mgr-shift-stat-num">{{ sb.hadir_total }}</span>
           <span class="mgr-shift-stat-lbl">{{ _('Hadir') }}</span>
+          {% if sb.late > 0 %}
+          <span class="mgr-shift-stat-sub">{{ sb.late }} {{ _('terlambat') }}</span>
+          {% endif %}
         </div>
-        <div class="mgr-shift-stat">
-          <span class="mgr-shift-stat-num mgr-shift-stat--late"
-            >{{ sb.late }}</span
-          >
-          <span class="mgr-shift-stat-lbl">{{ _('Terlambat') }}</span>
-        </div>
-        <div class="mgr-shift-stat">
-          <span class="mgr-shift-stat-num mgr-shift-stat--absent"
-            >{{ sb.absent }}</span
-          >
+        <div class="mgr-shift-stat mgr-shift-stat--absent" {% if sb.absent == 0 %}data-zero="true"{% endif %}>
+          <span class="mgr-shift-stat-num">{{ sb.absent }}</span>
           <span class="mgr-shift-stat-lbl">{{ _('Alpha') }}</span>
         </div>
-        <div class="mgr-shift-stat">
-          <span class="mgr-shift-stat-num mgr-shift-stat--izin"
-            >{{ sb.izin }}</span
-          >
+        <div class="mgr-shift-stat mgr-shift-stat--izin" {% if sb.izin == 0 %}data-zero="true"{% endif %}>
+          <span class="mgr-shift-stat-num">{{ sb.izin }}</span>
           <span class="mgr-shift-stat-lbl">{{ _('Izin') }}</span>
         </div>
-        <div class="mgr-shift-stat">
-          <span class="mgr-shift-stat-num mgr-shift-stat--sakit"
-            >{{ sb.sakit }}</span
-          >
+        <div class="mgr-shift-stat mgr-shift-stat--sakit" {% if sb.sakit == 0 %}data-zero="true"{% endif %}>
+          <span class="mgr-shift-stat-num">{{ sb.sakit }}</span>
           <span class="mgr-shift-stat-lbl">{{ _('Sakit') }}</span>
         </div>
-        {% if sb.pending %}
-        <div class="mgr-shift-stat">
-          <span class="mgr-shift-stat-num mgr-shift-stat--pending"
-            >{{ sb.pending }}</span
-          >
-          <span class="mgr-shift-stat-lbl">{{ _('Menunggu') }}</span>
+        {% if sb.pending > 0 %}
+        <div class="mgr-shift-stat mgr-shift-stat--pending">
+          <span class="mgr-shift-stat-num">{{ sb.pending }}</span>
+          <span class="mgr-shift-stat-lbl">{{ _('Belum') }}</span>
         </div>
         {% endif %}
       </div>
@@ -446,8 +424,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
           </button>
           {% for sb in shift_breakdown %}
           <button
-            class="mgr-filter-tab mgr-filter-tab--shift"
-            onclick="filterTable(this, '{{ sb.shift_type }}', 'shift')"
+            class="mgr-filter-tab mgr-filter-tab--shift shift-chip--{{ sb.shift_type }}"
+            onclick="filterTable(this, '{{ sb.shift_label | e }}', 'shift')"
           >
             {{ sb.shift_label }}
           </button>
@@ -472,7 +450,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
           {% for row in today_attendance %}
           <tr
             data-status="{{ row.status }}"
-            data-shift="{{ row.shift_type or 'management' }}"
+            data-shift="{{ row.shift_label | e }}"
           >
             <td>
               <div class="mgr-employee-cell">
@@ -541,51 +519,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
   </div>
 
   {# ══════════════════════════ CHART BULANAN ════════════════════════════════
-  #}
-  <div class="mgr-section-label">{{ _('Tren bulan ini') }}</div>
-  <div class="mgr-chart-card">
-    <div class="mgr-chart-summary">
-      <div class="mgr-chart-sum-item">
-        <span
-          class="mgr-chart-sum-num"
-          style="color: var(--color-text-success, #16a34a)"
-          >{{ chart_data.total_hadir or 0 }}</span
-        >
-        <span class="mgr-chart-sum-lbl">{{ _('Total hadir') }}</span>
-      </div>
-      <div class="mgr-chart-sum-item">
-        <span
-          class="mgr-chart-sum-num"
-          style="color: var(--color-text-info, #3b82f6)"
-          >{{ chart_data.total_izin or 0 }}</span
-        >
-        <span class="mgr-chart-sum-lbl">{{ _('Total izin') }}</span>
-      </div>
-      <div class="mgr-chart-sum-item">
-        <span
-          class="mgr-chart-sum-num"
-          style="color: var(--color-text-warning, #d97706)"
-          >{{ chart_data.total_sakit or 0 }}</span
-        >
-        <span class="mgr-chart-sum-lbl">{{ _('Total sakit') }}</span>
-      </div>
-      <div class="mgr-chart-sum-item">
-        <span
-          class="mgr-chart-sum-num"
-          style="color: var(--color-text-danger, #dc2626)"
-          >{{ chart_data.total_alpha or 0 }}</span
-        >
-        <span class="mgr-chart-sum-lbl">{{ _('Total alpha') }}</span>
-      </div>
-    </div>
-    {% if chart_data.labels %}
-    <div class="mgr-chart-wrap">
-      <canvas id="attendance-chart" height="220"></canvas>
-    </div>
-    {% else %}
-    <p class="mgr-chart-empty">{{ _('Belum ada data bulan ini') }}</p>
-    {% endif %}
-  </div>
+  — Dihapus: Tren bulan ini tidak ditampilkan di dashboard #}
 
   {# ══════════════════════════ PENDING LEAVES ═══════════════════════════════
   #} {% if pending_leaves %}
