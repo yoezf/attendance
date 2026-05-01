@@ -31,7 +31,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
   <div class="dash-grid">
     <div class="dash-col-left">
       <div class="status-card">
-        <p class="status-card-date">{{ today_label }}</p>
+        <p class="status-card-date">{{ shift_date_label }}</p>
 
         {% if today_log and today_log.check_in_at %} {% if
         today_log.check_out_at %}
@@ -44,7 +44,21 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           <span class="status-dot status-in"></span>
           <span class="status-label">{{ _('Sedang bekerja') }}</span>
         </div>
-        {% endif %} {% else %}
+        {% endif %} {# FIX: cek status izin/libur SEBELUM jatuh ke logika
+        past_cutoff. Tanpa ini, log dengan status day_off/sick/etc
+        (check_in_at=None) salah tampil sebagai "batas waktu terlewati". #} {%
+        elif today_log and today_log.status in ['day_off', 'extra_off', 'sick',
+        'remote'] %}
+        <div class="status-row">
+          <span class="status-dot status-leave"></span>
+          <span class="status-label">
+            {% if today_log.status == 'day_off' %}{{ _('Hari libur / Cuti') }}
+            {% elif today_log.status == 'sick' %}{{ _('Sakit') }} {% elif
+            today_log.status == 'extra_off' %}{{ _('Izin khusus') }} {% elif
+            today_log.status == 'remote' %}{{ _('Work from home') }} {% endif %}
+          </span>
+        </div>
+        {% else %}
         <div class="status-row">
           <span
             class="status-dot {{ 'status-absent' if past_cutoff else 'status-out' }}"
@@ -123,11 +137,13 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         shift_name = active_shift.name %} {% set shift_start =
         active_shift.work_start.strftime('%H:%M') %} {% set shift_end =
         active_shift.work_end.strftime('%H:%M') %} {% set shift_cutoff =
-        active_shift.cutoff_label %} {% set shift_open =
+        active_shift.cutoff_label %} {% set open_before_minutes =
+        (active_shift.checkin_open_before_minutes | int) if
+        active_shift.checkin_open_before_minutes else 120 %} {% set shift_open =
         (active_shift.work_start.hour * 60 + active_shift.work_start.minute -
-        30) %} {# open_from = work_start - 30 menit, ditampilkan sebagai HH:MM
-        #} {% set open_h = (shift_open // 60) if shift_open >= 0 else
-        (shift_open // 60 + 24) %} {% set open_m = shift_open % 60 %} {% set
+        open_before_minutes) %} {# open_from = work_start -
+        checkin_open_before_minutes #} {% set open_h = ((shift_open // 60) + 24)
+        % 24 %} {% set open_m = ((shift_open % 60) + 60) % 60 %} {% set
         shift_open_label = '%02d:%02d'|format(open_h, open_m) %} {% else %} {%
         set shift_name = office.name if office else '' %} {% set shift_start =
         office.work_start.strftime('%H:%M') if office else '--' %} {% set
@@ -181,7 +197,9 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           </div>
           <p class="checkin-card-label">{{ _('Sedang bekerja') }}</p>
           <p class="checkin-card-sub">
-            {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
+            {{ shift_name }} · {{ shift_start }}–{{ shift_end }} {%- if
+            checkout_too_early %} &nbsp;· {{ _('Check-out mulai') }} {{
+            shift_start }} {%- endif %}
           </p>
         </div>
         <div class="checkin-card-bottom">
@@ -208,11 +226,51 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
             </svg>
             {{ _('Check-out sekarang') }}
           </button>
+          {% elif checkout_too_early %}
+          <button class="btn-checkin btn-checkin-done" disabled>
+            {{ _('Belum waktunya check-out') }}
+          </button>
           {% else %}
           <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Window check-out telah lewat') }}
+            {{ _('Waktu check-out telah berakhir') }}
           </button>
           {% endif %}
+        </div>
+
+        {# ── STATE 2.5 (FIX): Ada log izin/libur tanpa check-in ── Tanpa state
+        ini, log day_off/sick/etc (check_in_at=None) jatuh ke STATE 3 dan
+        menampilkan "Absensi Ditutup" — padahal user sedang cuti/sakit. #} {%
+        elif today_log and today_log.status in ['day_off', 'extra_off', 'sick',
+        'remote'] %}
+        <div class="checkin-card-top">
+          <div class="checkin-icon checkin-icon-done">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <p class="checkin-card-label">
+            {% if today_log.status == 'day_off' %}{{ _('Hari Libur / Cuti') }}
+            {% elif today_log.status == 'sick' %}{{ _('Sakit') }} {% elif
+            today_log.status == 'extra_off' %}{{ _('Izin Khusus') }} {% elif
+            today_log.status == 'remote' %}{{ _('Work from Home') }} {% endif %}
+          </p>
+          <p class="checkin-card-sub">
+            {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
+          </p>
+        </div>
+        <div class="checkin-card-bottom">
+          <button class="btn-checkin btn-checkin-done" disabled>
+            {{ _('Selesai hari ini') }}
+          </button>
         </div>
 
         {# ── STATE 3: Sudah lewat cutoff, belum check-in → Absensi Ditutup ──
@@ -336,11 +394,18 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </div>
         {% endif %} {# ── Catatan bawah card ── #}
         <p class="checkin-note" id="checkin-note">
-          {% if past_cutoff and not (today_log and today_log.check_in_at) %} {{
-          _('Batas waktu check-in telah terlewati.') }} {% elif too_early %} {#
-          PERUBAHAN: pesan spesifik untuk too_early, bukan "sinyal GPS" #} {{
-          _('Check-in tersedia mulai pukul %(t)s WIB.', t=shift_open_label) }}
-          {% else %} {{ _('Menunggu sinyal GPS...') }} {% endif %}
+          {%- if today_log and today_log.status in ['day_off', 'extra_off',
+          'sick', 'remote'] and not today_log.check_in_at -%} {#- Izin/libur —
+          tidak perlu pesan GPS atau cutoff -#} {%- elif today_log and
+          today_log.check_in_at and not today_log.check_out_at -%} {%- if
+          checkout_too_early -%} {{ _('Check-out tersedia mulai pukul %(t)s
+          WIB.', t=shift_start) }} {%- elif not can_checkout -%} {{ _('Waktu
+          check-out telah berakhir.') }} {%- else -%} {{ _('Menunggu sinyal
+          GPS...') }} {%- endif -%} {%- elif past_cutoff and not (today_log and
+          today_log.check_in_at) -%} {{ _('Batas waktu check-in telah
+          terlewati.') }} {%- elif too_early -%} {{ _('Check-in tersedia mulai
+          pukul %(t)s WIB.', t=shift_open_label) }} {%- else -%} {{ _('Menunggu
+          sinyal GPS...') }} {%- endif %}
         </p>
       </div>
     </div>
@@ -380,17 +445,21 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
       meskipun past_cutoff = True (jam sudah lewat cutoff check-in).
 
       State:
-      'done'  → sudah check-out, atau (past_cutoff DAN belum check-in) → tidak ada btn-main
+      'done'  → sudah check-out, atau (past_cutoff DAN belum check-in DAN bukan izin) → tidak ada btn-main
+      'leave' → ada log izin (day_off/sick/etc.) tanpa check-in → tidak ada btn-main, tidak perlu GPS
       'in'    → sudah check-in, belum check-out → btn checkout aktif saat GPS ready
       'out'   → belum check-in, dalam window → btn checkin aktif saat GPS ready
       'early' → terlalu awal (sebelum window) → tidak ada btn-main, tidak perlu GPS
     #}
+    {%- set _is_leave = today_log and today_log.status in ['day_off', 'extra_off', 'sick', 'remote'] and not today_log.check_in_at -%}
     window.CHECKIN_STATE = "{{
-      'done'  if (today_log and today_log.check_out_at) or (past_cutoff and not (today_log and today_log.check_in_at)) else
+      'done'  if (today_log and today_log.check_out_at) or (past_cutoff and not (today_log and today_log.check_in_at) and not _is_leave) else
+      'leave' if _is_leave else
       'in'    if (today_log and today_log.check_in_at) else
       'early' if too_early else
       'out'
     }}";
+    window.CHECKOUT_TOO_EARLY = {{ "true" if checkout_too_early else "false" }};
     window.CSRF_TOKEN = "{{ csrf_token() }}";
   </script>
 </div>
@@ -422,6 +491,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
     gpsProcessing: "{{ _('Memproses...') }}",
     gpsUpdatingPage: "{{ _('Memperbarui halaman...') }}",
     gpsConnectionError: "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
+    checkoutTooEarly:
+      "{{ _('Check-out tersedia mulai pukul %(t)s WIB.', t=shift_start) }}",
   };
 </script>
 <script src="{{ url_for('static', filename='js/gps.js') }}"></script>

@@ -1,295 +1,12 @@
 {% extends "base.html" %} {% block title %}{{ _('Konfigurasi Shift') }}{%
-endblock %} {% block head %}
-<style>
-  /* ── Layout ─────────────────────────────────────────────────────────────── */
-  .sm-page-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 1.5rem;
-  }
-  .sm-page-title {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--text-primary);
-  }
-  .sm-page-sub {
-    font-size: 0.78rem;
-    color: var(--text-secondary);
-    margin-top: 0.15rem;
-  }
-
-  /* ── Info banner scheduler ───────────────────────────────────────────────── */
-  .sm-scheduler-banner {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 0.9rem 1.1rem;
-    margin-bottom: 1.25rem;
-    display: flex;
-    align-items: flex-start;
-    gap: 0.7rem;
-  }
-  .sm-scheduler-banner svg {
-    flex-shrink: 0;
-    margin-top: 2px;
-    color: var(--primary);
-  }
-  .sm-scheduler-title {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.35rem;
-  }
-  .sm-scheduler-jobs {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .sm-job-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding: 0.2rem 0.55rem;
-    border-radius: 20px;
-    background: var(--bg-subtle);
-    color: var(--text-secondary);
-    border: 1px solid var(--border);
-  }
-  .sm-job-chip .sm-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #22c55e;
-    display: inline-block;
-  }
-
-  /* ── Office section ──────────────────────────────────────────────────────── */
-  .sm-office-section {
-    margin-bottom: 1.5rem;
-  }
-  .sm-office-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--text-secondary);
-    margin-bottom: 0.65rem;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .sm-office-label::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-  }
-
-  /* ── Shift cards ─────────────────────────────────────────────────────────── */
-  .sm-shift-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 0.85rem;
-  }
-  .sm-shift-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1rem 1.1rem;
-    position: relative;
-    transition: box-shadow 0.15s;
-  }
-  .sm-shift-card:hover {
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
-  }
-  .sm-shift-card-accent {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    border-radius: 12px 12px 0 0;
-  }
-  .sm-shift-card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-    padding-top: 0.15rem;
-  }
-  .sm-shift-name {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--text-primary);
-  }
-  .sm-shift-type-badge {
-    font-size: 0.65rem;
-    font-weight: 600;
-    padding: 0.18rem 0.5rem;
-    border-radius: 20px;
-  }
-
-  /* ── Info rows ───────────────────────────────────────────────────────────── */
-  .sm-info-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    margin-bottom: 1rem;
-  }
-  .sm-info-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .sm-info-label {
-    font-size: 0.72rem;
-    color: var(--text-secondary);
-  }
-  .sm-info-val {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-  }
-  .sm-info-val.cutoff {
-    color: #dc2626;
-  }
-
-  /* ── Scheduler synced indicator ─────────────────────────────────────────── */
-  .sm-synced-row {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.67rem;
-    color: var(--text-faint);
-    margin-bottom: 0.85rem;
-    padding: 0.3rem 0.5rem;
-    background: var(--bg-subtle);
-    border-radius: 6px;
-  }
-  .sm-synced-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #22c55e;
-    flex-shrink: 0;
-  }
-  .sm-synced-dot.warn {
-    background: #f59e0b;
-  }
-
-  /* ── Edit button ─────────────────────────────────────────────────────────── */
-  .sm-btn-edit {
-    width: 100%;
-    padding: 0.45rem 0;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border: 1.5px solid var(--border);
-    background: transparent;
-    border-radius: 8px;
-    color: var(--text-primary);
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-  }
-  .sm-btn-edit:hover {
-    background: var(--bg-subtle);
-    border-color: var(--primary);
-    color: var(--primary);
-  }
-
-  /* ── Modal ───────────────────────────────────────────────────────────────── */
-  .sm-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.85rem 1rem;
-  }
-  .sm-form-grid .full {
-    grid-column: 1 / -1;
-  }
-  .sm-form-note {
-    font-size: 0.72rem;
-    color: var(--text-secondary);
-    background: var(--bg-subtle);
-    border-radius: 8px;
-    padding: 0.6rem 0.75rem;
-    margin-top: 0.25rem;
-    display: flex;
-    gap: 0.5rem;
-  }
-  .sm-form-note svg {
-    flex-shrink: 0;
-    margin-top: 1px;
-    color: var(--primary);
-  }
-  .sm-reschedule-notice {
-    margin-top: 0.85rem;
-    font-size: 0.72rem;
-    color: var(--text-secondary);
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-    border-radius: 8px;
-    padding: 0.6rem 0.75rem;
-  }
-  .sm-reschedule-notice svg {
-    flex-shrink: 0;
-    color: #f59e0b;
-    margin-top: 1px;
-  }
-
-  /* ── Toast ───────────────────────────────────────────────────────────────── */
-  .sm-toast {
-    position: fixed;
-    bottom: 1.5rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(30px);
-    background: #111827;
-    color: #fff;
-    font-size: 0.78rem;
-    font-weight: 500;
-    padding: 0.65rem 1.2rem;
-    border-radius: 9px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    z-index: 9999;
-    opacity: 0;
-    transition:
-      opacity 0.2s,
-      transform 0.2s;
-    pointer-events: none;
-    white-space: nowrap;
-  }
-  .sm-toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-  .sm-toast.success {
-    background: #166534;
-  }
-  .sm-toast.error {
-    background: #991b1b;
-  }
-</style>
-{% endblock %} {% block content %}
-<script>
-  const SHIFT_DATA      = {{ shifts_by_office | tojson }};
-  const SCHEDULER_INFO  = {{ scheduler_info   | tojson }};
-  const CSRF_TOKEN      = document.querySelector('meta[name="csrf-token"]').content;
-</script>
-
-{# ── Header ──────────────────────────────────────────────────────────────── #}
+endblock %} {% block head %} {# Semua style dipindah ke
+static/css/shift_master.css #}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/shift_master.css') }}"
+/>
+{% endblock %} {% block content %} {# ── Header
+──────────────────────────────────────────────────────────────── #}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
@@ -318,9 +35,11 @@ endblock %} {% block head %}
         {{ _('Status Auto-Absent Scheduler') }}
       </div>
       <div class="sm-scheduler-jobs">
-        {% set job_labels = { 'auto_absent_shift_1': 'Shift 1',
-        'auto_absent_management': 'Manajemen', 'auto_absent_shift_2': 'Shift 2'
-        } %} {% for job_id, label in job_labels.items() %}
+        {% set job_labels = { 'auto_absent_shift_3': 'Inventaris 1',
+        'auto_absent_shift_1': 'Produksi 1', 'auto_absent_management': 'Kantor',
+        'auto_absent_shift_4': 'Inventaris 2', 'auto_absent_shift_2': 'Produksi
+        2', 'auto_absent_shift_5': 'Inventaris 3', 'auto_absent_shift_6':
+        'Security' } %} {% for job_id, label in job_labels.items() %}
         <span class="sm-job-chip" id="chip-{{ job_id }}">
           <span class="sm-dot"></span>
           {{ label }}:
@@ -356,13 +75,15 @@ endblock %} {% block head %}
     </div>
 
     <div class="sm-shift-grid">
-      {% for s in office_group.shifts %} {% set badge_colors = { 'management':
-      ('var(--primary)', '#e8efff'), 'shift_1': ('#1e8449', '#eafaf1'),
-      'shift_2': ('#ba4a00', '#fdf3ee') } %} {% set bc =
-      badge_colors.get(s.shift_type, ('#64748b', '#f1f5f9')) %} {# Cek apakah
-      cutoff sudah sinkron dengan scheduler #} {% set sched_key = 'auto_absent_'
-      ~ s.shift_type %} {% set sched_time = scheduler_info.get(sched_key, '') %}
-      {% set is_synced = (sched_time == s.cutoff_time) %}
+      {% for s in office_group.shifts %} {% set badge_colors = { 'shift_3':
+      ('#0369a1', '#e0f2fe'), 'shift_1': ('#15803d', '#dcfce7'), 'management':
+      ('#1d4ed8', '#eff6ff'), 'shift_4': ('#b45309', '#fef9c3'), 'shift_2':
+      ('#7e22ce', '#f5f3ff'), 'shift_5': ('#be185d', '#fdf2f8'), 'shift_6':
+      ('#0f172a', '#f1f5f9') } %} {% set bc = badge_colors.get(s.shift_type,
+      ('#64748b', '#f1f5f9')) %} {# Cek apakah cutoff sudah sinkron dengan
+      scheduler #} {% set sched_key = 'auto_absent_' ~ s.shift_type %} {% set
+      sched_time = scheduler_info.get(sched_key, '') %} {% set is_synced =
+      (sched_time == s.cutoff_time) %}
 
       <div class="sm-shift-card" id="card-{{ s.id }}">
         <div
@@ -500,7 +221,7 @@ Shift ════════════════════════�
             type="text"
             class="form-input"
             id="edit-name"
-            placeholder="e.g. Shift 1 — Produksi"
+            placeholder="e.g. Inventaris 1 — Gudang A"
           />
         </div>
 
@@ -666,7 +387,8 @@ Shift ════════════════════════�
             for="edit-crosses-midnight"
             style="font-size: 0.8rem; font-weight: 500; cursor: pointer"
           >
-            {{ _('Shift melewati tengah malam (Shift 2)') }}
+            {{ _('Shift melewati tengah malam (Produksi 2, Inventaris 3,
+            Security)') }}
           </label>
         </div>
       </div>
@@ -758,196 +480,16 @@ Shift ════════════════════════�
 {# Toast #}
 <div class="sm-toast" id="sm-toast"></div>
 
-{% endblock %} {% block scripts %}
+{% endblock %} {% block scripts %} {# Data dari server diekspos sebagai global
+sebelum script eksternal dimuat #}
 <script>
-  /* =============================================================================
-   shift_master.js — inline
-   ============================================================================= */
-
-  let _editShiftId = null;
-  let _editShiftType = null;
-
-  // ── Buka modal edit ───────────────────────────────────────────────────────────
-  function openEditModal(shiftId, shiftData) {
-    _editShiftId = shiftId;
-    _editShiftType = shiftData.shift_type;
-
-    document.getElementById("modal-edit-title").textContent =
-      "Edit: " + shiftData.name;
-
-    document.getElementById("edit-name").value = shiftData.name || "";
-    document.getElementById("edit-work-start").value =
-      shiftData.work_start || "";
-    document.getElementById("edit-work-end").value = shiftData.work_end || "";
-    document.getElementById("edit-cutoff").value = shiftData.cutoff_time || "";
-    document.getElementById("edit-tolerance").value =
-      shiftData.late_tolerance_minutes ?? 15;
-    document.getElementById("edit-checkin-open-before").value =
-      shiftData.checkin_open_before_minutes ?? 120;
-    document.getElementById("edit-checkout-grace").value =
-      shiftData.checkout_grace_minutes ?? 120;
-    document.getElementById("edit-color").value =
-      shiftData.color_hex || "#4f6ef7";
-    document.getElementById("edit-color-hex").value =
-      shiftData.color_hex || "#4f6ef7";
-    document.getElementById("edit-crosses-midnight").checked =
-      !!shiftData.crosses_midnight;
-    document.getElementById("edit-error").style.display = "none";
-
-    document.getElementById("modal-edit-shift").style.display = "flex";
-  }
-
-  // ── Tutup modal ───────────────────────────────────────────────────────────────
-  function closeEditModal() {
-    document.getElementById("modal-edit-shift").style.display = "none";
-    _editShiftId = null;
-  }
-
-  // ── Sinkron color picker ↔ text input ─────────────────────────────────────────
-  document.getElementById("edit-color").addEventListener("input", (e) => {
-    document.getElementById("edit-color-hex").value = e.target.value;
-  });
-  document.getElementById("edit-color-hex").addEventListener("input", (e) => {
-    const v = e.target.value;
-    if (/^#[0-9a-fA-F]{6}$/.test(v))
-      document.getElementById("edit-color").value = v;
-  });
-
-  // ── Submit edit ───────────────────────────────────────────────────────────────
-  async function submitEdit() {
-    if (!_editShiftId) return;
-
-    const errEl = document.getElementById("edit-error");
-    const spinEl = document.getElementById("edit-spin");
-    const btnEl = document.getElementById("btn-edit-submit");
-
-    errEl.style.display = "none";
-    spinEl.style.display = "inline";
-    btnEl.disabled = true;
-
-    const body = {
-      name: document.getElementById("edit-name").value.trim(),
-      work_start: document.getElementById("edit-work-start").value,
-      work_end: document.getElementById("edit-work-end").value,
-      cutoff_time: document.getElementById("edit-cutoff").value,
-      late_tolerance_minutes:
-        parseInt(document.getElementById("edit-tolerance").value) || 15,
-      checkin_open_before_minutes:
-        parseInt(document.getElementById("edit-checkin-open-before").value) ||
-        120,
-      checkout_grace_minutes:
-        parseInt(document.getElementById("edit-checkout-grace").value) || 120,
-      color_hex:
-        document.getElementById("edit-color-hex").value.trim() || "#4f6ef7",
-      crosses_midnight: document.getElementById("edit-crosses-midnight")
-        .checked,
-    };
-
-    try {
-      const res = await fetch(`/manager/shifts/${_editShiftId}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": CSRF_TOKEN,
-        },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        errEl.textContent = data.message || "Terjadi kesalahan.";
-        errEl.style.display = "block";
-        return;
-      }
-
-      // ── Update UI kartu tanpa reload halaman ────────────────────────────────
-      const sid = _editShiftId;
-      const el = (id) => document.getElementById(`${id}-${sid}`);
-
-      if (el("val-range"))
-        el("val-range").textContent =
-          body.work_start +
-          " – " +
-          body.work_end +
-          (body.crosses_midnight ? " +1" : "");
-
-      if (el("val-cutoff")) el("val-cutoff").textContent = body.cutoff_time;
-
-      if (el("val-tol"))
-        el("val-tol").textContent = body.late_tolerance_minutes + " mnt";
-
-      // Perbarui window check-in
-      if (el("val-checkin-window")) {
-        const openBefore = body.checkin_open_before_minutes || 120;
-        const [wsh, wsm] = body.work_start.split(":").map(Number);
-        const openMin = wsh * 60 + wsm - openBefore;
-        const oh = Math.floor((((openMin % 1440) + 1440) % 1440) / 60);
-        const om = (((openMin % 1440) + 1440) % 1440) % 60;
-        el("val-checkin-window").textContent =
-          String(oh).padStart(2, "0") +
-          ":" +
-          String(om).padStart(2, "0") +
-          " – " +
-          body.cutoff_time;
-      }
-
-      // Perbarui window check-out
-      if (el("val-checkout-window")) {
-        const grace = body.checkout_grace_minutes || 120;
-        const [weh, wem] = body.work_end.split(":").map(Number);
-        const closeMin = weh * 60 + wem + grace;
-        const ch = Math.floor((closeMin % 1440) / 60);
-        const cm = (closeMin % 1440) % 60;
-        el("val-checkout-window").textContent =
-          body.work_start +
-          " – " +
-          String(ch).padStart(2, "0") +
-          ":" +
-          String(cm).padStart(2, "0");
-      }
-
-      // Update aksen warna kartu
-      const card = document.getElementById(`card-${sid}`);
-      if (card) {
-        const accent = card.querySelector(".sm-shift-card-accent");
-        if (accent) accent.style.background = body.color_hex;
-      }
-
-      // Update chip scheduler di banner
-      if (data.rescheduled && _editShiftType) {
-        const chipId = `chip-auto_absent_${_editShiftType}`;
-        const chip = document.getElementById(chipId);
-        if (chip) {
-          chip.querySelector("strong").textContent = data.new_cutoff;
-        }
-      }
-
-      showToast(
-        "✓ " + (data.message || "Shift berhasil diperbarui."),
-        "success",
-      );
-      closeEditModal();
-    } catch (err) {
-      errEl.textContent = "Koneksi gagal. Coba lagi.";
-      errEl.style.display = "block";
-    } finally {
-      spinEl.style.display = "none";
-      btnEl.disabled = false;
-    }
-  }
-
-  // ── Toast ─────────────────────────────────────────────────────────────────────
-  function showToast(msg, type = "") {
-    const t = document.getElementById("sm-toast");
-    t.textContent = msg;
-    t.className = "sm-toast " + type;
-    t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 3500);
-  }
-
-  // ── Tutup modal saat klik luar ────────────────────────────────────────────────
-  document.getElementById("modal-edit-shift").addEventListener("click", (e) => {
-    if (e.target === e.currentTarget) closeEditModal();
-  });
+  const SHIFT_DATA     = {{ shifts_by_office | tojson }};
+  const SCHEDULER_INFO = {{ scheduler_info   | tojson }};
+  const CSRF_TOKEN     = document.querySelector('meta[name="csrf-token"]').content;
 </script>
+{# Semua logika dipindah ke static/js/shift_master.js #}
+<script
+  src="{{ url_for('static', filename='js/shift_master.js') }}"
+  defer
+></script>
 {% endblock %}

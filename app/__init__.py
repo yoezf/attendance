@@ -130,36 +130,54 @@ def create_app():
 
 def _start_scheduler(app):
     """
-    Jalankan APScheduler in-process dengan 3 jobs auto-absent.
- 
-    PERUBAHAN v2.1:
+    Jalankan APScheduler in-process dengan 6 jobs auto-absent (satu per tipe shift).
+
+    PERUBAHAN v3.1 — 7 Shift:
+      • 7 tipe shift: management, shift_1, shift_2, shift_3, shift_4, shift_5, shift_6
+      • shift_6: 23:00–08:00 (crosses_midnight=True), cutoff 23:30 WIB
       • Jam trigger dibaca dari tabel `shifts` (cutoff_time), bukan hardcoded.
       • Scheduler instance disimpan di app.extensions["apscheduler"] agar
         bisa di-reschedule dinamis saat manager mengubah jam shift lewat UI.
       • Fallback ke jam default jika DB belum memiliki data shift.
- 
+
     Default fallback (jika shifts belum ada di DB):
-      shift_1    → 07:30 WIB
-      management → 09:00 WIB
-      shift_2    → 17:00 WIB
+      Inventaris 1 (shift_3)    → 06:30 WIB  (06:00–14:00)
+      Produksi 1   (shift_1)    → 07:30 WIB  (07:00–15:00)
+      Kantor       (management) → 09:00 WIB  (08:30–17:30)
+      Inventaris 2 (shift_4)    → 11:30 WIB  (11:00–19:00)
+      Produksi 2   (shift_2)    → 16:30 WIB  (16:00–00:00, crosses_midnight)
+      Inventaris 3 (shift_5)    → 17:30 WIB  (17:00–01:00, crosses_midnight)
+      Security     (shift_6)    → 23:30 WIB  (23:00–08:00, crosses_midnight)
     """
+    import os
+    
+    if os.environ.get("WERKZEUG_RUN_MAIN") != "true" and app.debug:
+        app.logger.info("[scheduler] Proses parent (reloader) — scheduler dilewati.")
+        return
+    
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger
         from .routes import mark_absent_at_cutoff
- 
+
         # ── Defaults — dipakai jika DB belum punya data shift ────────────────
+        # Cutoff default = 30 menit setelah work_start masing-masing shift
         DEFAULT_CUTOFFS = {
-            "shift_1":    (7,  30),
-            "management": (9,  0),
-            "shift_2":    (17, 0),
+            "shift_3":    (6,  30),   # 06:00–14:00
+            "shift_1":    (7,  30),   # 07:00–15:00
+            "management": (9,  0),    # 08:30–17:30
+            "shift_4":    (11, 30),   # 11:00–19:00
+            "shift_2":    (16, 30),   # 16:00–00:00
+            "shift_5":    (17, 30),   # 17:00–01:00
+            "shift_6":    (23, 30),   # 23:00–08:00 (crosses_midnight)
         }
- 
+
         # ── Baca cutoff dari DB ───────────────────────────────────────────────
         def _get_cutoff_from_db(shift_type: str) -> tuple[int, int]:
             """
             Ambil cutoff_time terawal dari DB untuk shift_type tertentu.
             Fallback ke DEFAULT_CUTOFFS jika tidak ada data.
+            Menggunakan cutoff paling awal agar tidak ada karyawan yang terlewat.
             """
             try:
                 from .models import Shift
@@ -168,25 +186,24 @@ def _start_scheduler(app):
                 ).all()
                 if not shifts:
                     return DEFAULT_CUTOFFS[shift_type]
-                # Ambil cutoff paling awal (agar tidak ada yang terlewat)
                 earliest = min(shifts, key=lambda s: s.cutoff_time)
                 return (earliest.cutoff_time.hour, earliest.cutoff_time.minute)
             except Exception:
-                return DEFAULT_CUTOFFS[shift_type]
- 
+                return DEFAULT_CUTOFFS.get(shift_type, (9, 0))
+
         # ── Baca cutoff dari DB di dalam app context ──────────────────────────
         with app.app_context():
             cutoffs = {
                 st: _get_cutoff_from_db(st)
-                for st in ("shift_1", "management", "shift_2")
+                for st in DEFAULT_CUTOFFS
             }
- 
+
         scheduler = BackgroundScheduler(timezone="Asia/Jakarta")
- 
+
         # ── Simpan di app.extensions agar bisa diakses dari route ────────────
         # PENTING: ini yang memungkinkan reschedule_absent_jobs() bekerja
         app.extensions["apscheduler"] = scheduler
- 
+
         # ── Factory closure ───────────────────────────────────────────────────
         def _make_job(shift_type: str):
             def _run():
@@ -202,16 +219,21 @@ def _start_scheduler(app):
                             f"[scheduler] auto-absent [{shift_type}] error: {exc}"
                         )
             return _run
- 
-        # ── Daftarkan 3 jobs ──────────────────────────────────────────────────
+
+        # ── Daftarkan 6 jobs (urutan cutoff dari pagi ke malam) ──────────────
         job_configs = [
+            ("shift_3",    "auto_absent_shift_3"),
             ("shift_1",    "auto_absent_shift_1"),
             ("management", "auto_absent_management"),
+            ("shift_4",    "auto_absent_shift_4"),
             ("shift_2",    "auto_absent_shift_2"),
+            ("shift_5",    "auto_absent_shift_5"),
+            ("shift_6",    "auto_absent_shift_6"),   # 23:00–08:00, crosses_midnight
         ]
- 
+
         for shift_type, job_id in job_configs:
             h, m = cutoffs[shift_type]
+            is_default = (h, m) == DEFAULT_CUTOFFS[shift_type]
             scheduler.add_job(
                 _make_job(shift_type),
                 CronTrigger(hour=h, minute=m),
@@ -222,18 +244,19 @@ def _start_scheduler(app):
             )
             app.logger.info(
                 f"[scheduler] Job '{job_id}' → {h:02d}:{m:02d} WIB "
-                f"({'dari DB' if (h, m) != DEFAULT_CUTOFFS[shift_type] else 'default'})"
+                f"({'default' if is_default else 'dari DB'})"
             )
- 
+
         scheduler.start()
- 
-        app.logger.info(
-            "[scheduler] APScheduler started — 3 auto-absent jobs aktif:\n"
-            f"  • shift_1    → {cutoffs['shift_1'][0]:02d}:{cutoffs['shift_1'][1]:02d} WIB\n"
-            f"  • management → {cutoffs['management'][0]:02d}:{cutoffs['management'][1]:02d} WIB\n"
-            f"  • shift_2    → {cutoffs['shift_2'][0]:02d}:{cutoffs['shift_2'][1]:02d} WIB"
+
+        lines = "\n".join(
+            f"  • {st:<12} → {cutoffs[st][0]:02d}:{cutoffs[st][1]:02d} WIB"
+            for st in DEFAULT_CUTOFFS
         )
- 
+        app.logger.info(
+            f"[scheduler] APScheduler started — 6 auto-absent jobs aktif:\n{lines}"
+        )
+
     except ImportError:
         app.logger.warning(
             "[scheduler] APScheduler tidak terinstall. "

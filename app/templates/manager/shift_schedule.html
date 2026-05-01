@@ -178,6 +178,26 @@ JavaScript) ──────────────────────�
               >
                 {{ emp.shift.time_range }}
               </div>
+              <div
+                style="
+                  font-size: 0.62rem;
+                  color: var(--text-faint);
+                  margin-top: 1px;
+                "
+                title="{{ _('Window check-in') }}"
+              >
+                ↓ {{ emp.shift.checkin_window }}
+              </div>
+              <div
+                style="
+                  font-size: 0.62rem;
+                  color: var(--text-faint);
+                  margin-top: 1px;
+                "
+                title="{{ _('Window check-out') }}"
+              >
+                ↑ {{ emp.shift.checkout_window }}
+              </div>
               {% else %}
               <span class="badge badge-pending">—</span>
               {% endif %}

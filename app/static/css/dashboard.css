@@ -1,6 +1,5 @@
 /* =============================================================================
    dashboard.css — Manager Dashboard Styles
-   Semua style spesifik halaman dashboard manajer.
    ============================================================================= */
 
 /* ── Notifikasi Panel ────────────────────────────────────────────────────── */
@@ -11,7 +10,6 @@
   overflow: hidden;
   margin-bottom: 0;
 }
-
 .dash-notif-header {
   display: flex;
   align-items: center;
@@ -19,7 +17,6 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--color-border-warning, #fde68a);
 }
-
 .dash-notif-title-row {
   display: flex;
   align-items: center;
@@ -28,12 +25,10 @@
   font-weight: 600;
   color: var(--color-text-primary);
 }
-
 .dash-notif-title-row svg {
   color: var(--color-text-warning, #d97706);
   flex-shrink: 0;
 }
-
 .dash-notif-badge {
   background: var(--color-background-danger, #fee2e2);
   color: var(--color-text-danger, #dc2626);
@@ -48,7 +43,6 @@
   align-items: center;
   justify-content: center;
 }
-
 .dash-notif-read-all-btn {
   background: none;
   border: 1px solid var(--color-border-secondary);
@@ -61,18 +55,15 @@
     background 0.15s,
     color 0.15s;
 }
-
 .dash-notif-read-all-btn:hover {
   background: var(--color-background-secondary);
   color: var(--color-text-primary);
 }
-
 .dash-notif-list {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
-
 .dash-notif-item {
   display: flex;
   align-items: flex-start;
@@ -81,15 +72,12 @@
   border-bottom: 1px solid var(--color-border-tertiary, #f3f4f6);
   transition: background 0.12s;
 }
-
 .dash-notif-item:last-child {
   border-bottom: none;
 }
-
 .dash-notif-item:hover {
   background: var(--color-background-secondary);
 }
-
 .dash-notif-icon {
   width: 32px;
   height: 32px;
@@ -101,22 +89,18 @@
   background: var(--color-background-warning, #fef3c7);
   color: var(--color-text-warning, #d97706);
 }
-
 .dash-notif-icon svg {
   width: 16px;
   height: 16px;
 }
-
 .dash-notif-icon.dash-notif-icon--leave_review {
   background: var(--color-background-info, #eff6ff);
   color: var(--color-text-info, #3b82f6);
 }
-
 .dash-notif-content {
   flex: 1;
   min-width: 0;
 }
-
 .dash-notif-item-title {
   font-size: 13px;
   font-weight: 600;
@@ -127,7 +111,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .dash-notif-item-body {
   font-size: 12px;
   color: var(--color-text-secondary);
@@ -138,13 +121,11 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-
 .dash-notif-item-time {
   font-size: 11px;
   color: var(--color-text-tertiary);
   margin: 0;
 }
-
 .dash-notif-close {
   background: none;
   border: none;
@@ -157,34 +138,29 @@
     color 0.12s;
   flex-shrink: 0;
 }
-
 .dash-notif-close:hover {
   background: var(--color-background-secondary);
   color: var(--color-text-primary);
 }
-
 .dash-notif-close svg {
   width: 14px;
   height: 14px;
   display: block;
 }
 
-/* ── Section label note (sub-label kecil di samping judul section) ──────── */
+/* ── Section labels ──────────────────────────────────────────────────────── */
 .mgr-section-label {
   display: flex;
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
 }
-
 .mgr-section-note {
   font-size: 11px;
   font-weight: 400;
   color: var(--color-text-tertiary);
   font-style: italic;
 }
-
-/* ── Stat verification note ─────────────────────────────────────────────── */
 .mgr-stat-note {
   font-size: 12px;
   color: var(--color-text-secondary);
@@ -196,44 +172,20 @@
   line-height: 1.5;
 }
 
-/* ── Chart card empty state ──────────────────────────────────────────────── */
-.mgr-chart-empty {
-  text-align: center;
-  padding: 16px 0 8px;
-  font-size: 13px;
-  color: var(--color-text-tertiary);
-  margin: 0;
-}
-/* (chart card & chart wrap styles retained for backward-compat but section
-   is no longer rendered in dashboard) */
-
-/* ── Responsive adjustments ──────────────────────────────────────────────── */
-@media (max-width: 640px) {
-  .dash-notif-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  .dash-notif-item-title {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: unset;
-  }
-}
-
-/* ── Stat card neutral (Belum absen) ─────────────────────────────────────── */
+/* ── Stat neutral ────────────────────────────────────────────────────────── */
 .mgr-stat-neutral {
   background: var(--color-background-secondary, #f9fafb);
   border-color: var(--color-border-secondary, #e5e7eb);
 }
 
-/* ── Shift breakdown section ─────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHIFT BREAKDOWN — 7 Shift Grid
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 .mgr-shift-breakdown {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  margin-bottom: 0;
 }
 
 .mgr-shift-card {
@@ -243,7 +195,16 @@
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  transition: box-shadow 0.15s;
+}
+.mgr-shift-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* Midnight shift card — left border indicator untuk shift_2, shift_5, shift_6 */
+.mgr-shift-card--midnight {
+  border-left: 3px solid #6366f1;
 }
 
 .mgr-shift-card-header {
@@ -253,6 +214,13 @@
   gap: 8px;
 }
 
+.mgr-shift-card-divider {
+  height: 1px;
+  background: var(--color-border-primary, #e5e7eb);
+  margin: 0 -2px;
+}
+
+/* ── Badge shift ─────────────────────────────────────────────────────────── */
 .mgr-shift-badge {
   display: inline-flex;
   align-items: center;
@@ -263,19 +231,34 @@
   border-radius: 20px;
 }
 
+/* 7 Warna shift */
+.mgr-shift-badge--shift_3 {
+  background: #dcfce7;
+  color: #15803d;
+}
 .mgr-shift-badge--shift_1 {
   background: #fef9c3;
   color: #854d0e;
 }
-
 .mgr-shift-badge--management {
   background: #eff6ff;
   color: #1d4ed8;
 }
-
+.mgr-shift-badge--shift_4 {
+  background: #fdf4ff;
+  color: #7e22ce;
+}
 .mgr-shift-badge--shift_2 {
   background: #f5f3ff;
   color: #6d28d9;
+}
+.mgr-shift-badge--shift_5 {
+  background: #fef2f2;
+  color: #991b1b;
+}
+.mgr-shift-badge--shift_6 {
+  background: #0f172a;
+  color: #f8fafc;
 }
 
 .mgr-shift-total {
@@ -284,37 +267,43 @@
   font-weight: 500;
 }
 
+/* ── Stats row ───────────────────────────────────────────────────────────── */
 .mgr-shift-stats {
   display: flex;
-  gap: 12px;
+  gap: 10px 14px;
   flex-wrap: wrap;
 }
-
 .mgr-shift-stat {
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 36px;
 }
-
+.mgr-shift-stat[data-zero="true"] {
+  display: none;
+}
 .mgr-shift-stat-num {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
 }
-
 .mgr-shift-stat-lbl {
   font-size: 10px;
   color: var(--color-text-tertiary);
   text-align: center;
   margin-top: 2px;
 }
-
-.mgr-shift-stat--present {
-  color: #16a34a;
+.mgr-shift-stat-sub {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  text-align: center;
+  margin-top: 1px;
+  line-height: 1.2;
 }
-.mgr-shift-stat--late {
-  color: #d97706;
+
+/* Status colors */
+.mgr-shift-stat--hadir {
+  color: #16a34a;
 }
 .mgr-shift-stat--absent {
   color: #dc2626;
@@ -329,7 +318,22 @@
   color: var(--color-text-secondary);
 }
 
-/* ── Shift chip in table ─────────────────────────────────────────────────── */
+/* Responsive */
+@media (max-width: 900px) {
+  .mgr-shift-breakdown {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .mgr-shift-breakdown {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHIFT CHIPS di tabel
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 .shift-chip {
   display: inline-block;
   font-size: 11px;
@@ -338,7 +342,10 @@
   border-radius: 20px;
   white-space: nowrap;
 }
-
+.shift-chip--shift_3 {
+  background: #dcfce7;
+  color: #15803d;
+}
 .shift-chip--shift_1 {
   background: #fef9c3;
   color: #854d0e;
@@ -347,12 +354,135 @@
   background: #eff6ff;
   color: #1d4ed8;
 }
+.shift-chip--shift_4 {
+  background: #fdf4ff;
+  color: #7e22ce;
+}
 .shift-chip--shift_2 {
   background: #f5f3ff;
   color: #6d28d9;
 }
+.shift-chip--shift_5 {
+  background: #fef2f2;
+  color: #991b1b;
+}
+.shift-chip--shift_6 {
+  background: #0f172a;
+  color: #f8fafc;
+}
 
-/* ── Status pills baru ───────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════════════
+   FILTER TABS — Dua baris: status + shift (7 shift)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.mgr-filter-tabs-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.mgr-filter-tabs--shift {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.mgr-filter-tab--shift {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-weight: 600;
+  border: 1.5px solid transparent;
+  background: var(--color-background-secondary, #f3f4f6);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.mgr-filter-tab--shift:hover {
+  opacity: 0.85;
+}
+
+/* Warna per shift */
+.mgr-filter-tab--shift.shift-chip--shift_3 {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+.mgr-filter-tab--shift.shift-chip--shift_1 {
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde047;
+}
+.mgr-filter-tab--shift.shift-chip--management {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+.mgr-filter-tab--shift.shift-chip--shift_4 {
+  background: #fdf4ff;
+  color: #7e22ce;
+  border-color: #e9d5ff;
+}
+.mgr-filter-tab--shift.shift-chip--shift_2 {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #c4b5fd;
+}
+.mgr-filter-tab--shift.shift-chip--shift_5 {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+.mgr-filter-tab--shift.shift-chip--shift_6 {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+/* Waktu kecil dalam tombol filter */
+.sft-time {
+  font-size: 10px;
+  opacity: 0.75;
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+/* Active state: tambah outline */
+.mgr-filter-tab--shift.active {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.mgr-filter-tab--shift[data-shift="all"].active {
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+  box-shadow: 0 0 0 2px var(--color-border-secondary, #9ca3af);
+}
+
+@media (max-width: 640px) {
+  .mgr-filter-tabs-wrap {
+    align-items: flex-start;
+  }
+  .mgr-filter-tabs--shift {
+    justify-content: flex-start;
+  }
+  .dash-notif-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .dash-notif-item-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   STATUS PILLS
+   ═══════════════════════════════════════════════════════════════════════════ */
 .pill-izin {
   background: #dbeafe;
   color: #1d4ed8;
@@ -366,7 +496,7 @@
   color: var(--color-text-secondary);
 }
 
-/* ── Late badge small (in table cell) ───────────────────────────────────── */
+/* ── Late badge kecil (dalam sel tabel) ──────────────────────────────────── */
 .late-badge-sm {
   display: inline-block;
   font-size: 10px;
@@ -380,6 +510,13 @@
 }
 
 /* ── Chart card ──────────────────────────────────────────────────────────── */
+.mgr-chart-empty {
+  text-align: center;
+  padding: 16px 0 8px;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  margin: 0;
+}
 .mgr-chart-card {
   background: var(--color-background-primary, #fff);
   border: 1px solid var(--color-border-primary, #e5e7eb);
@@ -390,163 +527,33 @@
   gap: 16px;
   margin-bottom: 0;
 }
-
 .mgr-chart-summary {
   display: flex;
   gap: 24px;
   flex-wrap: wrap;
 }
-
 .mgr-chart-sum-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-
 .mgr-chart-sum-num {
   font-size: 22px;
   font-weight: 700;
   line-height: 1.1;
 }
-
 .mgr-chart-sum-lbl {
   font-size: 11px;
   color: var(--color-text-secondary);
 }
-
 .mgr-chart-wrap {
   position: relative;
   width: 100%;
   height: 220px;
 }
 
-/* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
-  .mgr-shift-breakdown {
-    grid-template-columns: 1fr;
-  }
   .mgr-chart-summary {
     gap: 16px;
-  }
-}
-
-/* ── Filter tabs wrapper (dua baris: status + shift) ─────────────────────── */
-.mgr-filter-tabs-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-end;
-}
-
-.mgr-filter-tabs--shift {
-  gap: 4px;
-}
-
-.mgr-filter-tab--shift {
-  font-size: 11px;
-  padding: 3px 9px;
-  border-radius: 20px;
-  font-weight: 600;
-  border: 1.5px solid transparent;
-  background: var(--color-background-secondary, #f3f4f6);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s;
-}
-
-/* Warna shift chip pada tombol filter */
-.mgr-filter-tab--shift.shift-chip--shift_1,
-.mgr-filter-tab--shift.active[data-shift="shift_1"] {
-  background: #fef9c3;
-  color: #854d0e;
-  border-color: #fde047;
-}
-
-.mgr-filter-tab--shift.shift-chip--management {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #93c5fd;
-}
-
-.mgr-filter-tab--shift.shift-chip--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: #c4b5fd;
-}
-
-/* Active state untuk shift filter — pakai outline */
-.mgr-filter-tab--shift.active {
-  box-shadow: 0 0 0 2px currentColor;
-}
-
-@media (max-width: 640px) {
-  .mgr-filter-tabs-wrap {
-    align-items: flex-start;
-  }
-}
-
-/* ── Shift breakdown — improved layout (v2) ──────────────────────────────── */
-
-/* Grid lebih responsif: 3 kolom di desktop, 1 kolom di mobile */
-.mgr-shift-breakdown {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-/* Card lebih compact dan rapi */
-.mgr-shift-card {
-  padding: 14px 16px;
-  gap: 10px;
-}
-
-/* Hadir total — angka besar + sub-label terlambat */
-.mgr-shift-stat--hadir {
-  color: #16a34a;
-}
-
-.mgr-shift-stat-sub {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  text-align: center;
-  margin-top: 1px;
-  line-height: 1.2;
-}
-
-/* Sembunyikan stat yang nilainya 0 agar tidak memenuhi space */
-.mgr-shift-stat[data-zero="true"] {
-  display: none;
-}
-
-/* Divider tipis antara header dan stats */
-.mgr-shift-card-divider {
-  height: 1px;
-  background: var(--color-border-primary, #e5e7eb);
-  margin: 0 -2px;
-}
-
-/* Stats row — wrap lebih natural */
-.mgr-shift-stats {
-  gap: 10px 14px;
-  row-gap: 8px;
-}
-
-.mgr-shift-stat-num {
-  font-size: 20px;
-}
-
-/* Responsive: 2 kolom di tablet */
-@media (max-width: 900px) {
-  .mgr-shift-breakdown {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .mgr-shift-breakdown {
-    grid-template-columns: 1fr;
   }
 }

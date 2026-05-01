@@ -40,8 +40,15 @@
   const IS_MANAGER = window.location.pathname.startsWith("/manager");
   const BASE_PATH = IS_MANAGER ? "/manager" : "/employee";
 
-  // Jika sudah check-out hari ini, tidak perlu GPS sama sekali.
-  if (STATE === "done") return;
+  // Jika sudah check-out, sedang cuti/izin, atau terlalu awal untuk checkout
+  // — tidak perlu GPS sama sekali.
+  if (STATE === "done" || STATE === "leave" || STATE === "early") return;
+
+  // Jika sudah check-in tapi belum waktunya checkout (checkout_too_early),
+  // GPS tetap berjalan agar tombol bisa aktif saat jam buka checkout tiba —
+  // NAMUN jika CHECKOUT_TOO_EARLY = true saat init, nonaktifkan tombol dulu
+  // dengan pesan yang tepat sampai GPS resolve & waktu valid.
+  const IS_CHECKOUT_TOO_EARLY = window.CHECKOUT_TOO_EARLY === true;
 
   // Jika btn-main tidak ada (misal: absensi ditutup / past_cutoff),
   // GPS tetap berjalan agar status lokasi tetap ditampilkan di UI.
@@ -129,7 +136,13 @@
     if (result.inside) {
       setStatus("ok", I18N.gpsInsideArea + " " + (result.office.name || ""));
       gpsReady = true;
-      enableButton();
+      if (IS_CHECKOUT_TOO_EARLY) {
+        // Dalam area, tapi belum waktunya checkout — update status lokasi
+        // tapi jangan enable tombol (pesan sudah diset dari template)
+        disableButton(I18N.checkoutTooEarly || I18N.gpsWaiting);
+      } else {
+        enableButton();
+      }
     } else {
       gpsReady = false;
       const dist = result.distance;
@@ -205,7 +218,12 @@
   }
 
   setStatus("detecting", I18N.gpsDetecting);
-  disableButton(I18N.gpsWaiting);
+  if (IS_CHECKOUT_TOO_EARLY) {
+    // Sudah check-in, belum waktunya checkout — tombol tetap disabled dengan pesan tepat
+    disableButton(I18N.checkoutTooEarly || I18N.gpsWaiting);
+  } else {
+    disableButton(I18N.gpsWaiting);
+  }
 
   const geoPromise = new Promise(function (resolve) {
     navigator.geolocation.getCurrentPosition(

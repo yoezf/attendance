@@ -67,7 +67,15 @@ PROJECT_STATUSES     = ("active", "completed", "on_hold", "cancelled")
 INSPECT_RESULTS      = ("INSPECT_PASSED", "INSPECT_FAILED", "INSPECT_WAITING", "INSPECT_SKIPPED")
 
 # Tipe shift yang didukung sistem
-SHIFT_TYPES = ("management", "shift_1", "shift_2")
+# Tipe shift yang didukung sistem — 7 jadwal kerja perusahaan
+#   management  → Kantor         : 08:30–17:30
+#   shift_1     → Produksi 1     : 07:00–15:00
+#   shift_2     → Produksi 2     : 16:00–00:00  (crosses_midnight)
+#   shift_3     → Inventaris 1   : 06:00–14:00
+#   shift_4     → Inventaris 2   : 11:00–19:00
+#   shift_5     → Inventaris 3   : 17:00–01:00  (crosses_midnight)
+#   shift_6     → Security       : 23:00–08:00  (crosses_midnight)
+SHIFT_TYPES = ("management", "shift_1", "shift_2", "shift_3", "shift_4", "shift_5", "shift_6")
 
 
 # =============================================================================
@@ -246,12 +254,16 @@ class Shift(db.Model):
     """
     Master data shift kerja per kantor.
 
-    Tiga shift yang diimplementasikan:
-      management  → Manajemen / Kantor    08:30 – 17:30  cutoff 09:00
-      shift_1     → Produksi / IT / Inv.  07:00 – 15:00  cutoff 07:30
-      shift_2     → Produksi / IT / Inv.  16:00 – 24:00  cutoff 17:00
+    Tujuh shift yang diimplementasikan:
+      shift_3     → Inventaris 1  06:00 – 14:00  cutoff 06:30  #0891b2
+      shift_1     → Produksi 1    07:00 – 15:00  cutoff 07:30  #16a34a
+      management  → Kantor        08:30 – 17:30  cutoff 09:00  #2563eb
+      shift_4     → Inventaris 2  11:00 – 19:00  cutoff 11:30  #d97706
+      shift_2     → Produksi 2    16:00 – 00:00  cutoff 16:30  #9333ea  (crosses_midnight)
+      shift_5     → Inventaris 3  17:00 – 01:00  cutoff 17:30  #db2777  (crosses_midnight)
+      shift_6     → Security      23:00 – 08:00  cutoff 23:30  #0f172a  (crosses_midnight)
 
-    crosses_midnight = True  → shift_2 (selesai tengah malam / dini hari).
+    crosses_midnight = True  → shift_2, shift_5, shift_6 (selesai dini hari).
     Untuk shift yang melewati tengah malam, shift_date selalu tanggal MULAI shift.
     """
     __tablename__ = "shifts"
@@ -276,7 +288,7 @@ class Shift(db.Model):
     late_tolerance_minutes = Column(Integer, nullable=False, default=15,
                                     comment="Menit toleransi keterlambatan setelah work_start")
     crosses_midnight       = Column(Boolean, nullable=False, default=False,
-                                    comment="True jika shift melewati tengah malam (Shift 2: 16:00–24:00)")
+                                    comment="True jika shift melewati tengah malam (Produksi 2, Inventaris 3, Security)")
     checkin_open_before_minutes = Column(Integer, nullable=False, default=120,
                                     comment="Berapa menit sebelum work_start karyawan sudah bisa check-in")
     checkout_grace_minutes      = Column(Integer, nullable=False, default=120,
@@ -307,9 +319,13 @@ class Shift(db.Model):
     @property
     def type_label(self) -> str:
         return {
-            "management": "Manajemen / Kantor",
-            "shift_1":    "Shift 1 (Pagi)",
-            "shift_2":    "Shift 2 (Sore–Malam)",
+            "management": "Kantor",
+            "shift_1":    "Produksi 1",
+            "shift_2":    "Produksi 2",
+            "shift_3":    "Inventaris 1",
+            "shift_4":    "Inventaris 2",
+            "shift_5":    "Inventaris 3",
+            "shift_6":    "Security",
         }.get(self.shift_type, self.shift_type)
 
     @property
@@ -351,26 +367,52 @@ class Shift(db.Model):
 
     def is_checkout_allowed(self, now: datetime) -> bool:
         """
-        True jika jam sekarang berada dalam window check-out shift ini:
-          work_start  ≤  now  ≤  work_end + checkout_grace_minutes
+        True jika sekarang berada dalam window check-out shift ini.
 
-        Karyawan boleh check-out kapan saja setelah shift dimulai hingga
-        checkout_grace_minutes menit setelah work_end (default 120 menit).
+        Untuk shift normal (crosses_midnight=False):
+            work_start ≤ now ≤ work_end + checkout_grace_minutes
+
+        Untuk shift malam (crosses_midnight=True):
+            Window check-out = work_start s.d. work_end-hari-berikutnya + grace.
+            Kita bandingkan sebagai datetime penuh (bukan time) agar wrap tengah
+            malam ditangani dengan benar.
+            Contoh Shift 2 (16:00–00:00, grace 120 mnt):
+                window_open  = 16:00 hari-shift
+                window_close = 02:00 hari-shift+1
+            Contoh Shift 5 (17:00–01:00, grace 120 mnt):
+                window_open  = 17:00 hari-shift
+                window_close = 03:00 hari-shift+1
         """
-        from datetime import timedelta
-        now_time  = now.time().replace(second=0, microsecond=0)
-        start     = self.work_start.replace(second=0, microsecond=0)
-        close_dt  = (
-            datetime.combine(now.date(), self.work_end)
-            + timedelta(minutes=self.checkout_grace_minutes or 120)
-        )
-        close_time = close_dt.time()
+        from datetime import timedelta as _td
 
-        if self.crosses_midnight:
-            # Shift malam: window check-out bisa melewati tengah malam
-            # Cukup cek now >= work_start (close_time bisa < start karena wrap)
-            return now_time >= start or now_time <= close_time
-        return start <= now_time <= close_time
+        grace = self.checkout_grace_minutes or 120
+
+        if not self.crosses_midnight:
+            # Shift normal: semua dalam satu hari kalender
+            now_time   = now.time().replace(second=0, microsecond=0)
+            start      = self.work_start.replace(second=0, microsecond=0)
+            close_time = (
+                datetime.combine(now.date(), self.work_end)
+                + _td(minutes=grace)
+            ).time()
+            return start <= now_time <= close_time
+
+        # Shift malam: bandingkan sebagai datetime penuh
+        # Tentukan "shift_date" = tanggal saat shift dimulai
+        if now.time() < self.work_start:
+            # Dini hari — kita masih dalam shift yang dimulai kemarin
+            shift_start_dt = datetime.combine(now.date() - _td(days=1), self.work_start)
+        else:
+            shift_start_dt = datetime.combine(now.date(), self.work_start)
+
+        # work_end ada di hari berikutnya dari shift_start_dt
+        shift_end_dt   = datetime.combine(
+            shift_start_dt.date() + _td(days=1), self.work_end
+        )
+        window_close_dt = shift_end_dt + _td(minutes=grace)
+
+        now_naive = now.replace(tzinfo=None)
+        return shift_start_dt <= now_naive <= window_close_dt
 
     @property
     def checkin_window_label(self) -> str:
@@ -383,12 +425,16 @@ class Shift(db.Model):
 
     @property
     def checkout_window_label(self) -> str:
-        """Label window buka–tutup check-out, e.g. '08:30 – 17:00'"""
+        """Label window buka–tutup check-out, e.g. '08:30 – 17:00' atau '17:00 – +03:00'"""
         from datetime import timedelta
         grace    = self.checkout_grace_minutes or 120
         close_dt = datetime.combine(datetime.today(), self.work_end) + timedelta(minutes=grace)
         fmt      = lambda t: t.strftime("%H:%M")  # noqa: E731
-        return f"{fmt(self.work_start)} – {fmt(close_dt.time())}"
+        # Jika shift lewat tengah malam, tambahkan prefix '+' agar operator tahu
+        # bahwa jam selesai berada di hari berikutnya
+        close_str = (f"+{fmt(close_dt.time())}" if self.crosses_midnight
+                     else fmt(close_dt.time()))
+        return f"{fmt(self.work_start)} – {close_str}"
 
     def is_late(self, check_in_at: datetime) -> bool:
         """True jika check-in melewati work_start + late_tolerance_minutes."""
@@ -1189,5 +1235,5 @@ __all__ = [
     "PICO_STATUSES", "PICO_ACCOUNT_STATUSES", "GENDER_VALUES",
     "EQUIPMENT_CATEGORIES", "EQUIPMENT_STATUSES",
     "ACCOUNT_TYPES", "PROJECT_STATUSES", "INSPECT_RESULTS",
-    "SHIFT_TYPES",                                                     # NEW
+    "SHIFT_TYPES",  # 7 tipe: management, shift_1–6 (shift_6=23:00–08:00 crosses_midnight)
 ]
