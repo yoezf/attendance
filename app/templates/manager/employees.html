@@ -1,5 +1,10 @@
 {% extends "base.html" %} {% block title %}{{ _('Karyawan') }} — {{ _('Dashboard
-Manajer') }}{% endblock %} {% block content %}
+Manajer') }}{% endblock %} {% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/employees.css') }}"
+/>
+{% endblock %} {% block content %}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
@@ -107,7 +112,10 @@ Manajer') }}{% endblock %} {% block content %}
         </thead>
         <tbody>
           {% for u in users %}
-          <tr class="{{ 'row-inactive' if not u.is_active }}">
+          <tr
+            class="{{ 'row-inactive' if not u.is_active }}"
+            data-user-id="{{ u.id }}"
+          >
             <td>
               <div class="emp-name-cell">
                 <div
@@ -128,9 +136,9 @@ Manajer') }}{% endblock %} {% block content %}
             <td class="td-muted">{{ u.phone or '—' }}</td>
             <td>
               {% if u.pico_account and not u.pico_account.deleted_at %}
-              <span class="pico-badge pico-badge-{{ u.pico_account.status }}">
-                {{ u.pico_account.pico_username }}
-              </span>
+              <span class="pico-badge pico-badge-{{ u.pico_account.status }}"
+                >{{ u.pico_account.pico_username }}</span
+              >
               {% else %}
               <span class="td-faint">—</span>
               {% endif %}
@@ -273,7 +281,6 @@ Manajer') }}{% endblock %} {% block content %}
       </button>
     </div>
     <div class="modal-body">
-      <!-- Seksi: Akun -->
       <p class="form-section-title">{{ _('Informasi Akun') }}</p>
       <div class="form-grid">
         <div class="form-group form-full">
@@ -362,9 +369,24 @@ Manajer') }}{% endblock %} {% block content %}
             {% endfor %}
           </select>
         </div>
+        <!-- BUG-4: Dropdown Shift Awal -->
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Shift Awal') }}
+            <span class="form-section-badge">{{ _('Opsional') }}</span></label
+          >
+          <select id="add-shift" class="form-input form-select">
+            <option value="">— {{ _('Otomatis (Kantor)') }} —</option>
+            {% for shift in all_shifts %}
+            <option value="{{ shift.id }}">{{ shift.name }}</option>
+            {% endfor %}
+          </select>
+          <p class="form-hint">
+            {{ _('Jika tidak dipilih, karyawan otomatis masuk shift Kantor.') }}
+          </p>
+        </div>
       </div>
 
-      <!-- Seksi: Pico (opsional) -->
       <div class="form-section-divider"></div>
       <p class="form-section-title">
         {{ _('Akun Pico') }}
@@ -437,7 +459,6 @@ Manajer') }}{% endblock %} {% block content %}
           />
         </div>
       </div>
-
       <p id="add-error" class="form-error" hidden></p>
     </div>
     <div class="modal-footer">
@@ -603,7 +624,7 @@ Manajer') }}{% endblock %} {% block content %}
           <div class="form-ro-val" id="det-office">—</div>
         </div>
 
-        <!-- Editable -->
+        <!-- Editable fields -->
         <div class="form-group form-full">
           <label class="form-label"
             >{{ _('Nama Lengkap') }} <span class="req">*</span></label
@@ -616,13 +637,8 @@ Manajer') }}{% endblock %} {% block content %}
           />
         </div>
         <div class="form-group form-full">
-          <label class="form-label">Email <span class="req">*</span></label>
-          <input
-            type="email"
-            id="det-email"
-            class="form-input"
-            autocomplete="off"
-          />
+          <label class="form-label form-label-ro">Email</label>
+          <div class="form-ro-val" id="det-email">—</div>
         </div>
         <div class="form-group">
           <label class="form-label">{{ _('Kode Karyawan') }}</label>
@@ -698,7 +714,6 @@ Manajer') }}{% endblock %} {% block content %}
 
     <!-- ── TAB: PICO ──────────────────────────────────────────── -->
     <div class="det-tab-panel" id="tab-pico" hidden>
-      <!-- Pesan jika belum ada akun pico -->
       <div
         id="pico-empty-banner"
         class="det-info-banner det-info-banner-warn"
@@ -721,9 +736,7 @@ Manajer') }}{% endblock %} {% block content %}
         {{ _('Karyawan ini belum memiliki akun Pico. Isi username di bawah untuk
         membuat akun baru.') }}
       </div>
-
       <div class="form-grid">
-        <!-- Read-only -->
         <div class="form-group">
           <label class="form-label form-label-ro">ID Akun Pico</label>
           <div class="form-ro-val" id="det-pico-id">—</div>
@@ -734,8 +747,6 @@ Manajer') }}{% endblock %} {% block content %}
           >
           <div class="form-ro-val" id="det-pico-device">—</div>
         </div>
-
-        <!-- Username — hanya bisa diisi saat buat baru; setelah ada jadi read-only -->
         <div class="form-group form-full" id="pico-username-group">
           <label class="form-label" id="pico-username-label"
             >{{ _('Username Pico') }} <span class="req">*</span></label
@@ -751,8 +762,6 @@ Manajer') }}{% endblock %} {% block content %}
             {{ _('Pastikan username sesuai dengan akun platform Pico.') }}
           </p>
         </div>
-
-        <!-- Editable -->
         <div class="form-group">
           <label class="form-label">{{ _('Nama Panggilan') }}</label>
           <input
@@ -857,9 +866,7 @@ Manajer') }}{% endblock %} {% block content %}
 
     <!-- ── TAB: REKENING ─────────────────────────────────────── -->
     <div class="det-tab-panel" id="tab-rekening" hidden>
-      <div id="bank-list-wrap">
-        <!-- diisi oleh JS -->
-      </div>
+      <div id="bank-list-wrap"></div>
       <div class="det-info-banner" id="bank-empty-banner" hidden>
         <svg
           width="15"
@@ -882,7 +889,6 @@ Manajer') }}{% endblock %} {% block content %}
       </p>
     </div>
   </div>
-  <!-- /.modal-box -->
 </div>
 
 <!-- ══════════════════════════════════════════════════════════════
@@ -1040,851 +1046,29 @@ Manajer') }}{% endblock %} {% block content %}
   </div>
 </div>
 
-<!-- ══════════════════════════════════════════════════════════════
-     STYLES TAMBAHAN (scoped, tidak mengubah global)
-══════════════════════════════════════════════════════════════ -->
-<style>
-  /* Pico badge di tabel */
-  .pico-badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: var(--radius-xs);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
-  .pico-badge-active {
-    background: var(--brand-light);
-    color: var(--brand-dark);
-  }
-  .pico-badge-inactive {
-    background: var(--border);
-    color: var(--text-muted);
-  }
-  .pico-badge-resigned {
-    background: var(--danger-bg);
-    color: var(--danger);
-  }
-  .td-faint {
-    color: var(--text-faint);
-  }
-
-  /* Tombol detail */
-  .btn-detail {
-    color: var(--brand);
-    border-color: var(--brand-light);
-    background: var(--brand-xlight);
-  }
-  .btn-detail:hover {
-    background: var(--brand-light);
-  }
-
-  /* Modal box ukuran besar */
-  .modal-box-lg {
-    max-width: 700px;
-  }
-  .modal-box-detail {
-    max-width: 680px;
-  }
-
-  /* Detail header */
-  .detail-header-left {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-  }
-  .detail-avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--brand-light);
-    color: var(--brand-dark);
-    font-weight: 700;
-    font-size: 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    letter-spacing: 0.02em;
-  }
-  .det-sub {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-  }
-
-  /* Tab nav */
-  .detail-tabs {
-    display: flex;
-    gap: 0;
-    border-bottom: 1.5px solid var(--border);
-    padding: 0 1.5rem;
-    background: var(--bg-card);
-  }
-  .det-tab {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0.7rem 1rem;
-    border: none;
-    background: none;
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: var(--text-muted);
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1.5px;
-    transition: color var(--transition);
-  }
-  .det-tab:hover {
-    color: var(--text-primary);
-  }
-  .det-tab.active {
-    color: var(--brand);
-    border-bottom-color: var(--brand);
-    font-weight: 600;
-  }
-
-  /* Tab panels */
-  .det-tab-panel {
-    padding: 1.25rem 1.5rem 0.5rem;
-  }
-
-  /* Loading skeleton */
-  .det-loading {
-    padding: 1.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  /* Pastikan attribute [hidden] benar-benar menyembunyikan elemen,
-     meskipun class CSS mendefinisikan display: flex/block */
-  .det-loading[hidden],
-  .det-tab-panel[hidden] {
-    display: none !important;
-  }
-  .skel-line {
-    height: 14px;
-    border-radius: 6px;
-    background: linear-gradient(
-      90deg,
-      var(--border) 25%,
-      var(--border-light) 50%,
-      var(--border) 75%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.4s infinite;
-  }
-  .skel-w40 {
-    width: 40%;
-  }
-  .skel-w50 {
-    width: 55%;
-  }
-  .skel-w60 {
-    width: 65%;
-  }
-  .skel-w80 {
-    width: 80%;
-  }
-  @keyframes shimmer {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
-  }
-
-  /* Form section */
-  .form-section-title {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    margin-bottom: 0.75rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .form-section-badge {
-    font-size: 0.68rem;
-    background: var(--border);
-    color: var(--text-muted);
-    padding: 1px 6px;
-    border-radius: 99px;
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  .form-section-divider {
-    border: none;
-    border-top: 1px solid var(--border-light);
-    margin: 1rem 0 1.1rem;
-  }
-
-  /* Read-only field */
-  .form-label-ro {
-    color: var(--text-faint);
-    font-size: 0.72rem;
-  }
-  .form-ro-val {
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-    padding: 0.4rem 0;
-    word-break: break-all;
-  }
-
-  /* Form hint */
-  .form-hint {
-    font-size: 0.72rem;
-    color: var(--text-faint);
-    margin-top: 3px;
-  }
-
-  /* Textarea */
-  .form-textarea {
-    resize: vertical;
-    min-height: 56px;
-  }
-
-  /* Det form actions */
-  .det-form-actions {
-    display: flex;
-    justify-content: flex-end;
-    padding: 1rem 0 0.25rem;
-    border-top: 1px solid var(--border-light);
-    margin-top: 0.5rem;
-  }
-
-  /* Info banner */
-  .det-info-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    background: var(--brand-xlight);
-    border: 1px solid var(--brand-light);
-    border-radius: var(--radius-xs);
-    padding: 0.65rem 0.9rem;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    margin-bottom: 1rem;
-  }
-  .det-info-banner-warn {
-    background: var(--warning-bg);
-    border-color: #f0e0b0;
-    color: var(--warning);
-  }
-
-  /* Rekening list */
-  .bank-item {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    margin-bottom: 0.6rem;
-    background: var(--bg-card);
-  }
-  .bank-item-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    background: var(--brand-light);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .bank-item-body {
-    flex: 1;
-    min-width: 0;
-  }
-  .bank-item-name {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-  .bank-item-sub {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    margin-top: 1px;
-  }
-  .bank-item-badges {
-    display: flex;
-    gap: 5px;
-    margin-top: 4px;
-    flex-wrap: wrap;
-  }
-  .bank-badge {
-    font-size: 0.66rem;
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 99px;
-  }
-  .bank-badge-primary {
-    background: var(--brand-light);
-    color: var(--brand-dark);
-  }
-  .bank-badge-verified {
-    background: var(--success-bg);
-    color: var(--success);
-  }
-
-  .det-rekening-note {
-    font-size: 0.75rem;
-    color: var(--text-faint);
-    margin-top: 0.75rem;
-    line-height: 1.5;
-  }
-
-  /* Sukses inline toast */
-  .det-toast {
-    position: sticky;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--success-bg);
-    color: var(--success);
-    border-top: 1px solid #b5e3ca;
-    font-size: 0.8rem;
-    font-weight: 500;
-    padding: 0.6rem 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    animation: slideUp 0.2s ease;
-    z-index: 10;
-  }
-  @keyframes slideUp {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-</style>
-
-<!-- ══════════════════════════════════════════════════════════════
-     SCRIPT
-══════════════════════════════════════════════════════════════ -->
+{% endblock %} {% block scripts %} {# — i18n strings dan CSRF untuk JS eksternal
+— #}
 <script>
-  const CSRF = "{{ csrf_token() }}";
-  const EMP_I18N = {
-    activeLabel: "{{ _('Aktif') }}",
-    inactiveLabel: "{{ _('Nonaktif') }}",
-    errRequired: "{{ _('Nama, email, password, dan kantor wajib diisi.') }}",
-    errMinPass: "{{ _('Password minimal 6 karakter.') }}",
-    errNameEmpty: "{{ _('Nama tidak boleh kosong.') }}",
-    errEmailEmpty: "{{ _('Email tidak boleh kosong.') }}",
-    errSave: "{{ _('Gagal menyimpan.') }}",
-    errConn: "{{ _('Koneksi bermasalah.') }}",
-    resetOk: "{{ _('Password berhasil direset.') }}",
-    savedOk: "{{ _('Perubahan berhasil disimpan.') }}",
-    picoCreated: "{{ _('Akun Pico berhasil dibuat.') }}",
+  window.EMP_CONFIG = {
+    csrf: "{{ csrf_token() }}",
+    i18n: {
+      activeLabel: "{{ _('Aktif') }}",
+      inactiveLabel: "{{ _('Nonaktif') }}",
+      errRequired: "{{ _('Nama, email, password, dan kantor wajib diisi.') }}",
+      errMinPass: "{{ _('Password minimal 6 karakter.') }}",
+      errNameEmpty: "{{ _('Nama tidak boleh kosong.') }}",
+      errEmailEmpty: "{{ _('Email tidak boleh kosong.') }}",
+      errSave: "{{ _('Gagal menyimpan.') }}",
+      errConn: "{{ _('Koneksi bermasalah.') }}",
+      resetOk: "{{ _('Password berhasil direset.') }}",
+      savedOk: "{{ _('Perubahan berhasil disimpan.') }}",
+      picoCreated: "{{ _('Akun Pico berhasil dibuat.') }}",
+      primaryLabel: "{{ _('Utama') }}",
+      verifiedLabel: "{{ _('Terverifikasi') }}",
+      savePicoLabel: "{{ _('Simpan Perubahan') }}",
+      createPicoLabel: "{{ _('Buat Akun Pico') }}",
+    },
   };
-
-  // ── State global modal detail ───────────────────────────────────────────────
-  let detUserId = null;
-  let detHasPico = false; // apakah sudah ada pico_account
-
-  // ── Modal helpers ───────────────────────────────────────────────────────────
-  function openModal(id) {
-    document.getElementById(id).classList.add("open");
-    document.body.style.overflow = "hidden";
-  }
-  function closeModal(id) {
-    document.getElementById(id).classList.remove("open");
-    document.body.style.overflow = "";
-    const err = document.querySelector("#" + id + " .form-error");
-    if (err) {
-      err.textContent = "";
-      err.hidden = true;
-    }
-    // hapus toast
-    document
-      .querySelectorAll("#" + id + " .det-toast")
-      .forEach((t) => t.remove());
-  }
-
-  document.querySelectorAll(".modal-overlay").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      if (e.target === el) closeModal(el.id);
-    });
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape")
-      document
-        .querySelectorAll(".modal-overlay.open")
-        .forEach((el) => closeModal(el.id));
-  });
-
-  // ── Toggle password ─────────────────────────────────────────────────────────
-  function togglePw(inputId, btn) {
-    const inp = document.getElementById(inputId);
-    const isText = inp.type === "text";
-    inp.type = isText ? "password" : "text";
-    btn.querySelector(".icon-eye").style.opacity = isText ? "1" : "0.4";
-  }
-
-  // ── Loading helpers ─────────────────────────────────────────────────────────
-  function setLoading(btnId, loading) {
-    const btn = document.getElementById(btnId);
-    if (!btn) return;
-    btn.disabled = loading;
-    btn.querySelector(".btn-label").hidden = loading;
-    btn.querySelector(".btn-spinner").hidden = !loading;
-  }
-  function showError(elId, msg) {
-    const el = document.getElementById(elId);
-    el.textContent = msg;
-    el.hidden = false;
-  }
-  function hideError(elId) {
-    const el = document.getElementById(elId);
-    if (el) {
-      el.textContent = "";
-      el.hidden = true;
-    }
-  }
-
-  // ── Tab switching ───────────────────────────────────────────────────────────
-  function switchTab(btn, tabId) {
-    // Jangan switch jika data masih loading
-    if (!document.getElementById("det-loading").hidden) return;
-    document
-      .querySelectorAll(".det-tab")
-      .forEach((t) => t.classList.remove("active"));
-    btn.classList.add("active");
-    document
-      .querySelectorAll(".det-tab-panel")
-      .forEach((p) => (p.hidden = true));
-    document.getElementById(tabId).hidden = false;
-  }
-
-  // ── Toast sukses di dalam modal ─────────────────────────────────────────────
-  function showToast(msg) {
-    // hapus toast lama
-    document.querySelectorAll(".det-toast").forEach((t) => t.remove());
-    const box = document.querySelector("#modal-detail .modal-box");
-    const toast = document.createElement("div");
-    toast.className = "det-toast";
-    toast.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg> ${msg}`;
-    box.appendChild(toast);
-    setTimeout(() => toast.remove(), 3500);
-  }
-
-  // ── det-active toggle label ─────────────────────────────────────────────────
-  document.getElementById("det-active").addEventListener("change", function () {
-    document.getElementById("det-toggle-text").textContent = this.checked
-      ? EMP_I18N.activeLabel
-      : EMP_I18N.inactiveLabel;
-  });
-
-  // ── OPEN DETAIL ─────────────────────────────────────────────────────────────
-  function openDetail(userId) {
-    detUserId = userId;
-    detHasPico = false;
-
-    // Reset UI
-    document.getElementById("det-loading").hidden = false;
-    document
-      .querySelectorAll(".det-tab-panel")
-      .forEach((p) => (p.hidden = true));
-    // Defensive: querySelectorAll agar tidak null saat modal pertama dibuka
-    document
-      .querySelectorAll(".det-tab")
-      .forEach((t) => t.classList.remove("active"));
-    const firstTab = document.querySelector(".det-tab[data-tab='tab-akun']");
-    if (firstTab) firstTab.classList.add("active");
-
-    // Reset header
-    document.getElementById("det-avatar-text").textContent = "--";
-    document.querySelector("#modal-detail-title").textContent = "…";
-    document.getElementById("det-email-sub").textContent = "";
-
-    openModal("modal-detail");
-
-    fetch("/manager/employees/" + userId + "/detail")
-      .then((r) => {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      })
-      .then((data) => {
-        // Selalu sembunyikan skeleton sebelum proses data
-        document.getElementById("det-loading").hidden = true;
-        document.getElementById("tab-akun").hidden = false;
-
-        try {
-          const u = data.user;
-          const pa = data.pico_account;
-          const ba = data.bank_accounts;
-
-          // ── Header
-          const initials = u.full_name
-            .trim()
-            .split(/\s+/)
-            .map((w) => w[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase();
-          document.getElementById("det-avatar-text").textContent = initials;
-          document.querySelector("#modal-detail-title").textContent =
-            u.full_name;
-          document.getElementById("det-email-sub").textContent = u.email;
-
-          // ── Tab Akun: read-only
-          document.getElementById("det-user-id").textContent = u.id;
-          document.getElementById("det-last-login").textContent =
-            u.last_login_at || "—";
-          document.getElementById("det-created-at").textContent =
-            u.created_at || "—";
-          document.getElementById("det-office").textContent = u.primary_office
-            ? u.primary_office.name
-            : "—";
-          // editable
-          document.getElementById("det-full-name").value = u.full_name;
-          document.getElementById("det-email").value = u.email;
-          document.getElementById("det-emp-code").value = u.employee_code || "";
-          document.getElementById("det-dept").value = u.department || "";
-          document.getElementById("det-phone").value = u.phone || "";
-          const cb = document.getElementById("det-active");
-          cb.checked = u.is_active;
-          document.getElementById("det-toggle-text").textContent = u.is_active
-            ? EMP_I18N.activeLabel
-            : EMP_I18N.inactiveLabel;
-
-          // ── Tab Pico
-          _fillPicoTab(pa);
-
-          // ── Tab Rekening
-          _fillRekeningTab(ba);
-        } catch (e) {
-          console.error("[openDetail] JS error saat mengisi form:", e);
-          document.getElementById("det-loading").hidden = true;
-          document.getElementById("tab-akun").hidden = false;
-          showError("det-akun-error", EMP_I18N.errConn);
-        }
-      })
-      .catch((err) => {
-        console.error("[openDetail] Fetch error:", err);
-        document.getElementById("det-loading").hidden = true;
-        document.getElementById("tab-akun").hidden = false;
-        showError("det-akun-error", EMP_I18N.errConn);
-      });
-  }
-
-  function _fillPicoTab(pa) {
-    if (pa) {
-      detHasPico = true;
-      document.getElementById("pico-empty-banner").hidden = true;
-      document.getElementById("det-pico-id").textContent = pa.id;
-      document.getElementById("det-pico-device").textContent =
-        pa.current_pico || "—";
-
-      // Username: tetap bisa diubah
-      document.getElementById("det-pico-username").value = pa.pico_username;
-      document.getElementById("pico-username-hint").hidden = false;
-      document.getElementById("btn-pico-label").textContent =
-        "{{ _('Simpan Perubahan') }}";
-
-      document.getElementById("det-pico-callname").value = pa.call_name || "";
-      document.getElementById("det-pico-gender").value = pa.gender || "";
-      document.getElementById("det-pico-height").value = pa.height_cm || "";
-      document.getElementById("det-pico-arm").value = pa.arm_length_cm || "";
-      document.getElementById("det-pico-leg").value = pa.leg_length_cm || "";
-      document.getElementById("det-pico-status").value = pa.status;
-      document.getElementById("det-pico-notes").value = pa.notes || "";
-    } else {
-      detHasPico = false;
-      document.getElementById("pico-empty-banner").hidden = false;
-      document.getElementById("det-pico-id").textContent = "—";
-      document.getElementById("det-pico-device").textContent = "—";
-
-      document.getElementById("det-pico-username").value = "";
-      document.getElementById("pico-username-hint").hidden = true;
-      document.getElementById("btn-pico-label").textContent =
-        "{{ _('Buat Akun Pico') }}";
-
-      [
-        "det-pico-callname",
-        "det-pico-height",
-        "det-pico-arm",
-        "det-pico-leg",
-        "det-pico-notes",
-      ].forEach((id) => {
-        document.getElementById(id).value = "";
-      });
-      document.getElementById("det-pico-gender").value = "";
-      document.getElementById("det-pico-status").value = "active";
-    }
-  }
-
-  function _fillRekeningTab(accounts) {
-    const wrap = document.getElementById("bank-list-wrap");
-    const empty = document.getElementById("bank-empty-banner");
-    wrap.innerHTML = "";
-
-    if (!accounts || accounts.length === 0) {
-      empty.hidden = false;
-      return;
-    }
-    empty.hidden = true;
-
-    const typeIcons = {
-      bank: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
-      default: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>`,
-    };
-
-    accounts.forEach((ba) => {
-      const icon = typeIcons[ba.account_type] || typeIcons.default;
-      const badges = [];
-      if (ba.is_primary)
-        badges.push(
-          `<span class="bank-badge bank-badge-primary">{{ _('Utama') }}</span>`,
-        );
-      if (ba.is_verified)
-        badges.push(
-          `<span class="bank-badge bank-badge-verified">{{ _('Terverifikasi') }}</span>`,
-        );
-
-      wrap.innerHTML += `
-      <div class="bank-item">
-        <div class="bank-item-icon" style="color:var(--brand)">${icon}</div>
-        <div class="bank-item-body">
-          <div class="bank-item-name">${ba.account_name}
-            ${ba.bank_name ? `<span style="font-weight:400;color:var(--text-muted)"> · ${ba.bank_name}</span>` : ""}
-          </div>
-          <div class="bank-item-sub">${ba.type_label} · ${ba.masked_number}</div>
-          ${badges.length ? `<div class="bank-item-badges">${badges.join("")}</div>` : ""}
-        </div>
-      </div>`;
-    });
-  }
-
-  // ── SAVE AKUN ───────────────────────────────────────────────────────────────
-  function saveAkun() {
-    hideError("det-akun-error");
-    const name = document.getElementById("det-full-name").value.trim();
-    const email = document.getElementById("det-email").value.trim();
-    if (!name) {
-      showError("det-akun-error", EMP_I18N.errNameEmpty);
-      return;
-    }
-    if (!email) {
-      showError("det-akun-error", EMP_I18N.errEmailEmpty);
-      return;
-    }
-
-    setLoading("btn-det-akun-save", true);
-    fetch("/manager/employees/" + detUserId, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
-      body: JSON.stringify({
-        full_name: name,
-        email: email,
-        employee_code:
-          document.getElementById("det-emp-code").value.trim() || null,
-        department: document.getElementById("det-dept").value.trim() || null,
-        phone: document.getElementById("det-phone").value.trim() || null,
-        is_active: document.getElementById("det-active").checked,
-      }),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        setLoading("btn-det-akun-save", false);
-        if (d.status === "ok") {
-          showToast(EMP_I18N.savedOk);
-          // Update header
-          document.querySelector("#modal-detail-title").textContent = name;
-          document.getElementById("det-email-sub").textContent = email;
-          const initials = name
-            .trim()
-            .split(/\s+/)
-            .map((w) => w[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase();
-          document.getElementById("det-avatar-text").textContent = initials;
-        } else {
-          showError("det-akun-error", d.message || EMP_I18N.errSave);
-        }
-      })
-      .catch(() => {
-        setLoading("btn-det-akun-save", false);
-        showError("det-akun-error", EMP_I18N.errConn);
-      });
-  }
-
-  // ── SAVE PICO ───────────────────────────────────────────────────────────────
-  function savePico() {
-    hideError("det-pico-error");
-
-    const un = document.getElementById("det-pico-username").value.trim();
-    if (!un) {
-      showError("det-pico-error", "{{ _('Username Pico wajib diisi.') }}");
-      return;
-    }
-
-    const payload = {
-      pico_username: un,
-      call_name:
-        document.getElementById("det-pico-callname").value.trim() || null,
-      gender: document.getElementById("det-pico-gender").value || null,
-      height_cm: document.getElementById("det-pico-height").value || null,
-      arm_length_cm: document.getElementById("det-pico-arm").value || null,
-      leg_length_cm: document.getElementById("det-pico-leg").value || null,
-      status: document.getElementById("det-pico-status").value,
-      notes: document.getElementById("det-pico-notes").value.trim() || null,
-    };
-
-    setLoading("btn-det-pico-save", true);
-    fetch("/manager/employees/" + detUserId + "/pico", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
-      body: JSON.stringify(payload),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        setLoading("btn-det-pico-save", false);
-        if (d.status === "ok") {
-          showToast(detHasPico ? EMP_I18N.savedOk : EMP_I18N.picoCreated);
-          if (!detHasPico) {
-            detHasPico = true;
-            document.getElementById("pico-empty-banner").hidden = true;
-            document.getElementById("pico-username-hint").hidden = false;
-            document.getElementById("btn-pico-label").textContent =
-              "{{ _('Simpan Perubahan') }}";
-          }
-        } else {
-          showError("det-pico-error", d.message || EMP_I18N.errSave);
-        }
-      })
-      .catch(() => {
-        setLoading("btn-det-pico-save", false);
-        showError("det-pico-error", EMP_I18N.errConn);
-      });
-  }
-
-  // ── TAMBAH KARYAWAN ─────────────────────────────────────────────────────────
-  function submitAdd() {
-    const name = document.getElementById("add-name").value.trim();
-    const email = document.getElementById("add-email").value.trim();
-    const pass = document.getElementById("add-password").value;
-    const dept = document.getElementById("add-dept").value.trim();
-    const phone = document.getElementById("add-phone").value.trim();
-    const office = document.getElementById("add-office").value;
-    if (!name || !email || !pass || !office) {
-      showError("add-error", EMP_I18N.errRequired);
-      return;
-    }
-    if (pass.length < 6) {
-      showError("add-error", EMP_I18N.errMinPass);
-      return;
-    }
-
-    const picoUsername = document
-      .getElementById("add-pico-username")
-      .value.trim();
-    const body = {
-      full_name: name,
-      email,
-      password: pass,
-      department: dept || null,
-      phone: phone || null,
-      office_id: office,
-    };
-    if (picoUsername) {
-      body.pico_username = picoUsername;
-      body.pico_call_name =
-        document.getElementById("add-pico-callname").value.trim() || null;
-      body.pico_gender =
-        document.getElementById("add-pico-gender").value || null;
-      body.pico_height_cm =
-        document.getElementById("add-pico-height").value || null;
-      body.pico_arm_length_cm =
-        document.getElementById("add-pico-arm").value || null;
-      body.pico_leg_length_cm =
-        document.getElementById("add-pico-leg").value || null;
-    }
-
-    setLoading("btn-add-submit", true);
-    fetch("/manager/employees", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
-      body: JSON.stringify(body),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        setLoading("btn-add-submit", false);
-        if (d.status === "ok") location.reload();
-        else showError("add-error", d.message || EMP_I18N.errSave);
-      })
-      .catch(() => {
-        setLoading("btn-add-submit", false);
-        showError("add-error", EMP_I18N.errConn);
-      });
-  }
-
-  // ── RESET PASSWORD ──────────────────────────────────────────────────────────
-  function openReset(id, name) {
-    document.getElementById("reset-id").value = id;
-    document.getElementById("reset-name").textContent = name;
-    document.getElementById("reset-password").value = "";
-    openModal("modal-reset");
-  }
-  function submitReset() {
-    const id = document.getElementById("reset-id").value;
-    const pw = document.getElementById("reset-password").value;
-    if (pw.length < 6) {
-      showError("reset-error", EMP_I18N.errMinPass);
-      return;
-    }
-    setLoading("btn-reset-submit", true);
-    fetch("/manager/employees/" + id + "/reset-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
-      body: JSON.stringify({ new_password: pw }),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        setLoading("btn-reset-submit", false);
-        if (d.status === "ok") {
-          closeModal("modal-reset");
-          alert(EMP_I18N.resetOk);
-        } else showError("reset-error", d.message || EMP_I18N.errSave);
-      })
-      .catch(() => {
-        setLoading("btn-reset-submit", false);
-        showError("reset-error", EMP_I18N.errConn);
-      });
-  }
-
-  // ── NONAKTIFKAN ─────────────────────────────────────────────────────────────
-  function confirmDelete(id, name) {
-    document.getElementById("delete-id").value = id;
-    document.getElementById("delete-name").textContent = name;
-    openModal("modal-delete");
-  }
-  function submitDelete() {
-    const id = document.getElementById("delete-id").value;
-    setLoading("btn-delete-submit", true);
-    fetch("/manager/employees/" + id, {
-      method: "DELETE",
-      headers: { "X-CSRFToken": CSRF },
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        setLoading("btn-delete-submit", false);
-        if (d.status === "ok") location.reload();
-      })
-      .catch(() => setLoading("btn-delete-submit", false));
-  }
-
-  // ── Style read-only field ────────────────────────────────────────────────────
-  // (tidak ada input read-only; semua field di tab Pico bisa diedit)
 </script>
+<script src="{{ url_for('static', filename='js/employees.js') }}"></script>
 {% endblock %}

@@ -371,7 +371,7 @@
     return wrap;
   }
 
-  // ─── VIEW: Harian ───────────────────────────────────────────────────────────
+  // ─── VIEW: Harian (pivot: baris=nama, kolom=tanggal) ───────────────────────
   function renderDailyView() {
     if (filtered.length === 0) {
       showEmpty(true);
@@ -380,24 +380,45 @@
     }
     showEmpty(false);
 
-    var dateSet = {};
+    // Kumpulkan SEMUA tanggal dalam range (dari dateFrom..dateTo), termasuk weekend
+    var dateFrom_val = dateFrom ? dateFrom.value : "";
+    var dateTo_val = dateTo ? dateTo.value : "";
+    var allDates = [];
+
+    if (dateFrom_val && dateTo_val) {
+      // Generate semua tanggal dalam range
+      var cur = new Date(dateFrom_val + "T00:00:00");
+      var end = new Date(dateTo_val + "T00:00:00");
+      while (cur <= end) {
+        allDates.push(cur.toISOString().slice(0, 10));
+        cur.setDate(cur.getDate() + 1);
+      }
+    } else {
+      // Fallback: ambil dari data log
+      var dateSet = {};
+      filtered.forEach(function (emp) {
+        emp.logs.forEach(function (lg) {
+          dateSet[lg.date] = lg.dow;
+        });
+      });
+      allDates = Object.keys(dateSet).sort();
+    }
+
+    // Index log per (emp_id, date)
+    var logIndex = {};
     filtered.forEach(function (emp) {
-      var logs = filterSt
-        ? emp.logs.filter(function (l) {
-            return l.status === filterSt;
-          })
-        : emp.logs;
-      logs.forEach(function (lg) {
-        dateSet[lg.date] = lg.dow;
+      emp.logs.forEach(function (lg) {
+        logIndex[emp.id + "|" + lg.date] = lg;
       });
     });
-    var allDates = Object.keys(dateSet).sort();
+
     var showTime = true;
 
     var wrap = el("div", { className: "daily-view-wrap" });
+
+    // Toggle jam masuk vs status
     var dHeader = el("div", { className: "daily-view-header" });
     var toggleWrap = el("div", { className: "daily-mode-toggle" });
-
     var btnTime = el("button", {
       type: "button",
       className: "dmt-btn dmt-active",
@@ -406,7 +427,6 @@
     btnTime.innerHTML =
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> ' +
       (I18N.rptColCheckIn || "Jam Masuk");
-
     var btnStatus = el("button", {
       type: "button",
       className: "dmt-btn",
@@ -415,68 +435,76 @@
     btnStatus.innerHTML =
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> ' +
       (I18N.rptColStatus || "Status");
-
     toggleWrap.appendChild(btnTime);
     toggleWrap.appendChild(btnStatus);
     dHeader.appendChild(toggleWrap);
     wrap.appendChild(dHeader);
 
-    // Tampilkan SEMUA karyawan sekaligus — kolom bisa di-scroll ke samping
-    var empSlice = filtered;
-
     var tableWrap = el("div", { className: "daily-table-wrap" });
-    var table = el("table", { className: "daily-table" });
+    var table = el("table", {
+      className: "daily-table daily-table-transposed",
+    });
+
+    // Header row: kolom pertama = "Nama", lalu setiap tanggal
     var thead = el("thead");
     var htr = el("tr");
-    var thDate = el("th", { className: "dt-th-fixed", scope: "col" });
-    thDate.textContent = I18N.rptColDate || "Tanggal";
-    htr.appendChild(thDate);
-    var thDay = el("th", { className: "dt-th-day", scope: "col" });
-    thDay.textContent = I18N.rptColDay || "Hari";
-    htr.appendChild(thDay);
-    empSlice.forEach(function (emp) {
-      var th = el("th", { className: "dt-th-emp", scope: "col" });
-      var nameDiv = el("div", { className: "dt-emp-name" });
-      nameDiv.textContent = emp.name;
-      var deptDiv = el("div", { className: "dt-emp-dept" });
-      deptDiv.textContent = emp.dept;
-      th.appendChild(nameDiv);
-      th.appendChild(deptDiv);
+    var thName = el("th", { className: "dt-th-fixed", scope: "col" });
+    thName.textContent = I18N.rptColDate ? "Nama" : "Nama";
+    htr.appendChild(thName);
+
+    allDates.forEach(function (dateStr) {
+      var d = new Date(dateStr + "T00:00:00");
+      var dow = (d.getDay() + 6) % 7; // Senin=0..Minggu=6
+      var isWkend = dow >= 5;
+      var th = el("th", {
+        className: "dt-th-emp" + (isWkend ? " dt-th-weekend" : ""),
+        scope: "col",
+      });
+      var dateNum = el("div", { className: "dt-date-num" });
+      dateNum.textContent =
+        zeroPad(d.getDate()) + "/" + zeroPad(d.getMonth() + 1);
+      var dayName = el("div", {
+        className: "dt-date-day" + (isWkend ? " dt-wkend-lbl" : ""),
+      });
+      dayName.textContent = DAY_FULL[dow] ? DAY_FULL[dow].slice(0, 3) : "";
+      th.appendChild(dateNum);
+      th.appendChild(dayName);
       htr.appendChild(th);
     });
     thead.appendChild(htr);
     table.appendChild(thead);
 
+    // Body: setiap baris = satu karyawan
     var tbody = el("tbody");
-    allDates.forEach(function (dateStr) {
-      var dow = dateSet[dateStr];
-      var isWeekend = dow >= 5;
-      var tr = el("tr", { className: isWeekend ? "dt-row-weekend" : "" });
-      var d = new Date(dateStr + "T00:00:00");
-      var dateTd = el("td", { className: "dt-td-date" });
-      dateTd.textContent =
-        zeroPad(d.getDate()) +
-        "/" +
-        zeroPad(d.getMonth() + 1) +
-        "/" +
-        d.getFullYear();
-      tr.appendChild(dateTd);
-      var dayTd = el("td", { className: "dt-td-day" });
-      dayTd.textContent = DAY_FULL[dow] || "";
-      tr.appendChild(dayTd);
-      empSlice.forEach(function (emp) {
-        var tdCell = el("td", { className: "dt-td-emp" });
-        var lg = null;
-        for (var i = 0; i < emp.logs.length; i++) {
-          if (emp.logs[i].date === dateStr) {
-            lg = emp.logs[i];
-            break;
-          }
-        }
+    filtered.forEach(function (emp) {
+      var tr = el("tr");
+      // Kolom nama
+      var nameTd = el("td", { className: "dt-td-date" });
+      var nameDiv = el("div", { className: "dt-emp-name" });
+      nameDiv.textContent = emp.name;
+      var deptDiv = el("div", { className: "dt-emp-dept" });
+      deptDiv.textContent = emp.dept;
+      nameTd.appendChild(nameDiv);
+      nameTd.appendChild(deptDiv);
+      tr.appendChild(nameTd);
+
+      // Kolom per tanggal
+      allDates.forEach(function (dateStr) {
+        var d = new Date(dateStr + "T00:00:00");
+        var dow = (d.getDay() + 6) % 7;
+        var isWkend = dow >= 5;
+        var tdCell = el("td", {
+          className: "dt-td-emp" + (isWkend ? " dt-td-weekend" : ""),
+        });
+        var lg = logIndex[emp.id + "|" + dateStr] || null;
         if (lg) {
           if (showTime) renderDailyCellTime(tdCell, lg);
           else renderDailyCellStatus(tdCell, lg);
-        } else if (!isWeekend) {
+        } else if (isWkend) {
+          var dot = el("span", { className: "dt-cell-wkend" });
+          dot.textContent = "·";
+          tdCell.appendChild(dot);
+        } else {
           var dash = el("span", { className: "dt-cell-none" });
           dash.textContent = "—";
           tdCell.appendChild(dash);
@@ -485,10 +513,11 @@
       });
       tbody.appendChild(tr);
     });
+
     if (!allDates.length) {
       var noRow = el("tr");
       var noTd = el("td", {
-        colSpan: String(empSlice.length + 2),
+        colSpan: String(allDates.length + 1),
         className: "log-table-empty",
       });
       noTd.textContent = I18N.rptNoData || "Tidak ada data pada periode ini.";
@@ -499,7 +528,6 @@
     tableWrap.appendChild(table);
     wrap.appendChild(tableWrap);
     elRoot.appendChild(wrap);
-    // Daily view: semua karyawan tampil sekaligus, pagination disembunyikan
     if (elPagination) elPagination.hidden = true;
 
     function switchMode(toTime) {
@@ -509,36 +537,32 @@
       btnTime.setAttribute("aria-pressed", toTime ? "true" : "false");
       btnStatus.setAttribute("aria-pressed", toTime ? "false" : "true");
       var cells = table.querySelectorAll("td.dt-td-emp");
-      var rowIndex = 0,
-        colIndex = 0;
+      var empIdx = 0,
+        dateIdx = 0;
       cells.forEach(function (tdCell) {
-        var dateStr2 = allDates[rowIndex];
-        var emp2 = empSlice[colIndex];
         tdCell.innerHTML = "";
-        var lg2 = null;
-        if (emp2 && dateStr2) {
-          for (var i = 0; i < emp2.logs.length; i++) {
-            if (emp2.logs[i].date === dateStr2) {
-              lg2 = emp2.logs[i];
-              break;
-            }
-          }
-        }
+        var emp2 = filtered[empIdx];
+        var dateStr2 = allDates[dateIdx];
+        var lg2 =
+          emp2 && dateStr2 ? logIndex[emp2.id + "|" + dateStr2] || null : null;
+        var d2 = dateStr2 ? new Date(dateStr2 + "T00:00:00") : null;
+        var dow2 = d2 ? (d2.getDay() + 6) % 7 : 0;
         if (lg2) {
           if (toTime) renderDailyCellTime(tdCell, lg2);
           else renderDailyCellStatus(tdCell, lg2);
+        } else if (dow2 >= 5) {
+          var dot2 = el("span", { className: "dt-cell-wkend" });
+          dot2.textContent = "·";
+          tdCell.appendChild(dot2);
         } else {
-          var dow2 = dateSet[dateStr2];
-          if (dow2 < 5) {
-            var dash2 = el("span", { className: "dt-cell-none" });
-            dash2.textContent = "—";
-            tdCell.appendChild(dash2);
-          }
+          var d3 = el("span", { className: "dt-cell-none" });
+          d3.textContent = "—";
+          tdCell.appendChild(d3);
         }
-        colIndex++;
-        if (colIndex >= empSlice.length) {
-          colIndex = 0;
-          rowIndex++;
+        dateIdx++;
+        if (dateIdx >= allDates.length) {
+          dateIdx = 0;
+          empIdx++;
         }
       });
     }
@@ -750,6 +774,7 @@
     );
   }
 
+  // ─── Download CSV helper ─────────────────────────────────────────────────────
   function downloadCSV(rows, filename) {
     var csv = rows
       .map(function (r) {
@@ -773,40 +798,48 @@
 
   // ─── Quick-range pills ──────────────────────────────────────────────────────
   function toISO(dt) {
-    return dt.toISOString().slice(0, 10);
+    // JANGAN gunakan toISOString() — itu UTC dan bisa mundur 1 hari di WIB (UTC+7)
+    var y = dt.getFullYear();
+    var m = String(dt.getMonth() + 1).padStart(2, "0");
+    var d = String(dt.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
   }
 
   function calcRange(range) {
-    var t = new Date(),
-      y = t.getFullYear(),
-      m = t.getMonth();
-    var dow = (t.getDay() + 6) % 7;
+    // Gunakan tanggal lokal Indonesia (hindari timezone offset)
+    var now = new Date();
+    var y = now.getFullYear(),
+      mo = now.getMonth(),
+      d = now.getDate();
+    // Hari dalam minggu: Senin=0 ... Minggu=6
+    var dow = (now.getDay() + 6) % 7; // JS getDay: 0=Sun → kita jadikan Senin=0
+
     var from, to;
     switch (range) {
       case "thisweek":
-        from = new Date(t);
-        from.setDate(t.getDate() - dow);
-        to = new Date(from);
-        to.setDate(from.getDate() + 6);
+        // Senin minggu ini sampai Minggu minggu ini
+        from = new Date(y, mo, d - dow);
+        to = new Date(y, mo, d - dow + 6);
         break;
       case "lastweek":
-        from = new Date(t);
-        from.setDate(t.getDate() - dow - 7);
-        to = new Date(from);
-        to.setDate(from.getDate() + 6);
+        // Senin minggu lalu sampai Minggu minggu lalu
+        from = new Date(y, mo, d - dow - 7);
+        to = new Date(y, mo, d - dow - 1);
         break;
       case "thismonth":
-        from = new Date(y, m, 1);
-        to = new Date(y, m + 1, 0);
+        // 1 bulan ini sampai hari terakhir bulan ini
+        from = new Date(y, mo, 1);
+        to = new Date(y, mo + 1, 0);
         break;
       case "lastmonth":
-        from = new Date(y, m - 1, 1);
-        to = new Date(y, m, 0);
+        // 1 bulan lalu sampai hari terakhir bulan lalu
+        from = new Date(y, mo - 1, 1);
+        to = new Date(y, mo, 0);
         break;
       default:
         return null;
     }
-    return { from, to };
+    return { from: from, to: to };
   }
 
   // ─── DOM helpers ────────────────────────────────────────────────────────────
@@ -953,6 +986,16 @@
       dateFrom.value = toISO(r.from);
       dateTo.value = toISO(r.to);
       dateTo.min = dateFrom.value;
+      // Update hidden month input agar konsisten dengan range yang dipilih
+      var monthInput = document.querySelector('input[name="month"]');
+      if (monthInput) {
+        var y = r.from.getFullYear();
+        var m = String(r.from.getMonth() + 1).padStart(2, "0");
+        monthInput.value = y + "-" + m;
+      }
+      // Auto-submit form agar halaman reload dengan range baru
+      var form = dateFrom.closest("form");
+      if (form) form.submit();
     });
   });
   if (dateFrom) {
@@ -965,4 +1008,64 @@
 
   if (window.requestIdleCallback) requestIdleCallback(loadData);
   else setTimeout(loadData, 0);
+
+  // ─── Rekap Kehadiran: search + CSV export ───────────────────────────────────
+  (function initRekap() {
+    var elRekapSearch = document.getElementById("rekap-search");
+    var elRekapExport = document.getElementById("btn-rekap-export-csv");
+    var rekapRows = document.querySelectorAll(".rekap-tr[data-rekap-name]");
+
+    function filterRekap() {
+      var q = elRekapSearch ? elRekapSearch.value.toLowerCase().trim() : "";
+      rekapRows.forEach(function (tr) {
+        var name = (tr.dataset.rekapName || "").toLowerCase();
+        var dept = (tr.dataset.rekapDept || "").toLowerCase();
+        var match = !q || name.includes(q) || dept.includes(q);
+        tr.style.display = match ? "" : "none";
+      });
+      var tfoot = document.querySelector(".rekap-table tfoot");
+      if (tfoot) tfoot.style.display = q ? "none" : "";
+    }
+
+    if (elRekapSearch) {
+      elRekapSearch.addEventListener("input", filterRekap);
+    }
+
+    if (elRekapExport) {
+      elRekapExport.addEventListener("click", function () {
+        var headers = [
+          "Nama",
+          "Departemen",
+          "Hadir",
+          "Terlambat",
+          "Sakit",
+          "Izin",
+          "Alpha",
+          "%",
+        ];
+        var csvRows = [headers];
+        rekapRows.forEach(function (tr) {
+          if (tr.style.display === "none") return;
+          var cells = tr.querySelectorAll("td");
+          if (cells.length < 7) return;
+          var name = tr.dataset.rekapName || "";
+          var dept = tr.dataset.rekapDept || "";
+          var hadir = cells[1] ? cells[1].textContent.trim() : "";
+          var terlambat = cells[2] ? cells[2].textContent.trim() : "";
+          var sakit = cells[3] ? cells[3].textContent.trim() : "";
+          var izin = cells[4] ? cells[4].textContent.trim() : "";
+          var alpha = cells[5] ? cells[5].textContent.trim() : "";
+          var pctEl = cells[6]
+            ? cells[6].querySelector(".rekap-pct-val")
+            : null;
+          var pct = pctEl ? pctEl.textContent.trim() : "";
+          csvRows.push([name, dept, hadir, terlambat, sakit, izin, alpha, pct]);
+        });
+        downloadCSV(
+          csvRows,
+          "rekap_kehadiran_" + new Date().toISOString().slice(0, 10) + ".csv",
+        );
+      });
+    }
+  })();
 })();

@@ -21,6 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
   _activeOffice =
     document.getElementById("shift-page-root")?.dataset.filterOffice || "";
 
+  _renderStatCards();
   updateStats(_activeOffice);
   updateVisibleCount();
 
@@ -105,29 +106,112 @@ function updateVisibleCount() {
   if (el) el.textContent = visible + " karyawan";
 }
 
-// ─── Stats cards ──────────────────────────────────────────────────────────
+// ─── Stats cards ──────────────────────────────────────────────
+
+/**
+ * Kumpulkan semua shift unik dari SHIFTS_BY_OFFICE.
+ * Return: [{shift_type, type_label, color_hex, time_range}]
+ * Urutan: sesuai urutan kemunculan di data (sudah diurutkan server).
+ */
+function _allUniqueShifts() {
+  const seen = new Map(); // shift_type -> object
+  Object.values(SHIFTS_BY_OFFICE).forEach((od) => {
+    od.shifts.forEach((s) => {
+      if (!seen.has(s.type)) {
+        seen.set(s.type, {
+          shift_type: s.type,
+          type_label: s.type_label,
+          color_hex: s.color_hex || "#64748b",
+          time_range: s.time_range || "",
+        });
+      }
+    });
+  });
+  return Array.from(seen.values());
+}
+
+/**
+ * Render kartu stat ke #stat-row.
+ * Dipanggil sekali saat DOMContentLoaded; updateStats() hanya update angkanya.
+ */
+function _renderStatCards() {
+  const grid = document.getElementById("stat-row");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  const shifts = _allUniqueShifts();
+
+  // Kartu per shift_type
+  shifts.forEach((s) => {
+    // Warna teks: versi lebih gelap dari color_hex (90% opacity bg, teks pakai hex langsung)
+    const card = document.createElement("div");
+    card.className = "ss-stat-card";
+    card.dataset.shiftType = s.shift_type;
+
+    // Badge bg = hex + 18 opacity, teks = hex
+    const hexToRgb = (hex) => {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `${r},${g},${b}`;
+    };
+    const rgb = hexToRgb(s.color_hex);
+
+    card.innerHTML = `
+      <div class="ss-stat-card-strip" style="background:${s.color_hex}"></div>
+      <span class="ss-stat-num" id="cnt-${s.shift_type}" style="color:${s.color_hex}">0</span>
+      <span class="ss-stat-label">${s.type_label}</span>
+      <span class="ss-stat-time">${s.time_range}</span>
+    `;
+    grid.appendChild(card);
+  });
+
+  // Kartu "Belum di-assign" selalu di akhir
+  const unCard = document.createElement("div");
+  unCard.className = "ss-stat-card ss-stat-card--unassigned";
+  unCard.id = "stat-card-unassigned";
+  unCard.innerHTML = `
+    <div class="ss-stat-card-strip" style="background:#d1d5db"></div>
+    <span class="ss-stat-num" id="cnt-unassigned">0</span>
+    <span class="ss-stat-label">Belum di-assign</span>
+    <span class="ss-stat-time">&nbsp;</span>
+  `;
+  grid.appendChild(unCard);
+}
+
+/**
+ * Hitung jumlah karyawan per shift_type lalu update angka di kartu.
+ * Dipanggil setiap kali filter kantor berubah.
+ */
 function updateStats(officeId) {
   const filtered = officeId
     ? EMP_DATA.filter((e) => e.office_id === officeId)
     : EMP_DATA;
 
-  const cnt = { management: 0, shift_1: 0, shift_2: 0, unassigned: 0 };
+  // Mulai dari 0 untuk semua shift yang ada
+  const cnt = {};
+  _allUniqueShifts().forEach((s) => {
+    cnt[s.shift_type] = 0;
+  });
+  let unassigned = 0;
+
   filtered.forEach((e) => {
     if (!e.shift) {
-      cnt.unassigned++;
+      unassigned++;
       return;
     }
     const t = e.shift.type;
-    if (t === "management") cnt.management++;
-    else if (t === "shift_1") cnt.shift_1++;
-    else if (t === "shift_2") cnt.shift_2++;
-    else cnt.unassigned++;
+    if (t in cnt) cnt[t]++;
+    else unassigned++;
   });
 
-  document.getElementById("cnt-management").textContent = cnt.management;
-  document.getElementById("cnt-shift1").textContent = cnt.shift_1;
-  document.getElementById("cnt-shift2").textContent = cnt.shift_2;
-  document.getElementById("cnt-unassigned").textContent = cnt.unassigned;
+  // Update angka di DOM
+  Object.entries(cnt).forEach(([type, n]) => {
+    const el = document.getElementById(`cnt-${type}`);
+    if (el) el.textContent = n;
+  });
+  const unEl = document.getElementById("cnt-unassigned");
+  if (unEl) unEl.textContent = unassigned;
 }
 
 // ─── Modal helpers ─────────────────────────────────────────────────────────

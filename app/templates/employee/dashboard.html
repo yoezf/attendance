@@ -1,5 +1,474 @@
 {% extends "base.html" %} {% block title %}{{ _('Absensi') }} — {{
-current_user.full_name.split()[0] }}{% endblock %} {% block content %}
+current_user.full_name.split()[0] }}{% endblock %} {% block head %}
+<style>
+  /* ── Page Header ─────────────────────────────────────────────────── */
+  .page-header {
+    padding: 20px 24px 16px;
+  }
+  .page-header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 0;
+  }
+  .page-header-sub {
+    font-size: 12px;
+    color: var(--color-text-tertiary, #9ca3af);
+    margin: 0 0 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 500;
+  }
+  .page-header-name {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--color-text-primary, #111827);
+    margin: 0;
+    line-height: 1.2;
+  }
+  .page-header-right {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .page-header-date-day {
+    display: block;
+    font-size: 11px;
+    color: var(--color-text-tertiary, #9ca3af);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+  .page-header-date-full {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-secondary, #374151);
+    white-space: nowrap;
+  }
+
+  /* ── Dashboard Body ─────────────────────────────────────────────── */
+  .dash-body {
+    padding: 16px 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ── GPS Status ─────────────────────────────────────────────────── */
+  .gps-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  .gps-detecting {
+    background: var(--color-background-secondary, #f3f4f6);
+    color: var(--color-text-secondary, #6b7280);
+  }
+  .gps-inside {
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .gps-outside {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+  .gps-error {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .gps-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+    animation: pulse-dot 1.8s ease-in-out infinite;
+  }
+  .gps-inside .gps-status-dot,
+  .gps-outside .gps-status-dot,
+  .gps-error .gps-status-dot {
+    animation: none;
+  }
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+  .gps-accuracy {
+    margin-left: auto;
+    font-size: 11px;
+    opacity: 0.7;
+    font-weight: 400;
+  }
+
+  /* ── Main Grid ──────────────────────────────────────────────────── */
+  .dash-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 700px) {
+    .dash-grid {
+      grid-template-columns: 1fr;
+    }
+    .page-header {
+      padding: 16px 16px 0;
+    }
+    .dash-body {
+      padding: 12px 16px 80px;
+      gap: 12px;
+    }
+  }
+
+  /* ── Status Card ─────────────────────────────────────────────────── */
+  .status-card {
+    background: var(--color-background-primary, #fff);
+    border: 1px solid var(--color-border-primary, #e5e7eb);
+    border-bottom: none;
+    border-radius: 16px 16px 0 0;
+    padding: 20px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .status-card-date {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--color-text-tertiary, #9ca3af);
+    margin: 0;
+  }
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .status-in {
+    background: #22c55e;
+  }
+  .status-done {
+    background: #6366f1;
+  }
+  .status-out {
+    background: #e5e7eb;
+    border: 1.5px solid #d1d5db;
+  }
+  .status-absent {
+    background: #ef4444;
+  }
+  .status-leave {
+    background: #3b82f6;
+  }
+  .status-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-primary, #111827);
+  }
+
+  /* ── Time Summary ─────────────────────────────────────────────────── */
+  .time-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    background: var(--color-background-secondary, #f9fafb);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .time-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .time-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    color: var(--color-text-tertiary, #9ca3af);
+  }
+  .time-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--color-text-tertiary, #cbd5e1);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .time-value.time-set {
+    color: var(--color-text-primary, #111827);
+  }
+  .late-badge {
+    font-size: 10px;
+    font-weight: 700;
+    background: #fef3c7;
+    color: #92400e;
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  /* ── Month Stats ─────────────────────────────────────────────────── */
+  .month-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--color-background-primary, #fff);
+    border: 1px solid var(--color-border-primary, #e5e7eb);
+    border-top: 1px solid #f3f4f6;
+    border-radius: 0 0 16px 16px;
+    overflow: hidden;
+    box-shadow:
+      0 1px 3px rgba(15, 17, 23, 0.05),
+      0 4px 12px rgba(15, 17, 23, 0.04);
+  }
+  .month-stat {
+    padding: 16px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    /* tidak ada border antar item — bersih */
+  }
+  .month-stat-num {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--color-text-primary, #111827);
+    line-height: 1;
+  }
+  .num-warn {
+    color: #f59e0b;
+  }
+  .month-stat-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-secondary, #6b7280);
+    text-align: center;
+  }
+  .month-stat-sub {
+    font-size: 10px;
+    color: var(--color-text-tertiary, #9ca3af);
+  }
+
+  /* ── Check-in Card ───────────────────────────────────────────────── */
+  .checkin-card {
+    background: var(--color-background-primary, #fff);
+    border: 1px solid var(--color-border-primary, #e5e7eb);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ── Shift Info Block ─────────────────────────────────────────────── */
+  .shift-info-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--color-border-primary, #e5e7eb);
+  }
+  .shift-info-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-text-primary, #111827);
+  }
+  .shift-info-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .shift-info-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--color-text-secondary, #6b7280);
+  }
+  .shift-info-row svg {
+    flex-shrink: 0;
+    color: var(--color-text-tertiary, #9ca3af);
+  }
+  .shift-info-val {
+    font-weight: 600;
+    color: var(--color-text-primary, #374151);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Color-coded windows */
+  .window-checkin .shift-info-val {
+    color: #2563eb;
+  }
+  .window-checkout .shift-info-val {
+    color: #16a34a;
+  }
+  .window-checkout-disabled .shift-info-val {
+    color: #9ca3af;
+  }
+
+  /* ── Status Area ──────────────────────────────────────────────────── */
+  .checkin-card-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .checkin-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .checkin-icon-in {
+    background: #dcfce7;
+    color: #16a34a;
+  }
+  .checkin-icon-done {
+    background: #ede9fe;
+    color: #6d28d9;
+  }
+  .checkin-icon-out {
+    background: #f3f4f6;
+    color: #6b7280;
+  }
+  .checkin-icon-early {
+    background: #fef3c7;
+    color: #d97706;
+  }
+  .checkin-icon-closed {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+  .checkin-card-label {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-text-primary, #111827);
+    margin: 0;
+  }
+  .checkin-card-sub {
+    font-size: 12px;
+    color: var(--color-text-secondary, #6b7280);
+    margin: 2px 0 0;
+  }
+
+  /* ── Buttons ──────────────────────────────────────────────────────── */
+  .btn-checkin {
+    width: 100%;
+    padding: 14px 20px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition:
+      opacity 0.15s,
+      transform 0.1s;
+    letter-spacing: 0.01em;
+  }
+  .btn-checkin:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn-checkin-in {
+    background: #2563eb;
+    color: #fff;
+  }
+  .btn-checkin-in:disabled {
+    background: #bfdbfe;
+    color: #93c5fd;
+    cursor: not-allowed;
+  }
+  .btn-checkin-out {
+    background: #16a34a;
+    color: #fff;
+  }
+  .btn-checkin-out:disabled {
+    background: #bbf7d0;
+    color: #6ee7b7;
+    cursor: not-allowed;
+  }
+  /* Checkout too early — tampilkan tapi greyed */
+  .btn-checkin-out-early {
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+  }
+  .btn-checkin-out-early:disabled {
+    background: #f3f4f6;
+    color: #9ca3af;
+  }
+  .btn-checkin-done {
+    background: var(--color-background-secondary, #f3f4f6);
+    color: var(--color-text-tertiary, #9ca3af);
+    cursor: not-allowed;
+  }
+
+  /* ── Checkin Note ─────────────────────────────────────────────────── */
+  .checkin-note {
+    font-size: 12px;
+    color: var(--color-text-tertiary, #9ca3af);
+    text-align: center;
+    margin: 0;
+    min-height: 16px;
+    line-height: 1.4;
+  }
+
+  /* ── Countdown / Waiting info ────────────────────────────────────── */
+  .checkout-waiting-info {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #15803d;
+    font-weight: 500;
+    text-align: center;
+    display: none;
+  }
+  .checkout-waiting-info.visible {
+    display: block;
+  }
+
+  /* ── Notice ──────────────────────────────────────────────────────── */
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .notice-info {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+  }
+</style>
+{% endblock %} {% block content %}
 
 <div class="page-header">
   <div class="page-header-inner">
@@ -17,6 +486,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
 </div>
 
 <div class="dash-body">
+  {# ── GPS Status ── #}
   <div
     class="gps-status gps-detecting"
     id="gps-status"
@@ -29,7 +499,12 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
   </div>
 
   <div class="dash-grid">
-    <div class="dash-col-left">
+    {# ════════════ Kolom Kiri: Status + Stats ════════════ #}
+    <div
+      class="dash-col-left"
+      style="display: flex; flex-direction: column; gap: 0"
+    >
+      {# ── Status Card ── #}
       <div class="status-card">
         <p class="status-card-date">{{ shift_date_label }}</p>
 
@@ -44,11 +519,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           <span class="status-dot status-in"></span>
           <span class="status-label">{{ _('Sedang bekerja') }}</span>
         </div>
-        {% endif %} {# FIX: cek status izin/libur SEBELUM jatuh ke logika
-        past_cutoff. Tanpa ini, log dengan status day_off/sick/etc
-        (check_in_at=None) salah tampil sebagai "batas waktu terlewati". #} {%
-        elif today_log and today_log.status in ['day_off', 'extra_off', 'sick',
-        'remote'] %}
+        {% endif %} {% elif today_log and today_log.status in ['day_off',
+        'extra_off', 'sick', 'remote'] %}
         <div class="status-row">
           <span class="status-dot status-leave"></span>
           <span class="status-label">
@@ -64,9 +536,8 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
             class="status-dot {{ 'status-absent' if past_cutoff else 'status-out' }}"
           ></span>
           <span class="status-label">
-            {# PERUBAHAN: pisahkan pesan too_early vs past_cutoff #} {% if
-            past_cutoff %} {{ _('Belum absen — batas waktu terlewati') }} {%
-            elif too_early %} {{ _('Belum waktu check-in') }} {% else %} {{
+            {% if past_cutoff %}{{ _('Belum absen — batas waktu terlewati') }}
+            {% elif too_early %}{{ _('Belum waktu check-in') }} {% else %}{{
             _('Belum absen hari ini') }} {% endif %}
           </span>
         </div>
@@ -83,7 +554,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
             </span>
             {% if today_log and today_log.late_minutes and
             today_log.late_minutes > 0 %}
-            <span class="late-badge">+{{ today_log.late_minutes }} mnt</span>
+            <span class="late-badge">+{{ today_log.late_minutes }}m</span>
             {% endif %}
           </div>
           <div class="time-item">
@@ -108,16 +579,17 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
         </div>
       </div>
 
+      {# ── Month Stats ── #}
       <div class="month-stats">
         <div class="month-stat">
           <span class="month-stat-num">{{ month_stats.present }}</span>
-          <span class="month-stat-lbl">{{ _('Hadir bulan ini') }}</span>
-          <span class="month-stat-sub">{{ _('hari') }}</span>
+          <span class="month-stat-lbl">{{ _('Hadir') }}</span>
+          <span class="month-stat-sub">{{ _('hari ini bulan') }}</span>
         </div>
         <div class="month-stat">
-          <span class="month-stat-num {{ 'num-warn' if month_stats.late > 0 }}">
-            {{ month_stats.late }}
-          </span>
+          <span class="month-stat-num {{ 'num-warn' if month_stats.late > 0 }}"
+            >{{ month_stats.late }}</span
+          >
           <span class="month-stat-lbl">{{ _('Terlambat') }}</span>
           <span class="month-stat-sub">{{ _('kali bulan ini') }}</span>
         </div>
@@ -125,65 +597,127 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
           <span class="month-stat-num"
             >{{ month_stats.day_off + month_stats.sick }}</span
           >
-          <span class="month-stat-lbl">{{ _('Izin disetujui') }}</span>
-          <span class="month-stat-sub">{{ _('hari bulan ini') }}</span>
+          <span class="month-stat-lbl">{{ _('Izin') }}</span>
+          <span class="month-stat-sub">{{ _('disetujui') }}</span>
         </div>
       </div>
     </div>
-
+    {# /dash-col-left #} {# ════════════ Kolom Kanan: Check-in Card ════════════
+    #}
     <div class="dash-col-right">
       <div class="checkin-card">
-        {# ── Resolusi info shift/kantor ── #} {% if active_shift %} {% set
-        shift_name = active_shift.name %} {% set shift_start =
+        {# ── Resolusi info shift ── #} {% if active_shift %} {% set shift_name
+        = active_shift.type_label if active_shift.type_label else
+        active_shift.name %} {% set shift_start =
         active_shift.work_start.strftime('%H:%M') %} {% set shift_end =
         active_shift.work_end.strftime('%H:%M') %} {% set shift_cutoff =
-        active_shift.cutoff_label %} {% set open_before_minutes =
+        active_shift.cutoff_label %} {# Hitung window check-in: open_from =
+        work_start - open_before_minutes #} {% set open_before_minutes =
         (active_shift.checkin_open_before_minutes | int) if
-        active_shift.checkin_open_before_minutes else 120 %} {% set shift_open =
-        (active_shift.work_start.hour * 60 + active_shift.work_start.minute -
-        open_before_minutes) %} {# open_from = work_start -
-        checkin_open_before_minutes #} {% set open_h = ((shift_open // 60) + 24)
-        % 24 %} {% set open_m = ((shift_open % 60) + 60) % 60 %} {% set
-        shift_open_label = '%02d:%02d'|format(open_h, open_m) %} {% else %} {%
-        set shift_name = office.name if office else '' %} {% set shift_start =
-        office.work_start.strftime('%H:%M') if office else '--' %} {% set
-        shift_end = office.work_end.strftime('%H:%M') if office else '--' %} {%
-        set shift_cutoff = '' %} {% set shift_open_label = shift_start %} {%
-        endif %} {# ── STATE 1: Sudah check-out ── #} {% if today_log and
-        today_log.check_out_at %}
-        <div class="checkin-card-top">
+        active_shift.checkin_open_before_minutes else 120 %} {% set
+        shift_open_total = (active_shift.work_start.hour * 60 +
+        active_shift.work_start.minute - open_before_minutes) %} {% set open_h =
+        ((shift_open_total // 60) + 24) % 24 %} {% set open_m =
+        ((shift_open_total % 60) + 60) % 60 %} {% set shift_open_label =
+        '%02d:%02d'|format(open_h, open_m) %} {# Window checkout: mulai
+        work_start, tutup dari checkout_window_end #} {% set checkout_open =
+        checkout_window_open if checkout_window_open else shift_start %} {% set
+        checkout_end = checkout_window_end if checkout_window_end else shift_end
+        %} {% else %} {% set shift_name = office.name if office else '' %} {%
+        set shift_start = office.work_start.strftime('%H:%M') if office else
+        '--' %} {% set shift_end = office.work_end.strftime('%H:%M') if office
+        else '--' %} {% set shift_cutoff = '' %} {% set shift_open_label =
+        shift_start %} {% set checkout_open = shift_start %} {% set checkout_end
+        = shift_end %} {% endif %} {# ── Shift Info Block ── #} {% if
+        active_shift %}
+        <div class="shift-info-block">
+          <div class="shift-info-name">
+            {{ shift_name }} &nbsp;{{ shift_start }}–{{ shift_end }}
+          </div>
+          <div class="shift-info-rows">
+            <div class="shift-info-row window-checkin">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
+                <polyline points="10 17 15 12 10 7" />
+                <line x1="15" y1="12" x2="3" y2="12" />
+              </svg>
+              <span>Check-in</span>
+              <span class="shift-info-val"
+                >{{ shift_open_label }} – {{ shift_start }}</span
+              >
+              {% if shift_cutoff %}<span style="font-size: 11px; color: #9ca3af"
+                >· batas {{ shift_cutoff }}</span
+              >{% endif %}
+            </div>
+            <div
+              class="shift-info-row {{ 'window-checkout' if can_checkout or not (today_log and today_log.check_in_at) else 'window-checkout' }}"
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Check-out</span>
+              <span class="shift-info-val"
+                >{{ checkout_open }} – {{ checkout_end }}</span
+              >
+            </div>
+          </div>
+        </div>
+        {% endif %} {# ════════ STATE 1: Sudah check-out ════════ #} {% if
+        today_log and today_log.check_out_at %}
+        <div class="checkin-card-status">
           <div class="checkin-icon checkin-icon-done">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.5"
               stroke-linecap="round"
               stroke-linejoin="round"
             >
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <p class="checkin-card-label">{{ _('Absensi selesai') }}</p>
-          <p class="checkin-card-sub">
-            {{ _('Keluar') }} {{ today_log.check_out_at | format_time }}
-          </p>
+          <div>
+            <p class="checkin-card-label">{{ _('Absensi selesai') }}</p>
+            <p class="checkin-card-sub">
+              {{ _('Keluar') }} {{ today_log.check_out_at | format_time }}
+            </p>
+          </div>
         </div>
-        <div class="checkin-card-bottom">
-          <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Selesai hari ini') }}
-          </button>
-        </div>
+        <button class="btn-checkin btn-checkin-done" disabled>
+          {{ _('Selesai hari ini') }}
+        </button>
 
-        {# ── STATE 2: Sudah check-in, belum check-out ── #} {% elif today_log
-        and today_log.check_in_at %}
-        <div class="checkin-card-top">
-          <div class="checkin-icon checkin-icon-in">
+        {# ════════ STATE 2: Sudah check-in, belum check-out ════════ #} {% elif
+        today_log and today_log.check_in_at %} {% if checkout_too_early %} {#
+        Sudah check-in tapi belum waktunya checkout #}
+        <div class="checkin-card-status">
+          <div class="checkin-icon checkin-icon-early">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -195,24 +729,39 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               <polyline points="12 6 12 12 16 14" />
             </svg>
           </div>
-          <p class="checkin-card-label">{{ _('Sedang bekerja') }}</p>
-          <p class="checkin-card-sub">
-            {{ shift_name }} · {{ shift_start }}–{{ shift_end }} {%- if
-            checkout_too_early %} &nbsp;· {{ _('Check-out mulai') }} {{
-            shift_start }} {%- endif %}
-          </p>
+          <div>
+            <p class="checkin-card-label">{{ _('Sedang bekerja') }}</p>
+            <p class="checkin-card-sub">
+              {{ shift_name }} · Check-out mulai {{ checkout_open }}
+            </p>
+          </div>
         </div>
-        <div class="checkin-card-bottom">
-          {% if can_checkout %}
-          <button
-            class="btn-checkin btn-checkin-out"
-            id="btn-main"
-            onclick="doCheckin('checkout')"
-            disabled
+        <button
+          class="btn-checkin btn-checkin-out-early"
+          disabled
+          id="btn-main"
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          {{ _('Check-out mulai pukul %(t)s', t=checkout_open) }}
+        </button>
+        {% else %} {# Sudah dalam window checkout → tampilkan tombol checkout #}
+        <div class="checkin-card-status">
+          <div class="checkin-icon checkin-icon-in">
             <svg
-              width="16"
-              height="16"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -220,33 +769,47 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
             </svg>
-            {{ _('Check-out sekarang') }}
-          </button>
-          {% elif checkout_too_early %}
-          <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Belum waktunya check-out') }}
-          </button>
-          {% else %}
-          <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Waktu check-out telah berakhir') }}
-          </button>
-          {% endif %}
+          </div>
+          <div>
+            <p class="checkin-card-label">{{ _('Sedang bekerja') }}</p>
+            <p class="checkin-card-sub">
+              {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
+            </p>
+          </div>
         </div>
-
-        {# ── STATE 2.5 (FIX): Ada log izin/libur tanpa check-in ── Tanpa state
-        ini, log day_off/sick/etc (check_in_at=None) jatuh ke STATE 3 dan
-        menampilkan "Absensi Ditutup" — padahal user sedang cuti/sakit. #} {%
-        elif today_log and today_log.status in ['day_off', 'extra_off', 'sick',
+        <button
+          class="btn-checkin btn-checkin-out"
+          id="btn-main"
+          onclick="doCheckin('checkout')"
+          disabled
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          {{ _('Check-out sekarang') }}
+        </button>
+        {% endif %} {# ════════ STATE 2.5: Izin / Libur ════════ #} {% elif
+        today_log and today_log.status in ['day_off', 'extra_off', 'sick',
         'remote'] %}
-        <div class="checkin-card-top">
+        <div class="checkin-card-status">
           <div class="checkin-icon checkin-icon-done">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -257,29 +820,30 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <p class="checkin-card-label">
-            {% if today_log.status == 'day_off' %}{{ _('Hari Libur / Cuti') }}
-            {% elif today_log.status == 'sick' %}{{ _('Sakit') }} {% elif
-            today_log.status == 'extra_off' %}{{ _('Izin Khusus') }} {% elif
-            today_log.status == 'remote' %}{{ _('Work from Home') }} {% endif %}
-          </p>
-          <p class="checkin-card-sub">
-            {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
-          </p>
+          <div>
+            <p class="checkin-card-label">
+              {% if today_log.status == 'day_off' %}{{ _('Hari Libur / Cuti') }}
+              {% elif today_log.status == 'sick' %}{{ _('Sakit') }} {% elif
+              today_log.status == 'extra_off' %}{{ _('Izin Khusus') }} {% elif
+              today_log.status == 'remote' %}{{ _('Work from Home') }} {% endif
+              %}
+            </p>
+            <p class="checkin-card-sub">
+              {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
+            </p>
+          </div>
         </div>
-        <div class="checkin-card-bottom">
-          <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Selesai hari ini') }}
-          </button>
-        </div>
+        <button class="btn-checkin btn-checkin-done" disabled>
+          {{ _('Selesai hari ini') }}
+        </button>
 
-        {# ── STATE 3: Sudah lewat cutoff, belum check-in → Absensi Ditutup ──
-        #} {% elif past_cutoff %}
-        <div class="checkin-card-top">
-          <div class="checkin-icon checkin-icon-done">
+        {# ════════ STATE 3: Past cutoff, belum check-in ════════ #} {% elif
+        past_cutoff %}
+        <div class="checkin-card-status">
+          <div class="checkin-icon checkin-icon-closed">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -292,34 +856,25 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </div>
-          <p class="checkin-card-label">{{ _('Absensi Ditutup') }}</p>
-          <p class="checkin-card-sub">
-            {{ shift_name }} · {{ shift_start }}–{{ shift_end }} {% if
-            shift_cutoff %}&nbsp;· {{ _('Batas') }} {{ shift_cutoff }}{% endif
-            %}
-          </p>
+          <div>
+            <p class="checkin-card-label">{{ _('Absensi Ditutup') }}</p>
+            <p class="checkin-card-sub">
+              {{ shift_name }} · {{ shift_start }}–{{ shift_end }}{% if
+              shift_cutoff %} · {{ _('Batas') }} {{ shift_cutoff }}{% endif %}
+            </p>
+          </div>
         </div>
-        <div class="checkin-card-bottom">
-          <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Waktu absensi telah lewat') }}
-          </button>
-        </div>
+        <button class="btn-checkin btn-checkin-done" disabled>
+          {{ _('Waktu absensi telah lewat') }}
+        </button>
 
-        {# ── STATE 4 (BARU): Terlalu awal — sebelum window check-in dibuka ──
-        Ini state yang SEBELUMNYA TIDAK ADA di template. Kondisi ini terjadi
-        ketika: - Karyawan Shift 2 (mulai 16:00) membuka app jam 12 siang -
-        Scheduler belum berjalan (belum past_cutoff) - Tapi window check-in
-        belum buka (open_from = 15:30) Sebelumnya: karyawan ini jatuh ke STATE 4
-        (Check-in sekarang) karena past_cutoff = False dan too_early tidak ada →
-        tombol check-in muncul → GPS enable button → user bisa tap → dapat error
-        "too_early" dari backend → UX buruk: tombol ada tapi selalu gagal
-        Sekarang: STATE 4 khusus "terlalu awal" menampilkan info jam buka
-        check-in #} {% elif too_early %}
-        <div class="checkin-card-top">
+        {# ════════ STATE 4: Terlalu awal (sebelum window check-in) ════════ #}
+        {% elif too_early %}
+        <div class="checkin-card-status">
           <div class="checkin-icon checkin-icon-early">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -331,25 +886,23 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               <polyline points="12 6 12 12 16 14" />
             </svg>
           </div>
-          <p class="checkin-card-label">{{ _('Belum waktunya') }}</p>
-          <p class="checkin-card-sub">
-            {{ _('Check-in dibuka mulai') }} {{ shift_open_label }} &nbsp;· {{
-            shift_start }}–{{ shift_end }}
-          </p>
+          <div>
+            <p class="checkin-card-label">{{ _('Belum waktunya') }}</p>
+            <p class="checkin-card-sub">
+              Check-in dibuka mulai {{ shift_open_label }}
+            </p>
+          </div>
         </div>
-        <div class="checkin-card-bottom">
-          <button class="btn-checkin btn-checkin-done" disabled>
-            {{ _('Kembali lagi pukul %(t)s', t=shift_open_label) }}
-          </button>
-        </div>
+        <button class="btn-checkin btn-checkin-done" disabled>
+          {{ _('Kembali lagi pukul %(t)s', t=shift_open_label) }}
+        </button>
 
-        {# ── STATE 5: Belum check-in, dalam window absensi → tampilkan tombol
-        ── #} {% else %}
-        <div class="checkin-card-top">
+        {# ════════ STATE 5: Dalam window check-in ════════ #} {% else %}
+        <div class="checkin-card-status">
           <div class="checkin-icon checkin-icon-out">
             <svg
-              width="22"
-              height="22"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -363,55 +916,54 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
               <circle cx="12" cy="9" r="2.5" />
             </svg>
           </div>
-          <p class="checkin-card-label">{{ _('Check-in sekarang') }}</p>
-          <p class="checkin-card-sub">
-            {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
-          </p>
+          <div>
+            <p class="checkin-card-label">{{ _('Check-in sekarang') }}</p>
+            <p class="checkin-card-sub">
+              {{ shift_name }} · {{ shift_start }}–{{ shift_end }}
+            </p>
+          </div>
         </div>
-        <div class="checkin-card-bottom">
-          <button
-            class="btn-checkin btn-checkin-in"
-            id="btn-main"
-            onclick="doCheckin('checkin')"
-            disabled
+        <button
+          class="btn-checkin btn-checkin-in"
+          id="btn-main"
+          onclick="doCheckin('checkin')"
+          disabled
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
-              <polyline points="10 17 15 12 10 7" />
-              <line x1="15" y1="12" x2="3" y2="12" />
-            </svg>
-            {{ _('Check-in sekarang') }}
-          </button>
-        </div>
+            <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
+            <polyline points="10 17 15 12 10 7" />
+            <line x1="15" y1="12" x2="3" y2="12" />
+          </svg>
+          {{ _('Check-in sekarang') }}
+        </button>
         {% endif %} {# ── Catatan bawah card ── #}
         <p class="checkin-note" id="checkin-note">
           {%- if today_log and today_log.status in ['day_off', 'extra_off',
-          'sick', 'remote'] and not today_log.check_in_at -%} {#- Izin/libur —
-          tidak perlu pesan GPS atau cutoff -#} {%- elif today_log and
-          today_log.check_in_at and not today_log.check_out_at -%} {%- if
-          checkout_too_early -%} {{ _('Check-out tersedia mulai pukul %(t)s
-          WIB.', t=shift_start) }} {%- elif not can_checkout -%} {{ _('Waktu
-          check-out telah berakhir.') }} {%- else -%} {{ _('Menunggu sinyal
-          GPS...') }} {%- endif -%} {%- elif past_cutoff and not (today_log and
-          today_log.check_in_at) -%} {{ _('Batas waktu check-in telah
-          terlewati.') }} {%- elif too_early -%} {{ _('Check-in tersedia mulai
-          pukul %(t)s WIB.', t=shift_open_label) }} {%- else -%} {{ _('Menunggu
-          sinyal GPS...') }} {%- endif %}
+          'sick', 'remote'] and not today_log.check_in_at -%} {# Izin/libur —
+          tidak perlu pesan GPS #} {%- elif today_log and today_log.check_in_at
+          and not today_log.check_out_at -%} {%- if checkout_too_early -%} {{
+          _('Check-out tersedia mulai pukul %(t)s WIB.', t=checkout_open) }} {%-
+          else -%} {{ _('Tap untuk check-out') }} {%- endif -%} {%- elif
+          past_cutoff and not (today_log and today_log.check_in_at) -%} {{
+          _('Batas waktu check-in telah terlewati.') }} {%- elif too_early -%}
+          {{ _('Check-in tersedia mulai pukul %(t)s WIB.', t=shift_open_label)
+          }} {%- else -%} {{ _('Tap untuk check-in') }} {%- endif %}
         </p>
       </div>
+      {# /checkin-card #}
     </div>
+    {# /dash-col-right #}
   </div>
-
-  {% if pending_leave %}
+  {# /dash-grid #} {% if pending_leave %}
   <div class="notice notice-info">
     <svg
       width="15"
@@ -439,28 +991,23 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
       { lat: {{ o.latitude|float }}, lng: {{ o.longitude|float }}, radius_meters: {{ o.radius_meters }}, name: "{{ o.name }}" }{% if not loop.last %},{% endif %}
       {% endfor %}
     ];
-    {#
-      PERUBAHAN: past_cutoff TIDAK boleh memblokir checkout jika user sudah check-in.
-      Jika today_log.check_in_at ada dan check_out_at belum ada → STATE 'in' (checkout)
-      meskipun past_cutoff = True (jam sudah lewat cutoff check-in).
-
-      State:
-      'done'  → sudah check-out, atau (past_cutoff DAN belum check-in DAN bukan izin) → tidak ada btn-main
-      'leave' → ada log izin (day_off/sick/etc.) tanpa check-in → tidak ada btn-main, tidak perlu GPS
-      'in'    → sudah check-in, belum check-out → btn checkout aktif saat GPS ready
-      'out'   → belum check-in, dalam window → btn checkin aktif saat GPS ready
-      'early' → terlalu awal (sebelum window) → tidak ada btn-main, tidak perlu GPS
-    #}
-    {%- set _is_leave = today_log and today_log.status in ['day_off', 'extra_off', 'sick', 'remote'] and not today_log.check_in_at -%}
+    {%-
+      set _is_leave = today_log
+        and today_log.status in ['day_off', 'extra_off', 'sick', 'remote']
+        and not today_log.check_in_at
+    -%}
     window.CHECKIN_STATE = "{{
-      'done'  if (today_log and today_log.check_out_at) or (past_cutoff and not (today_log and today_log.check_in_at) and not _is_leave) else
-      'leave' if _is_leave else
-      'in'    if (today_log and today_log.check_in_at) else
-      'early' if too_early else
+      'leave'    if _is_leave else
+      'in'       if (today_log and today_log.check_in_at and not today_log.check_out_at and can_checkout) else
+      'in_early' if (today_log and today_log.check_in_at and not today_log.check_out_at and checkout_too_early) else
+      'done'     if (today_log and today_log.check_out_at) or (past_cutoff and not (today_log and today_log.check_in_at) and not _is_leave) else
+      'early'    if too_early else
       'out'
     }}";
     window.CHECKOUT_TOO_EARLY = {{ "true" if checkout_too_early else "false" }};
-    window.CSRF_TOKEN = "{{ csrf_token() }}";
+    window.CAN_CHECKOUT       = {{ "true" if can_checkout else "false" }};
+    window.CHECKOUT_OPEN      = "{{ checkout_window_open if checkout_window_open else '' }}";
+    window.CSRF_TOKEN         = "{{ csrf_token() }}";
   </script>
 </div>
 {% endblock %} {% block scripts %}
@@ -492,7 +1039,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block content %}
     gpsUpdatingPage: "{{ _('Memperbarui halaman...') }}",
     gpsConnectionError: "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
     checkoutTooEarly:
-      "{{ _('Check-out tersedia mulai pukul %(t)s WIB.', t=shift_start) }}",
+      "{{ _('Check-out tersedia mulai pukul %(t)s WIB.', t=checkout_window_open if checkout_window_open else '') }}",
   };
 </script>
 <script src="{{ url_for('static', filename='js/gps.js') }}"></script>

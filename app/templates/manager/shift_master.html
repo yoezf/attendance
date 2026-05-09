@@ -1,23 +1,38 @@
 {% extends "base.html" %} {% block title %}{{ _('Konfigurasi Shift') }}{%
-endblock %} {% block head %} {# Semua style dipindah ke
-static/css/shift_master.css #}
+endblock %} {% block head %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/shift_master.css') }}"
 />
-{% endblock %} {% block content %} {# ── Header
-──────────────────────────────────────────────────────────────── #}
+{% endblock %} {% block content %} {# ── Page Header
+─────────────────────────────────────────────────────────── #}
 <div class="page-header">
   <div class="page-header-inner">
     <div>
       <div class="page-header-sub">{{ _('Manager') }}</div>
       <div class="page-header-name">{{ _('Konfigurasi Shift') }}</div>
     </div>
+    {% if available_types %}
+    <button class="sm-btn-add" onclick="openAddModal()">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        width="14"
+        height="14"
+      >
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      {{ _('Tambah Shift') }}
+    </button>
+    {% endif %}
   </div>
 </div>
 
 <div class="container" style="padding-top: 1.25rem; padding-bottom: 3rem">
-  {# ── Banner: status APScheduler ──────────────────────────────────────── #}
+  {# ── Scheduler banner ────────────────────────────────────────────────── #}
   <div class="sm-scheduler-banner">
     <svg
       viewBox="0 0 24 24"
@@ -39,13 +54,15 @@ static/css/shift_master.css #}
         'auto_absent_shift_1': 'Produksi 1', 'auto_absent_management': 'Kantor',
         'auto_absent_shift_4': 'Inventaris 2', 'auto_absent_shift_2': 'Produksi
         2', 'auto_absent_shift_5': 'Inventaris 3', 'auto_absent_shift_6':
-        'Security' } %} {% for job_id, label in job_labels.items() %}
+        'Security' } %} {# Hanya tampilkan chip untuk shift yang aktif #} {% set
+        active_types = shifts_data | map(attribute='shift_type') | list %} {%
+        for job_id, label in job_labels.items() %} {% set st =
+        job_id.replace('auto_absent_', '') %} {% if st in active_types %}
         <span class="sm-job-chip" id="chip-{{ job_id }}">
           <span class="sm-dot"></span>
-          {{ label }}:
-          <strong>{{ scheduler_info.get(job_id, '—') }}</strong>
+          {{ label }}: <strong>{{ scheduler_info.get(job_id, '—') }}</strong>
         </span>
-        {% endfor %}
+        {% endif %} {% endfor %}
       </div>
       <div
         style="font-size: 0.68rem; color: var(--text-faint); margin-top: 0.4rem"
@@ -56,106 +73,90 @@ static/css/shift_master.css #}
     </div>
   </div>
 
-  {# ── Shift cards per kantor ──────────────────────────────────────────── #}
-  {% if shifts_by_office %} {% for office_group in shifts_by_office %}
-  <div class="sm-office-section">
-    <div class="sm-office-label">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        width="12"
-        height="12"
-      >
-        <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-        <polyline points="9 22 9 12 15 12 15 22" />
-      </svg>
-      {{ office_group.office_name }}
-    </div>
+  {# ── Shift cards (global — satu per shift_type) ──────────────────────── #}
+  {% if shifts_data %}
+  <div class="sm-shift-grid">
+    {% set badge_colors = { 'shift_3': ('#0369a1', '#e0f2fe'), 'shift_1':
+    ('#15803d', '#dcfce7'), 'management': ('#1d4ed8', '#eff6ff'), 'shift_4':
+    ('#b45309', '#fef9c3'), 'shift_2': ('#7e22ce', '#f5f3ff'), 'shift_5':
+    ('#be185d', '#fdf2f8'), 'shift_6': ('#0f172a', '#f1f5f9') } %} {% for s in
+    shifts_data %} {% set bc = badge_colors.get(s.shift_type, ('#64748b',
+    '#f1f5f9')) %} {% set sched_key = 'auto_absent_' ~ s.shift_type %} {% set
+    sched_time = scheduler_info.get(sched_key, '') %} {% set is_synced =
+    (sched_time == s.cutoff_time) %}
 
-    <div class="sm-shift-grid">
-      {% for s in office_group.shifts %} {% set badge_colors = { 'shift_3':
-      ('#0369a1', '#e0f2fe'), 'shift_1': ('#15803d', '#dcfce7'), 'management':
-      ('#1d4ed8', '#eff6ff'), 'shift_4': ('#b45309', '#fef9c3'), 'shift_2':
-      ('#7e22ce', '#f5f3ff'), 'shift_5': ('#be185d', '#fdf2f8'), 'shift_6':
-      ('#0f172a', '#f1f5f9') } %} {% set bc = badge_colors.get(s.shift_type,
-      ('#64748b', '#f1f5f9')) %} {# Cek apakah cutoff sudah sinkron dengan
-      scheduler #} {% set sched_key = 'auto_absent_' ~ s.shift_type %} {% set
-      sched_time = scheduler_info.get(sched_key, '') %} {% set is_synced =
-      (sched_time == s.cutoff_time) %}
+    <div class="sm-shift-card" id="card-{{ s.id }}">
+      <div
+        class="sm-shift-card-accent"
+        style="background:{{ s.color_hex }}"
+      ></div>
 
-      <div class="sm-shift-card" id="card-{{ s.id }}">
-        <div
-          class="sm-shift-card-accent"
-          style="background:{{ s.color_hex }}"
-        ></div>
+      <div class="sm-shift-card-header">
+        <div class="sm-shift-name">{{ s.name }}</div>
+        <span
+          class="sm-shift-type-badge"
+          style="background:{{ bc[1] }}; color:{{ bc[0] }}"
+        >
+          {{ s.type_label }}
+        </span>
+      </div>
 
-        <div class="sm-shift-card-header">
-          <div class="sm-shift-name">{{ s.name }}</div>
-          <span
-            class="sm-shift-type-badge"
-            style="background:{{ bc[1] }}; color:{{ bc[0] }}"
-          >
-            {{ s.type_label }}
+      <div class="sm-info-rows">
+        <div class="sm-info-row">
+          <span class="sm-info-label">{{ _('Jam Kerja') }}</span>
+          <span class="sm-info-val" id="val-range-{{ s.id }}">
+            {{ s.work_start }} – {{ s.work_end }} {% if s.crosses_midnight %}
+            <span style="font-size: 0.65rem; color: var(--text-faint)">+1</span>
+            {% endif %}
           </span>
         </div>
-
-        <div class="sm-info-rows">
-          <div class="sm-info-row">
-            <span class="sm-info-label">{{ _('Jam Kerja') }}</span>
-            <span class="sm-info-val" id="val-range-{{ s.id }}">
-              {{ s.work_start }} – {{ s.work_end }} {% if s.crosses_midnight
-              %}<span style="font-size: 0.65rem; color: var(--text-faint)">
-                +1</span
-              >{% endif %}
-            </span>
-          </div>
-          <div class="sm-info-row">
-            <span class="sm-info-label">{{ _('Window Check-in') }}</span>
-            <span
-              class="sm-info-val"
-              id="val-checkin-window-{{ s.id }}"
-              style="color: #0369a1"
-            >
-              {{ s.checkin_window_label }}
-            </span>
-          </div>
-          <div class="sm-info-row">
-            <span class="sm-info-label">{{ _('Batas Check-in') }}</span>
-            <span class="sm-info-val cutoff" id="val-cutoff-{{ s.id }}"
-              >{{ s.cutoff_time }}</span
-            >
-          </div>
-          <div class="sm-info-row">
-            <span class="sm-info-label">{{ _('Window Check-out') }}</span>
-            <span
-              class="sm-info-val"
-              id="val-checkout-window-{{ s.id }}"
-              style="color: #7c3aed"
-            >
-              {{ s.checkout_window_label }}
-            </span>
-          </div>
-          <div class="sm-info-row">
-            <span class="sm-info-label">{{ _('Toleransi Terlambat') }}</span>
-            <span class="sm-info-val" id="val-tol-{{ s.id }}"
-              >{{ s.late_tolerance_minutes }} mnt</span
-            >
-          </div>
-        </div>
-
-        {# Indikator sinkronisasi scheduler #}
-        <div class="sm-synced-row">
+        <div class="sm-info-row">
+          <span class="sm-info-label">{{ _('Window Check-in') }}</span>
           <span
-            class="sm-synced-dot {% if not is_synced %}warn{% endif %}"
-          ></span>
-          {% if is_synced %} {{ _('Scheduler aktif: %(time)s WIB',
-          time=sched_time) }} {% elif sched_time %} {{ _('Scheduler: %(sched)s
-          WIB · DB: %(db)s WIB', sched=sched_time, db=s.cutoff_time) }} {% else
-          %} {{ _('Scheduler tidak terdeteksi') }} {% endif %}
+            class="sm-info-val"
+            id="val-checkin-window-{{ s.id }}"
+            style="color: #0369a1"
+          >
+            {{ s.checkin_window_label }}
+          </span>
         </div>
+        <div class="sm-info-row">
+          <span class="sm-info-label">{{ _('Batas Check-in') }}</span>
+          <span class="sm-info-val cutoff" id="val-cutoff-{{ s.id }}">
+            {{ s.cutoff_time }}
+          </span>
+        </div>
+        <div class="sm-info-row">
+          <span class="sm-info-label">{{ _('Window Check-out') }}</span>
+          <span
+            class="sm-info-val"
+            id="val-checkout-window-{{ s.id }}"
+            style="color: #7c3aed"
+          >
+            {{ s.checkout_window_label }}
+          </span>
+        </div>
+        <div class="sm-info-row">
+          <span class="sm-info-label">{{ _('Toleransi Terlambat') }}</span>
+          <span class="sm-info-val" id="val-tol-{{ s.id }}">
+            {{ s.late_tolerance_minutes }} mnt
+          </span>
+        </div>
+      </div>
 
+      {# Indikator sinkronisasi scheduler #}
+      <div class="sm-synced-row">
+        <span
+          class="sm-synced-dot {% if not is_synced %}warn{% endif %}"
+        ></span>
+        {% if is_synced %} {{ _('Scheduler aktif: %(time)s WIB',
+        time=sched_time) }} {% elif sched_time %} {{ _('Scheduler: %(sched)s WIB
+        · DB: %(db)s WIB', sched=sched_time, db=s.cutoff_time) }} {% else %} {{
+        _('Scheduler tidak terdeteksi') }} {% endif %}
+      </div>
+
+      {# Action buttons #}
+      <div class="sm-card-actions">
         <button
           class="sm-btn-edit"
           onclick="openEditModal('{{ s.id }}', {{ s | tojson | forceescape }})"
@@ -171,13 +172,33 @@ static/css/shift_master.css #}
             <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
           </svg>
-          {{ _('Edit Konfigurasi') }}
+          {{ _('Edit') }}
+        </button>
+        <button
+          class="sm-btn-delete"
+          onclick="deleteShift('{{ s.id }}', '{{ s.name | e }}', '{{ s.shift_type }}')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="12"
+            height="12"
+          >
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+            <path d="M10 11v6M14 11v6" />
+            <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
+          </svg>
+          {{ _('Hapus') }}
         </button>
       </div>
-      {% endfor %}
     </div>
+    {% endfor %}
   </div>
-  {% endfor %} {% else %}
+
+  {% else %}
   <div style="text-align: center; padding: 3rem; color: var(--text-faint)">
     <svg
       viewBox="0 0 24 24"
@@ -193,15 +214,13 @@ static/css/shift_master.css #}
       <line x1="12" y1="16" x2="12.01" y2="16" />
     </svg>
     <div style="font-size: 0.85rem">
-      {{ _('Belum ada data shift. Hubungi administrator untuk menambahkan
-      shift.') }}
+      {{ _('Belum ada data shift. Klik "Tambah Shift" untuk memulai.') }}
     </div>
   </div>
   {% endif %}
 </div>
-
-{# ══════════════════════════════════════════════════════════════ MODAL: Edit
-Shift ══════════════════════════════════════════════════════════════ #}
+{# /container #} {# ══ MODAL: Edit Shift
+════════════════════════════════════════════════════ #}
 <div class="modal-overlay" id="modal-edit-shift" style="display: none">
   <div class="modal-box" style="max-width: 480px">
     <div class="modal-header">
@@ -212,7 +231,6 @@ Shift ════════════════════════�
     </div>
     <div class="modal-body">
       <div class="sm-form-grid">
-        {# Nama shift #}
         <div class="form-group full">
           <label class="form-label"
             >{{ _('Nama Shift') }} <span class="req">*</span></label
@@ -225,7 +243,6 @@ Shift ════════════════════════�
           />
         </div>
 
-        {# Jam mulai #}
         <div class="form-group">
           <label class="form-label"
             >{{ _('Jam Mulai') }} <span class="req">*</span></label
@@ -233,7 +250,6 @@ Shift ════════════════════════�
           <input type="time" class="form-input" id="edit-work-start" />
         </div>
 
-        {# Jam selesai #}
         <div class="form-group">
           <label class="form-label"
             >{{ _('Jam Selesai') }} <span class="req">*</span></label
@@ -241,16 +257,13 @@ Shift ════════════════════════�
           <input type="time" class="form-input" id="edit-work-end" />
         </div>
 
-        {# Jam cutoff #}
         <div class="form-group">
           <label class="form-label"
-            >{{ _('Batas Check-in (Cutoff)') }}
-            <span class="req">*</span></label
+            >{{ _('Batas Check-in') }} <span class="req">*</span></label
           >
           <input type="time" class="form-input" id="edit-cutoff" />
         </div>
 
-        {# Toleransi #}
         <div class="form-group">
           <label class="form-label">{{ _('Toleransi Terlambat (mnt)') }}</label>
           <input
@@ -264,7 +277,6 @@ Shift ════════════════════════�
           />
         </div>
 
-        {# Buka check-in sebelum jam kerja #}
         <div class="form-group">
           <label
             class="form-label"
@@ -272,7 +284,7 @@ Shift ════════════════════════�
           >
             {{ _('Buka Check-in Sebelum (mnt)') }}
             <span
-              title="{{ _('Berapa menit sebelum jam kerja, check-in sudah bisa dilakukan. Contoh: 120 = 2 jam sebelum masuk.') }}"
+              title="{{ _('Berapa menit sebelum jam kerja, check-in sudah bisa dilakukan.') }}"
               style="cursor: help; color: var(--text-faint)"
             >
               <svg
@@ -300,7 +312,6 @@ Shift ════════════════════════�
           />
         </div>
 
-        {# Toleransi check-out setelah jam selesai #}
         <div class="form-group">
           <label
             class="form-label"
@@ -308,7 +319,7 @@ Shift ════════════════════════�
           >
             {{ _('Toleransi Check-out Setelah (mnt)') }}
             <span
-              title="{{ _('Berapa menit setelah jam selesai, check-out masih diperbolehkan. Contoh: 120 = sampai 2 jam setelah jam pulang.') }}"
+              title="{{ _('Berapa menit setelah jam selesai, check-out masih diperbolehkan.') }}"
               style="cursor: help; color: var(--text-faint)"
             >
               <svg
@@ -336,7 +347,6 @@ Shift ════════════════════════�
           />
         </div>
 
-        {# Warna #}
         <div class="form-group">
           <label class="form-label">{{ _('Warna Label') }}</label>
           <div style="display: flex; gap: 0.5rem; align-items: center">
@@ -363,7 +373,6 @@ Shift ════════════════════════�
           </div>
         </div>
 
-        {# Lintas tengah malam #}
         <div
           class="form-group full"
           style="
@@ -387,13 +396,11 @@ Shift ════════════════════════�
             for="edit-crosses-midnight"
             style="font-size: 0.8rem; font-weight: 500; cursor: pointer"
           >
-            {{ _('Shift melewati tengah malam (Produksi 2, Inventaris 3,
-            Security)') }}
+            {{ _('Shift melewati tengah malam') }}
           </label>
         </div>
       </div>
 
-      {# Catatan cutoff #}
       <div class="sm-form-note" style="margin-top: 0.85rem">
         <svg
           viewBox="0 0 24 24"
@@ -408,15 +415,13 @@ Shift ════════════════════════�
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
         <span
-          >{{ _('Batas Check-in adalah jam terakhir karyawan bisa absen. Lewat
-          jam ini, sistem otomatis mencatat "Tidak Hadir". Buka Check-in
-          menentukan seberapa awal (sebelum jam kerja) sistem sudah menerima
-          absensi masuk. Toleransi Check-out menentukan berapa lama setelah jam
-          selesai, absensi pulang masih bisa dilakukan.') }}</span
+          >{{ _('Batas Check-in = jam terakhir karyawan bisa absen; lewat jam
+          ini sistem mencatat "Tidak Hadir". Buka Check-in = seberapa awal
+          sistem menerima absensi masuk. Toleransi Check-out = berapa lama
+          setelah jam selesai absensi pulang masih bisa dilakukan.') }}</span
         >
       </div>
 
-      {# Peringatan reschedule #}
       <div class="sm-reschedule-notice">
         <svg
           viewBox="0 0 24 24"
@@ -434,8 +439,7 @@ Shift ════════════════════════�
         </svg>
         <span
           >{{ _('Mengubah Batas Check-in akan memperbarui jadwal auto-absent
-          otomatis. Perubahan berlaku segera tanpa perlu restart server.')
-          }}</span
+          otomatis.') }}</span
         >
       </div>
 
@@ -477,19 +481,289 @@ Shift ════════════════════════�
   </div>
 </div>
 
+{# ══ MODAL: Tambah Shift ══════════════════════════════════════════════════ #}
+<div class="modal-overlay" id="modal-add-shift" style="display: none">
+  <div class="modal-box" style="max-width: 480px">
+    <div class="modal-header">
+      <span class="modal-title">{{ _('Tambah Shift Baru') }}</span>
+      <button class="modal-close" onclick="closeAddModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="sm-form-grid">
+        {# Tipe shift (hanya tipe yang belum ada) #}
+        <div class="form-group full">
+          <label class="form-label"
+            >{{ _('Tipe Shift') }} <span class="req">*</span></label
+          >
+          <select class="form-input" id="add-shift-type">
+            <option value="">— Pilih tipe shift —</option>
+            {% for st in available_types %}
+            <option value="{{ st }}">
+              {{ type_label_map.get(st, st) }} ({{ st }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label class="form-label"
+            >{{ _('Nama Shift') }} <span class="req">*</span></label
+          >
+          <input
+            type="text"
+            class="form-input"
+            id="add-name"
+            placeholder="e.g. Produksi 3 — Malam"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Jam Mulai') }} <span class="req">*</span></label
+          >
+          <input type="time" class="form-input" id="add-work-start" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Jam Selesai') }} <span class="req">*</span></label
+          >
+          <input type="time" class="form-input" id="add-work-end" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Batas Check-in') }} <span class="req">*</span></label
+          >
+          <input type="time" class="form-input" id="add-cutoff" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ _('Toleransi Terlambat (mnt)') }}</label>
+          <input
+            type="number"
+            class="form-input"
+            id="add-tolerance"
+            min="0"
+            max="120"
+            step="5"
+            value="15"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Buka Check-in Sebelum (mnt)') }}</label
+          >
+          <input
+            type="number"
+            class="form-input"
+            id="add-checkin-open-before"
+            min="0"
+            max="480"
+            step="15"
+            value="120"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Toleransi Check-out Setelah (mnt)') }}</label
+          >
+          <input
+            type="number"
+            class="form-input"
+            id="add-checkout-grace"
+            min="0"
+            max="480"
+            step="15"
+            value="120"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ _('Warna Label') }}</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center">
+            <input
+              type="color"
+              id="add-color"
+              value="#4f6ef7"
+              style="
+                width: 42px;
+                height: 36px;
+                padding: 2px;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                cursor: pointer;
+              "
+            />
+            <input
+              type="text"
+              class="form-input"
+              id="add-color-hex"
+              maxlength="7"
+              value="#4f6ef7"
+              style="font-family: monospace; font-size: 0.8rem"
+            />
+          </div>
+        </div>
+
+        <div
+          class="form-group full"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin-bottom: 0;
+          "
+        >
+          <input
+            type="checkbox"
+            id="add-crosses-midnight"
+            style="
+              width: 16px;
+              height: 16px;
+              cursor: pointer;
+              accent-color: var(--primary);
+            "
+          />
+          <label
+            for="add-crosses-midnight"
+            style="font-size: 0.8rem; font-weight: 500; cursor: pointer"
+          >
+            {{ _('Shift melewati tengah malam') }}
+          </label>
+        </div>
+      </div>
+
+      <div class="sm-form-note" style="margin-top: 0.85rem">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="13"
+          height="13"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span
+          >{{ _('Shift baru akan diterapkan ke semua kantor aktif secara
+          otomatis.') }}</span
+        >
+      </div>
+
+      <div
+        id="add-error"
+        class="form-error"
+        style="display: none; margin-top: 0.75rem"
+      ></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeAddModal()">
+        {{ _('Batal') }}
+      </button>
+      <button
+        class="btn-modal-submit"
+        id="btn-add-submit"
+        onclick="submitAdd()"
+      >
+        <svg
+          class="spin"
+          id="add-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="14"
+          height="14"
+          style="display: none"
+        >
+          <path
+            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83
+                   M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
+          />
+        </svg>
+        {{ _('Simpan Shift Baru') }}
+      </button>
+    </div>
+  </div>
+</div>
+
 {# Toast #}
 <div class="sm-toast" id="sm-toast"></div>
 
-{% endblock %} {% block scripts %} {# Data dari server diekspos sebagai global
-sebelum script eksternal dimuat #}
+{% endblock %} {% block scripts %}
 <script>
-  const SHIFT_DATA     = {{ shifts_by_office | tojson }};
-  const SCHEDULER_INFO = {{ scheduler_info   | tojson }};
+  const SHIFT_DATA     = {{ shifts_data    | tojson }};
+  const SCHEDULER_INFO = {{ scheduler_info | tojson }};
   const CSRF_TOKEN     = document.querySelector('meta[name="csrf-token"]').content;
 </script>
-{# Semua logika dipindah ke static/js/shift_master.js #}
 <script
   src="{{ url_for('static', filename='js/shift_master.js') }}"
   defer
 ></script>
+
+{# Inline style tambahan untuk card actions dan delete button #}
+<style>
+  .sm-card-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+  .sm-card-actions .sm-btn-edit {
+    flex: 1;
+  }
+  .sm-btn-delete {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid #fecaca;
+    background: #fff5f5;
+    color: #dc2626;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      border-color 0.15s;
+    white-space: nowrap;
+  }
+  .sm-btn-delete:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+  }
+  .sm-btn-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #166534;
+    background: #f0fdf4;
+    border: 1.5px solid #86efac;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      border-color 0.15s;
+    white-space: nowrap;
+  }
+  .sm-btn-add:hover {
+    background: #dcfce7;
+    border-color: #4ade80;
+  }
+  .page-header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+</style>
 {% endblock %}

@@ -88,33 +88,9 @@ JavaScript) ──────────────────────�
     </button>
     {% endfor %}
   </div>
-  {% endif %} {# ── Stat cards
-  ─────────────────────────────────────────────────────────── #}
-  <div class="mgr-stat-row" style="margin-bottom: 1.25rem">
-    <div class="mgr-stat-card">
-      <span class="mgr-stat-num" id="cnt-management" style="color: #1b4f72"
-        >—</span
-      >
-      <span class="mgr-stat-lbl">{{ _('Manajemen / Kantor') }}</span>
-    </div>
-    <div class="mgr-stat-card">
-      <span class="mgr-stat-num" id="cnt-shift1" style="color: #1e8449">—</span>
-      <span class="mgr-stat-lbl">{{ _('Shift 1 (Pagi)') }}</span>
-    </div>
-    <div class="mgr-stat-card">
-      <span class="mgr-stat-num" id="cnt-shift2" style="color: #ba4a00">—</span>
-      <span class="mgr-stat-lbl">{{ _('Shift 2 (Sore–Malam)') }}</span>
-    </div>
-    <div class="mgr-stat-card">
-      <span
-        class="mgr-stat-num"
-        id="cnt-unassigned"
-        style="color: var(--text-faint)"
-        >—</span
-      >
-      <span class="mgr-stat-lbl">{{ _('Belum di-assign') }}</span>
-    </div>
-  </div>
+  {% endif %} {# ── Stat cards — dirender dinamis oleh JS berdasarkan shift
+  aktif ── #}
+  <div class="ss-stat-grid" id="stat-row" style="margin-bottom: 1.25rem"></div>
 
   {# ── Tabel karyawan ───────────────────────────────────────────────────────
   #}

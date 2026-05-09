@@ -5,35 +5,145 @@
  * filterTable() mendukung 7 shift: shift_3, shift_1, management,
  * shift_4, shift_2, shift_5, shift_6 — filter status dan shift
  * diterapkan secara bersamaan (AND logic).
+ *
+ * CHANGELOG:
+ *  BUG-5 FIX: updateCheckoutButton() — tombol checkout tidak pernah diblokir
+ *             oleh window waktu; backend yang validasi.
+ *  BUG-5b FIX: Revisi — checkout_too_early kini dihitung dari work_start shift,
+ *              bukan hanya dari can_checkout. Tombol DISABLED saat checkout_too_early=true,
+ *              sehingga frontend dan backend sinkron (keduanya blokir sebelum work_start).
+ *  BUG-7 FIX: getCsrfToken() + apiFetch() helper — semua non-GET request
+ *             kini otomatis menyertakan X-CSRFToken.
+ *  BUG-9 FIX: updateCheckinButton() — tampilkan jam buka check-in dari
+ *             active_shift.checkin_open_before_minutes.
  */
 
 "use strict";
 
-/* ── Table filter ─────────────────────────────────────────────────────────── */
+/* ── CSRF & API helpers (BUG-7 FIX) ──────────────────────────────────────── */
 
-// State filter aktif — dipertahankan saat user berganti tab
-const _activeFilter = { status: "all", shift: "all" };
+function getCsrfToken() {
+  if (window.APP && window.APP.CSRF_TOKEN) return window.APP.CSRF_TOKEN;
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta) return meta.getAttribute("content");
+  const input = document.querySelector('input[name="csrf_token"]');
+  if (input) return input.value;
+  return window.CSRF_TOKEN || "";
+}
+
+async function apiFetch(url, method, body) {
+  const options = {
+    method: method || "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": getCsrfToken(),
+    },
+  };
+  if (body) options.body = JSON.stringify(body);
+  return fetch(url, options);
+}
+
+/* ── Checkout button logic (BUG-5b FIX) ──────────────────────────────────── */
 
 /**
- * filterTable(btn, value, dimension)
+ * updateCheckoutButton(ctx)
  *
- * @param {HTMLElement} btn       - Tombol filter yang diklik
- * @param {string}      value     - Nilai filter: 'all' | status_value | shift_type
- * @param {string}      dimension - 'status' atau 'shift'
+ * BUG-5b FIX: Frontend dan backend harus sinkron.
+ * - Jika checkout_too_early = true  → tombol DISABLED (belum waktunya, sebelum work_start)
+ * - Jika can_checkout = true        → tombol AKTIF saat GPS fix
+ * - Jika keduanya false             → sembunyikan
  *
- * Filter status dan shift diterapkan bersamaan (AND).
- * data-shift pada <tr> harus berisi shift_type (shift_3, shift_1, management,
- * shift_4, shift_2, shift_5, shift_6).
+ * Ini mencegah kasus jam 02:43 bisa klik checkout saat shift belum dimulai.
+ *
+ * @param {object} ctx
+ *   ctx.today_log.check_in_at   {string|null}
+ *   ctx.today_log.check_out_at  {string|null}
+ *   ctx.can_checkout             {boolean}
+ *   ctx.checkout_too_early       {boolean}
+ *   ctx.checkout_open            {string}  "HH:MM" — jam checkout dibuka
  */
+function updateCheckoutButton(ctx) {
+  const btn = document.getElementById("btn-main");
+  const note = document.getElementById("checkin-note");
+  if (!btn) return;
+
+  const log = ctx.today_log || {};
+  const hasCheckin = !!log.check_in_at;
+  const hasCheckout = !!log.check_out_at;
+
+  if (!hasCheckin || hasCheckout) {
+    // Tidak dalam state checkout → jangan ubah tombol (dihandle oleh Jinja state)
+    return;
+  }
+
+  if (ctx.checkout_too_early) {
+    // Terlalu awal → tombol DISABLED, tampilkan info jam buka
+    btn.disabled = true;
+    btn.classList.remove("btn-checkin-out");
+    btn.classList.add("btn-checkin-out-early");
+    if (ctx.checkout_open && note) {
+      note.textContent = `Check-out tersedia mulai pukul ${ctx.checkout_open} WIB.`;
+    }
+  } else if (ctx.can_checkout) {
+    // Dalam window checkout → aktifkan (gps.js enable saat GPS fix)
+    btn.disabled = false; // akan di-enable lagi oleh gps.js saat GPS fix, ini default
+    btn.classList.remove("btn-checkin-out-early");
+    btn.classList.add("btn-checkin-out");
+    btn.title = "";
+  } else {
+    // Tidak ada log check-in yang valid
+    btn.classList.add("d-none");
+  }
+}
+
+/* ── Check-in button logic (BUG-9 FIX) ───────────────────────────────────── */
+
+function updateCheckinButton(ctx) {
+  const btn = document.getElementById("btn-main");
+  const status = document.getElementById("checkin-note");
+  if (!btn || !status) return;
+
+  if (ctx.too_early) {
+    btn.disabled = true;
+    btn.classList.add("btn-checkin-done");
+    btn.classList.remove("btn-checkin-in");
+
+    if (ctx.active_shift) {
+      const workStart = ctx.active_shift.work_start;
+      const openMins = ctx.active_shift.checkin_open_before_minutes || 120;
+      const [h, m] = workStart.split(":").map(Number);
+      const totalMins = h * 60 + m - openMins;
+      const openH = ((Math.floor(totalMins / 60) % 24) + 24) % 24;
+      const openM = ((totalMins % 60) + 60) % 60;
+      const openStr =
+        String(openH).padStart(2, "0") + ":" + String(openM).padStart(2, "0");
+      status.textContent = `Check-in dibuka pukul ${openStr} WIB`;
+    }
+  } else if (ctx.past_cutoff) {
+    btn.disabled = true;
+    btn.classList.add("btn-checkin-done");
+    btn.classList.remove("btn-checkin-in");
+    const cutoff = ctx.active_shift ? ctx.active_shift.cutoff : null;
+    status.textContent = cutoff
+      ? `Absensi sudah ditutup (cutoff: ${cutoff})`
+      : "Batas waktu check-in telah terlewati.";
+  } else {
+    btn.classList.remove("btn-checkin-done");
+    btn.classList.add("btn-checkin-in");
+  }
+}
+
+/* ── Table filter ─────────────────────────────────────────────────────────── */
+
+const _activeFilter = { status: "all", shift: "all" };
+
 function filterTable(btn, value, dimension) {
   const dim = dimension || "status";
   _activeFilter[dim] = value;
 
-  // Update visual & aria state pada tab yang diklik
   const groupId = dim === "shift" ? "filter-tabs-shift" : "filter-tabs-status";
   const group = document.getElementById(groupId);
   if (group) {
-    // Selector dibatasi ke dalam group agar tab status dan shift tidak saling reset
     const selector =
       dim === "shift"
         ? ".mgr-filter-tab--shift"
@@ -46,27 +156,21 @@ function filterTable(btn, value, dimension) {
     btn.setAttribute("aria-pressed", "true");
   }
 
-  // Terapkan filter kombinasi pada semua baris tabel
   document
     .querySelectorAll("#attendance-table tbody tr[data-status]")
     .forEach((row) => {
       const statusMatch =
         _activeFilter.status === "all" ||
         row.dataset.status === _activeFilter.status;
-
-      // data-shift berisi shift_type (mis. "shift_2", "management", "shift_6")
       const shiftMatch =
         _activeFilter.shift === "all" ||
         row.dataset.shift === _activeFilter.shift;
-
       row.style.display = statusMatch && shiftMatch ? "" : "none";
     });
 
-  // Update counter "Menampilkan X baris" jika ada elemen tersebut
   _updateVisibleCount();
 }
 
-/** Perbarui label jumlah baris yang tampil (jika ada elemen #table-visible-count) */
 function _updateVisibleCount() {
   const counter = document.getElementById("table-visible-count");
   if (!counter) return;
@@ -82,14 +186,7 @@ function reviewLeave(id, action) {
   const msg = action === "approved" ? I18N.confirmApprove : I18N.confirmReject;
   if (!confirm(msg)) return;
 
-  fetch("/manager/leaves/" + id + "/review", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": window.APP.CSRF_TOKEN,
-    },
-    body: JSON.stringify({ action }),
-  })
+  apiFetch("/manager/leaves/" + id + "/review", "POST", { action })
     .then((r) => r.json())
     .then((d) => {
       if (d.status !== "ok") return;
@@ -104,22 +201,8 @@ function reviewLeave(id, action) {
 
 /* ── Notifications ────────────────────────────────────────────────────────── */
 
-/**
- * Tandai satu notifikasi sebagai dibaca dan hapus dari panel.
- * @param {string} id - ID notifikasi
- */
 function markNotifRead(id) {
-  fetch("/manager/notifications/read", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": window.APP.CSRF_TOKEN,
-    },
-    body: JSON.stringify({ id }),
-  }).catch(() => {
-    // Silent fail: notifikasi tetap dihapus dari UI bahkan jika request gagal
-  });
-
+  apiFetch("/manager/notifications/read", "POST", { id }).catch(() => {});
   const el = document.getElementById("notif-" + id);
   if (!el) return;
   el.style.transition = "opacity .25s";
@@ -130,17 +213,8 @@ function markNotifRead(id) {
   }, 270);
 }
 
-/** Tandai semua notifikasi sebagai dibaca dan hapus panel. */
 function markAllNotifRead() {
-  fetch("/manager/notifications/read", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": window.APP.CSRF_TOKEN,
-    },
-    body: JSON.stringify({}),
-  }).catch(() => {});
-
+  apiFetch("/manager/notifications/read", "POST", {}).catch(() => {});
   const panel = document.getElementById("notif-panel");
   if (!panel) return;
   panel.style.transition = "opacity .3s";
@@ -148,20 +222,13 @@ function markAllNotifRead() {
   setTimeout(() => panel.remove(), 320);
 }
 
-/**
- * Sinkronisasi badge jumlah notifikasi setelah satu item dihapus.
- * Jika tidak ada sisa item, hapus seluruh panel.
- */
 function _syncNotifBadge() {
   const remaining = document.querySelectorAll(".dash-notif-item").length;
-
-  // Update semua badge yang ada (mungkin ada di header + panel)
   document.querySelectorAll(".dash-notif-badge").forEach((badge) => {
     badge.textContent = remaining;
   });
 
   if (remaining === 0) {
-    // Hapus panel notifikasi
     ["dash-notif-panel", "notif-panel"].forEach((panelId) => {
       const panel = document.getElementById(panelId);
       if (panel) {
@@ -172,5 +239,21 @@ function _syncNotifBadge() {
     });
   }
 }
+
+/* ── Init: sinkronisasi state saat halaman load ────────────────────────────── */
+document.addEventListener("DOMContentLoaded", function () {
+  const state = window.CHECKIN_STATE;
+
+  // Jika state in_early (sudah check-in tapi terlalu awal checkout),
+  // updateCheckoutButton untuk memastikan tombol disabled dengan benar
+  if (state === "in_early") {
+    updateCheckoutButton({
+      today_log: { check_in_at: true, check_out_at: null },
+      can_checkout: false,
+      checkout_too_early: true,
+      checkout_open: window.CHECKOUT_OPEN || "",
+    });
+  }
+});
 
 /* eof */

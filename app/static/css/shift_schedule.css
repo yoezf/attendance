@@ -427,3 +427,96 @@
 .bulk-emp-table tbody tr.bulk-row-selected:hover {
   background: color-mix(in srgb, var(--primary, #3b5bdb) 13%, transparent);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHIFT STAT CARDS — satu kartu per shift_type aktif
+   ─────────────────────────────────────────────────────────────────────────
+   Desain: grid responsif, setiap kartu punya color-strip atas sesuai
+   warna shift (color_hex dari DB), angka besar, label kecil, dan
+   time-range shift di bawah sebagai konteks.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.ss-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+
+.ss-stat-card {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  padding: 0.9rem 1rem 0.8rem;
+  position: relative;
+  overflow: hidden;
+  cursor: default;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.ss-stat-card:hover {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+/* Garis warna atas — identitas shift */
+.ss-stat-card-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 10px 10px 0 0;
+}
+
+/* Badge chip kecil di pojok kanan atas */
+.ss-stat-card-badge {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.7rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 20px;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+}
+
+/* Angka utama */
+.ss-stat-num {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-top: 0.35rem;
+  margin-bottom: 0.25rem;
+  font-variant-numeric: tabular-nums;
+  /* Warna di-set inline dari JS */
+}
+
+/* Label nama shift */
+.ss-stat-label {
+  display: block;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-primary, #111);
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Jam kerja — konteks informatif */
+.ss-stat-time {
+  display: block;
+  font-size: 0.67rem;
+  color: var(--text-faint, #9ca3af);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Kartu khusus "Belum di-assign" — warna netral */
+.ss-stat-card--unassigned .ss-stat-num {
+  color: var(--text-faint, #9ca3af);
+}

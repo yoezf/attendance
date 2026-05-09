@@ -1,288 +1,245 @@
-{% extends "base.html" %} {% block title %}{{ _('Koreksi Absensi') }}{% endblock
+{% extends 'base.html' %} {% block title %}{{ _('Koreksi Absensi') }}{% endblock
 %} {% block head %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/corrections.css') }}"
 />
 {% endblock %} {% block content %}
+
+<!-- ── Page Header ───────────────────────────────────────────────────────── -->
 <div class="page-header">
   <div class="page-header-inner">
     <div>
       <div class="page-header-sub">{{ _('Manajemen') }}</div>
       <div class="page-header-name">{{ _('Koreksi Absensi') }}</div>
     </div>
-    <div class="page-header-right">
-      <button class="btn-corr-add" id="btnOpenCorr">
+    <div
+      class="page-header-right"
+      style="display: flex; align-items: center; gap: 0.5rem"
+    >
+      <button class="btn-dup-scan" id="btnScanDup">
         <svg
-          width="15"
-          height="15"
+          width="13"
+          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           stroke-width="2.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <polyline points="21 21 16.65 16.65" />
+          <line x1="11" y1="8" x2="11" y2="14" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        </svg>
+        {{ _('Scan Duplikat') }}
+        <span class="dup-badge" id="dupBadge" style="display: none"></span>
+      </button>
+      <button class="btn-corr-add" id="btnCorrNew">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
         >
           <line x1="12" y1="5" x2="12" y2="19" />
           <line x1="5" y1="12" x2="19" y2="12" />
         </svg>
-        <span>{{ _('Koreksi Baru') }}</span>
+        {{ _('Koreksi Baru') }}
       </button>
     </div>
   </div>
 </div>
 
+<!-- ── Container ─────────────────────────────────────────────────────────── -->
 <div class="container">
-  <div class="corr-filter-bar">
-    <div class="corr-search-wrap">
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <circle cx="11" cy="11" r="8" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-      <input
-        type="text"
-        id="corrSearch"
-        class="corr-search-input"
-        placeholder="{{ _('Cari nama karyawan…') }}"
-        autocomplete="off"
-      />
-    </div>
-    <select id="corrStatusFilter" class="corr-select form-input form-select">
-      <option value="">{{ _('Semua Status') }}</option>
-      <option value="present">{{ _('Hadir') }}</option>
-      <option value="late">{{ _('Terlambat') }}</option>
-      <option value="absent">{{ _('Tidak Hadir') }}</option>
-      <option value="sick">{{ _('Sakit') }}</option>
-      <option value="day_off">{{ _('Libur') }}</option>
-      <option value="extra_off">{{ _('Izin') }}</option>
-      <option value="remote">{{ _('Remote') }}</option>
-    </select>
+  <!-- TAB NAV -->
+  <div class="corr-tabs">
+    <button class="corr-tab active" data-tab="history">
+      {{ _('Riwayat Koreksi') }}
+    </button>
+    <button class="corr-tab" data-tab="duplicates">
+      {{ _('Duplikat') }}
+      <span class="tab-badge" id="tabDupCount" style="display: none"></span>
+    </button>
+    <!-- [BUG-6 FIX] Tab deteksi absensi hilang -->
+    <button class="corr-tab" data-tab="missing">
+      {{ _('Absensi Hilang') }}
+      <span class="tab-badge tab-badge-warn" id="tabMissingCount" style="display: none"></span>
+    </button>
   </div>
 
-  <div class="corr-table-card">
-    <div class="corr-table-header">
-      <span class="corr-table-title">{{ _('Riwayat Koreksi') }}</span>
-      <span class="corr-count" id="corrCount"
-        >{{ corrections|length }} {{ _('entri') }}</span
-      >
-    </div>
-    <div class="table-wrap">
-      <table class="corr-table" id="corrTable">
-        <thead>
-          <tr>
-            <th>{{ _('Karyawan') }}</th>
-            <th>{{ _('Tanggal') }}</th>
-            <th class="th-hide-sm">{{ _('Sebelum') }}</th>
-            <th class="th-hide-sm">{{ _('Sesudah') }}</th>
-            <th>{{ _('Status') }}</th>
-            <th>{{ _('Oleh') }}</th>
-            <th class="th-action">{{ _('Detail') }}</th>
-          </tr>
-        </thead>
-        <tbody id="corrBody">
-          {% set STATUS_MAP = { 'present': _('Hadir'), 'late': _('Terlambat'),
-          'absent': _('Absen'), 'sick': _('Sakit'), 'day_off': _('Libur'),
-          'extra_off': _('Izin'), 'remote': _('Remote') } %} {% if corrections
-          %} {% for c in corrections %}
-          <tr
-            data-name="{{ c.attendance_log.user.full_name | lower }}"
-            data-status="{{ c.new_status or c.attendance_log.status }}"
-          >
-            <td>
-              <div class="mgr-employee-cell">
-                <div class="mgr-avatar mgr-avatar-sm">
-                  {{ c.attendance_log.user.full_name[:2] | upper }}
-                </div>
-                <div>
-                  <span class="mgr-emp-name"
-                    >{{ c.attendance_log.user.full_name }}</span
-                  >
-                  <span class="mgr-emp-dept"
-                    >{{ c.attendance_log.user.department or '—' }}</span
-                  >
-                </div>
-              </div>
-            </td>
-            <td class="mgr-td-mono">
-              {{ c.attendance_log.work_date | format_date }}
-            </td>
-            <td class="th-hide-sm">
-              <div class="corr-diff-cell">
-                <span class="corr-time-pair"
-                  >{{ c.old_check_in_at | format_time }}<span class="corr-sep"
-                    >→</span
-                  >{{ c.old_check_out_at | format_time }}</span
-                >
-                {% if c.old_status %}
-                <span
-                  class="status-pill pill-{{ c.old_status | replace('_','-') }}"
-                  >{{ STATUS_MAP.get(c.old_status, c.old_status) }}</span
-                >
-                {% endif %}
-              </div>
-            </td>
-            <td class="th-hide-sm">
-              <div class="corr-diff-cell">
-                <span class="corr-time-pair"
-                  >{{ c.new_check_in_at | format_time }}<span class="corr-sep"
-                    >→</span
-                  >{{ c.new_check_out_at | format_time }}</span
-                >
-                {% if c.new_status %}
-                <span
-                  class="status-pill pill-{{ c.new_status | replace('_','-') }}"
-                  >{{ STATUS_MAP.get(c.new_status, c.new_status) }}</span
-                >
-                {% endif %}
-              </div>
-            </td>
-            <td>
-              {% set st = c.new_status or c.attendance_log.status %}
-              <span class="status-pill pill-{{ st | replace('_','-') }}"
-                >{{ STATUS_MAP.get(st, st) }}</span
-              >
-            </td>
-            <td class="mgr-td-muted">{{ c.corrector.full_name.split()[0] }}</td>
-            <td class="td-action">
-              <button
-                class="btn-action btn-detail-corr"
-                data-reason="{{ c.reason }}"
-                data-created="{{ c.created_at.strftime('%d %b %Y %H:%M') }}"
-                data-corrector="{{ c.corrector.full_name }}"
-                data-employee="{{ c.attendance_log.user.full_name }}"
-                data-date="{{ c.attendance_log.work_date | format_date }}"
-                data-old-in="{{ c.old_check_in_at | format_time }}"
-                data-old-out="{{ c.old_check_out_at | format_time }}"
-                data-old-status="{{ c.old_status or '—' }}"
-                data-new-in="{{ c.new_check_in_at | format_time }}"
-                data-new-out="{{ c.new_check_out_at | format_time }}"
-                data-new-status="{{ c.new_status or '—' }}"
-                title="{{ _('Lihat detail') }}"
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                <span>{{ _('Detail') }}</span>
-              </button>
-            </td>
-          </tr>
-          {% endfor %} {% else %}
-          <tr id="emptyRow">
-            <td colspan="7">
-              <div class="corr-empty">
-                <svg
-                  width="36"
-                  height="36"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  style="opacity: 0.3; margin-bottom: 0.75rem"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-                {{ _('Belum ada riwayat koreksi.') }}
-              </div>
-            </td>
-          </tr>
-          {% endif %}
-        </tbody>
-      </table>
-    </div>
-    <div id="noResults" class="corr-empty" style="display: none">
-      {{ _('Tidak ada hasil yang cocok.') }}
-    </div>
-  </div>
-</div>
+  <!-- ── PANEL: RIWAYAT ─────────────────────────────────────────────────── -->
+  <div id="panelHistory" class="corr-panel active" style="display: block">
 
-<!-- MODAL: Koreksi Baru -->
-<div
-  class="modal-overlay"
-  id="modalCorr"
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="modalCorrTitle"
->
-  <div class="modal-box">
-    <div class="modal-header">
-      <span class="modal-title" id="modalCorrTitle"
-        >{{ _('Koreksi Absensi') }}</span
-      >
-      <button
-        class="modal-close"
-        id="btnCloseCorr"
-        aria-label="{{ _('Tutup') }}"
-      >
-        &times;
+    <!-- Filter Bar — satu baris compact -->
+    <div class="corr-filter-bar-v2">
+      <div class="corr-search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input type="text" class="corr-search-input" placeholder="{{ _('Cari karyawan…') }}" id="corrSearch" />
+      </div>
+      <select class="corr-select" id="corrStatusFilter">
+        <option value="">{{ _('Semua Status') }}</option>
+        <option value="present">{{ _('Hadir') }}</option>
+        <option value="late">{{ _('Terlambat') }}</option>
+        <option value="absent">{{ _('Tidak Hadir') }}</option>
+        <option value="sick">{{ _('Sakit') }}</option>
+        <option value="day_off">{{ _('Libur') }}</option>
+        <option value="extra_off">{{ _('Izin') }}</option>
+        <option value="remote">{{ _('Remote') }}</option>
+      </select>
+      <select class="corr-select" id="corrActionFilter">
+        <option value="" {% if not current_action %}selected{% endif %}>{{ _('Semua Aksi') }}</option>
+        <option value="correction" {% if current_action == 'correction' %}selected{% endif %}>{{ _('Koreksi') }}</option>
+        <option value="manual" {% if current_action == 'manual' %}selected{% endif %}>{{ _('Manual') }}</option>
+        <option value="delete" {% if current_action == 'delete' %}selected{% endif %}>{{ _('Hapus') }}</option>
+        <option value="bulk_delete" {% if current_action == 'bulk_delete' %}selected{% endif %}>{{ _('Bulk Hapus') }}</option>
+        <option value="merge" {% if current_action == 'merge' %}selected{% endif %}>{{ _('Merge') }}</option>
+      </select>
+      <button class="btn-filter-toggle" id="btnToggleAdvFilter" title="{{ _('Filter Lanjutan') }}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+        </svg>
+        {{ _('Filter') }}
+        {% if request.args.get('date_from') or request.args.get('date_to') or request.args.get('user_id') %}
+        <span class="filter-active-dot"></span>
+        {% endif %}
       </button>
     </div>
-    <div class="modal-body">
-      <!-- STEP 1 -->
-      <div id="step1">
-        <div class="form-grid">
-          <div class="form-group form-full">
-            <label class="form-label" for="corrEmpSearch"
-              >{{ _('Karyawan') }} <span class="req">*</span></label
+
+    <!-- Advanced Filter — collapsible, default tersembunyi kecuali ada filter aktif -->
+    <div class="corr-adv-filter" id="corrAdvFilter"
+      {% if not (request.args.get('date_from') or request.args.get('date_to') or request.args.get('user_id')) %}
+      style="display:none"
+      {% endif %}
+    >
+      <div class="corr-adv-inner">
+        <div class="corr-adv-field">
+          <label class="corr-adv-label">{{ _('Dari') }}</label>
+          <input type="date" class="corr-date-input" id="histDateFrom" value="{{ request.args.get('date_from', '') }}" />
+        </div>
+        <div class="corr-adv-field">
+          <label class="corr-adv-label">{{ _('Sampai') }}</label>
+          <input type="date" class="corr-date-input" id="histDateTo" value="{{ request.args.get('date_to', '') }}" />
+        </div>
+        <div class="corr-adv-field corr-adv-field-wide">
+          <label class="corr-adv-label">{{ _('Karyawan') }}</label>
+          <select class="corr-select" id="histEmpFilter">
+            <option value="">{{ _('Semua Karyawan') }}</option>
+            {% for e in employees %}
+            <option value="{{ e.id }}" {% if request.args.get('user_id') == e.id %}selected{% endif %}>
+              {{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="corr-adv-actions">
+          <button class="btn-apply-filter" id="btnApplyHistFilter">
+            {{ _('Terapkan') }}
+          </button>
+          {% if request.args.get('date_from') or request.args.get('date_to') or request.args.get('user_id') %}
+          <a href="{{ url_for('manager.corrections') }}" class="btn-clear-filter">{{ _('Reset') }}</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="corr-table-card">
+      <div class="corr-table-header">
+        <span class="corr-table-title">{{ _('Riwayat Koreksi') }}</span>
+        <span class="corr-count" id="corrCount">
+          {% if pagination %}
+            {{ pagination.total }} {{ _('total') }} · {{ _('Hal.') }} {{ pagination.page }}/{{ pagination.pages }}
+          {% else %}
+            {{ corrections|length }} {{ _('entri') }}
+          {% endif %}
+        </span>
+      </div>
+      <div class="table-wrap">
+        <table class="corr-table">
+          <thead>
+            <tr>
+              <th>{{ _('Karyawan') }}</th>
+              <th>{{ _('Tanggal') }}</th>
+              <th>{{ _('Perubahan') }}</th>
+              <th>{{ _('Status Saat Ini') }}</th>
+              <th>{{ _('Aksi') }}</th>
+              <th>{{ _('Oleh') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="corrBody">
+            {% for c in corrections %}
+            <tr
+              data-name="{{ c.employee|lower }}"
+              data-status="{{ c.current_status }}"
+              data-action="{{ c.action_type }}"
             >
-            {# Hidden input menyimpan user_id yang dipilih (dibaca oleh JS) #}
-            <input type="hidden" id="corrEmployee" />
-            <div class="emp-search-wrap" id="empSearchWrap">
-              <div class="emp-search-input-row">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="emp-search-icon"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
-                <input
-                  type="text"
-                  id="corrEmpSearch"
-                  class="form-input emp-search-text"
-                  placeholder="{{ _('Ketik nama karyawan…') }}"
-                  autocomplete="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                />
+              <td>
+                <div class="mgr-employee-cell">
+                  <div class="mgr-avatar">{{ c.employee[:2]|upper }}</div>
+                  <div>
+                    <span class="mgr-emp-name">{{ c.employee }}</span>
+                    {% if c.dept %}
+                    <span class="mgr-emp-dept">{{ c.dept }}</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </td>
+              <td class="mgr-td-mono">{{ c.work_date }}</td>
+              <td>
+                <!-- Tampilan ringkas: before → after dalam satu sel -->
+                <div class="corr-change-cell">
+                  <div class="corr-change-row">
+                    {% if c.old_status %}
+                    <span class="status-pill pill-{{ c.old_status }} pill-sm">{{ _(c.old_status|replace('_',' ')|title) }}</span>
+                    {% endif %}
+                    {% if c.old_in != '—' or c.old_out != '—' %}
+                    <span class="corr-time-compact">{{ c.old_in }}–{{ c.old_out }}</span>
+                    {% endif %}
+                  </div>
+                  {% if c.new_status or (c.new_in != '—') or (c.new_out != '—') %}
+                  <div class="corr-change-arrow">↓</div>
+                  <div class="corr-change-row corr-change-new">
+                    {% if c.new_status %}
+                    <span class="status-pill pill-{{ c.new_status }} pill-sm">{{ _(c.new_status|replace('_',' ')|title) }}</span>
+                    {% endif %}
+                    {% if c.new_in != '—' or c.new_out != '—' %}
+                    <span class="corr-time-compact">{{ c.new_in }}–{{ c.new_out }}</span>
+                    {% endif %}
+                  </div>
+                  {% endif %}
+                </div>
+              </td>
+              <td>
+                {% if c.current_status %}
+                <span class="status-pill pill-{{ c.current_status }}">
+                  {{ _(c.current_status|replace('_',' ')|title) }}
+                </span>
+                {% else %}
+                <span class="mgr-td-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% set atype = c.action_type %}
+                <span class="action-badge action-{{ atype }}">
+                  {% if atype == 'correction' %}✏️
+                  {% elif atype == 'delete' or atype == 'bulk_delete' %}🗑️
+                  {% elif atype == 'merge' %}🔀
+                  {% else %}📝
+                  {% endif %}
+                  {{ _(atype|replace('_',' ')|title) }}
+                </span>
+              </td>
+              <td class="mgr-td-muted">{{ c.corrector }}</td>
+              <td>
+                {% if c.log_id %}
                 <button
-                  type="button"
-                  class="emp-search-clear"
-                  id="empSearchClear"
-                  aria-label="{{ _('Hapus pilihan') }}"
-                  style="display: none"
+                  class="btn-detail-corr"
+                  onclick="openLogDetail('{{ c.log_id }}')"
                 >
                   <svg
                     width="12"
@@ -290,509 +247,736 @@
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
+                    stroke-width="2"
                   >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
                   </svg>
+                  {{ _('Detail') }}
                 </button>
-              </div>
-              <ul
-                class="emp-dropdown"
-                id="empDropdown"
-                role="listbox"
-                aria-label="{{ _('Daftar karyawan') }}"
-                style="display: none"
-              >
-                {% for emp in employees %}
-                <li
-                  class="emp-dropdown-item"
-                  role="option"
-                  data-id="{{ emp.id }}"
-                  data-name="{{ emp.full_name }}"
-                  data-dept="{{ emp.department or '' }}"
-                  data-search="{{ (emp.full_name ~ ' ' ~ (emp.department or '') ~ ' ' ~ (emp.employee_code or '')) | lower }}"
-                >
-                  <span class="emp-dd-avatar"
-                    >{{ emp.full_name[:2] | upper }}</span
-                  >
-                  <span class="emp-dd-info">
-                    <span class="emp-dd-name">{{ emp.full_name }}</span>
-                    {% if emp.department %}<span class="emp-dd-dept"
-                      >{{ emp.department }}</span
-                    >{% endif %}
-                  </span>
-                </li>
-                {% endfor %}
-                <li
-                  class="emp-dropdown-empty"
-                  id="empDropdownEmpty"
-                  style="display: none"
-                >
-                  {{ _('Tidak ada karyawan yang cocok') }}
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div class="form-group form-full">
-            <label class="form-label" for="corrDate"
-              >{{ _('Tanggal Absensi') }} <span class="req">*</span></label
-            >
-            <input
-              type="date"
-              id="corrDate"
-              class="form-input"
-              max="{{ now.date() }}"
-            />
-          </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        {% if not corrections %}
+        <div
+          id="corrEmptyHistory"
+          style="
+            text-align: center;
+            padding: 2.5rem 1rem;
+            color: var(--text-faint);
+          "
+        >
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border);display:block;margin:0 auto .75rem">
+            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          {{ _('Belum ada riwayat koreksi.') }}
         </div>
-        <button class="btn-modal-submit w-full mt-2" id="btnLoadLog" disabled>
+        {% endif %}
+
+        <div
+          id="corrNoResults"
+          style="
+            display: none;
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-faint);
+          "
+        >
+          {{ _('Tidak ada hasil yang sesuai filter.') }}
+        </div>
+      </div>
+
+      {% if pagination and pagination.pages > 1 %}
+      <div class="corr-pagination">
+        {% if pagination.has_prev %}
+        <a
+          href="{{ url_for('manager.corrections', page=pagination.prev_num, action=current_action, date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}"
+          class="btn-page"
+        >
+          ‹ {{ _('Sebelumnya') }}
+        </a>
+        {% endif %}
+        <span class="page-info">
+          {{ _('Hal.') }} {{ pagination.page }} / {{ pagination.pages }}
+          &nbsp;·&nbsp; {{ pagination.total }} {{ _('entri') }}
+        </span>
+        {% if pagination.has_next %}
+        <a
+          href="{{ url_for('manager.corrections', page=pagination.next_num, action=current_action, date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}"
+          class="btn-page"
+        >
+          {{ _('Berikutnya') }} ›
+        </a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <!-- /panelHistory -->
+
+  <!-- ── PANEL: DUPLIKAT ────────────────────────────────────────────────── -->
+  <div id="panelDuplicates" class="corr-panel" style="display: none">
+    <div class="dup-panel-topbar">
+      <input type="date" class="dup-date-input" id="dupDateFrom" />
+      <input type="date" class="dup-date-input" id="dupDateTo" />
+      <button class="btn-refresh" id="btnRefreshDup">
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+        >
+          <polyline points="23 4 23 10 17 10" />
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+        </svg>
+        {{ _('Refresh') }}
+      </button>
+      <span class="dup-summary" id="dupSummary"></span>
+    </div>
+
+    <div
+      id="dupLoading"
+      style="
+        display: none;
+        text-align: center;
+        padding: 2rem;
+        color: var(--text-muted);
+      "
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        style="
+          animation: spin 1s linear infinite;
+          display: inline-block;
+          vertical-align: middle;
+          margin-right: 0.5rem;
+        "
+      >
+        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+      </svg>
+      {{ _('Memuat data duplikat…') }}
+    </div>
+
+    <div id="dupEmpty" style="display: none">
+      <div class="corr-empty-state">
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          style="color: var(--text-faint)"
+        >
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <p style="color: var(--text-muted); margin: 0.75rem 0 0">
+          {{ _('Tidak ada duplikat ditemukan pada rentang tanggal ini.') }}
+        </p>
+      </div>
+    </div>
+
+    <div id="dupGroupList"></div>
+
+    <!-- BULK BAR -->
+    <div class="bulk-bar" id="bulkBar" style="display: none">
+      <div style="display: flex; align-items: center; gap: 0.75rem">
+        <span id="bulkSelectedCount" class="bulk-bar-count">0 log dipilih</span>
+      </div>
+      <div class="bulk-bar-actions">
+        <button class="btn-bulk-cancel" id="btnBulkCancel">
+          {{ _('Batal') }}
+        </button>
+        <button class="btn-bulk-delete" id="btnBulkDelete">
           <svg
-            id="loadSpinner"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+          >
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14H6L5 6" />
+            <path d="M10 11v6M14 11v6" />
+            <path d="M9 6V4h6v2" />
+          </svg>
+          {{ _('Hapus yang Dipilih') }}
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- /panelDuplicates -->
+
+  <!-- ── PANEL: ABSENSI HILANG ─────────────────────────────────────────────── -->
+  <!-- [BUG-6 FIX] Deteksi hari kerja yang tidak ada log absensi sama sekali -->
+  <div id="panelMissing" class="corr-panel" style="display: none">
+
+    <div class="missing-topbar">
+      <div class="missing-filters">
+        <div class="missing-filter-field">
+          <label class="corr-adv-label">{{ _('Dari') }}</label>
+          <input type="date" id="missingDateFrom" class="corr-date-input" />
+        </div>
+        <div class="missing-filter-field">
+          <label class="corr-adv-label">{{ _('Sampai') }}</label>
+          <input type="date" id="missingDateTo" class="corr-date-input" />
+        </div>
+        <div class="missing-filter-field missing-filter-wide">
+          <label class="corr-adv-label">{{ _('Karyawan') }}</label>
+          <select id="missingUserFilter" class="corr-select">
+            <option value="">{{ _('Semua Karyawan') }}</option>
+            {% for e in employees %}
+            <option value="{{ e.id }}">
+              {{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn-corr-add" id="btnCheckMissing">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          {{ _('Cek Sekarang') }}
+        </button>
+        <span class="missing-summary" id="missingSummary"></span>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="missingLoading" style="display:none; text-align:center; padding:2rem; color:var(--text-muted)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        style="animation:spin 1s linear infinite; display:inline-block; vertical-align:middle; margin-right:.5rem">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+      </svg>
+      {{ _('Memuat data…') }}
+    </div>
+
+    <!-- Empty state -->
+    <div id="missingEmpty" style="display:none">
+      <div class="corr-empty-state">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--text-faint)">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p style="color:var(--text-muted); margin:.75rem 0 0">
+          {{ _('Tidak ada absensi yang hilang pada rentang tanggal ini.') }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Prompt state (belum dicek) -->
+    <div id="missingPrompt">
+      <div class="corr-empty-state">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border)">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          <line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
+        </svg>
+        <p style="color:var(--text-faint); margin:.75rem 0 0; font-size:.85rem">
+          {{ _('Pilih rentang tanggal lalu klik Cek Sekarang') }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Hasil tabel -->
+    <div id="missingResults" style="display:none">
+      <div class="missing-result-header">
+        <span class="missing-result-title" id="missingResultTitle"></span>
+        <button class="btn-secondary" id="btnFillAllMissing" style="font-size:.775rem; padding:.35rem .8rem">
+          📝 {{ _('Buat Semua (Absent)') }}
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table class="corr-table">
+          <thead>
+            <tr>
+              <th>{{ _('Karyawan') }}</th>
+              <th>{{ _('Tanggal') }}</th>
+              <th>{{ _('Hari') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="missingTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+  <!-- /panelMissing -->
+
+</div>
+<!-- /container -->
+
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<!-- Modal: KOREKSI BARU / EDIT LOG                                          -->
+<!-- ════════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalCorr" style="display: none">
+  <div class="modal-box modal-md">
+    <div class="modal-header">
+      <span class="modal-title" id="corrModalTitle"
+        >✏️ {{ _('Koreksi Absensi') }}</span
+      >
+      <button class="modal-close" id="btnCloseCorr">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- Employee source hidden select (data source autocomplete dari Jinja) -->
+      <select id="corrEmployeeSource" style="display: none">
+        <option value=""></option>
+        {% for e in employees %}
+        <option value="{{ e.id }}">
+          {{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+      <input type="hidden" id="corrEmployee" />
+
+      <!-- ── Karyawan (autocomplete) ── -->
+      <div class="form-group">
+        <label class="form-label"
+          >{{ _('Karyawan') }} <span class="req">*</span></label
+        >
+        <div class="corr-emp-wrap">
+          <svg
+            class="corr-emp-icon"
             width="14"
             height="14"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.5"
-            style="display: none"
-            class="spin"
+            stroke-width="2"
           >
-            <path
-              d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-            />
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          {{ _('Cari Data Absensi') }}
+          <input
+            type="text"
+            id="corrEmpSearch"
+            class="form-input corr-emp-input"
+            placeholder="{{ _('Ketik nama karyawan…') }}"
+            autocomplete="off"
+          />
+          <button
+            class="corr-emp-clear"
+            id="corrEmpClear"
+            style="display: none"
+            title="Hapus pilihan"
+          >
+            ×
+          </button>
+        </div>
+        <div
+          class="corr-emp-dropdown"
+          id="corrEmpDropdown"
+          style="display: none"
+        ></div>
+      </div>
+
+      <!-- ── Tanggal ── -->
+      <div class="form-group">
+        <label class="form-label"
+          >{{ _('Tanggal Absensi') }} <span class="req">*</span></label
+        >
+        <input type="date" id="corrDate" class="form-input" />
+        <!-- [BUG-2 FIX] Info akun dibuat — hanya petunjuk, backend tidak blokir -->
+        <small id="created-at-hint" class="corr-created-hint" style="display:none"></small>
+      </div>
+
+      <!-- Error step 1 -->
+      <div class="form-error" id="corrStep1Error" style="display: none"></div>
+
+      <!-- ── Preview data saat ini ── -->
+      <div id="corrDataPreview" style="display: none"></div>
+
+      <!-- ── Peringatan duplikat ── -->
+      <!-- [FIX-3] Hapus satu dari dua display:none — hanya satu yang diperlukan -->
+      <div
+        id="corrDupWarning"
+        style="display: none"
+      >
+        ⚠️ <span id="corrDupWarnText" style="flex: 1"></span>
+        <button
+          id="btnGoToDupPanel"
+          class="btn-secondary"
+          style="font-size: 0.75rem; padding: 0.2rem 0.6rem; margin-left: auto"
+        >
+          {{ _('Lihat Duplikat') }}
         </button>
       </div>
 
-      <!-- STEP 2A: Koreksi log yang sudah ada -->
-      <div id="step2" style="display: none">
-        <div class="corr-preview-card">
-          <div class="corr-preview-label">{{ _('Data saat ini') }}</div>
-          <div class="corr-preview-row">
-            <div class="corr-preview-item">
-              <span class="corr-preview-key">Check-in</span
-              ><span class="corr-preview-val" id="previewIn">—</span>
-            </div>
-            <div class="corr-preview-divider"></div>
-            <div class="corr-preview-item">
-              <span class="corr-preview-key">Check-out</span
-              ><span class="corr-preview-val" id="previewOut">—</span>
-            </div>
-            <div class="corr-preview-divider"></div>
-            <div class="corr-preview-item">
-              <span class="corr-preview-key">{{ _('Status') }}</span
-              ><span class="corr-preview-val" id="previewStatus">—</span>
-            </div>
-          </div>
-        </div>
-        <input type="hidden" id="corrAttendanceId" />
-        <div class="corr-office-info" id="officeInfo" style="display: none">
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <span id="officeInfoText"></span>
-        </div>
-        <div class="form-grid mt-2">
-          <div class="form-group">
-            <label class="form-label" for="corrNewIn"
-              >{{ _('Check-in Baru') }}</label
-            >
-            <input type="time" id="corrNewIn" class="form-input" />
-            <span class="form-hint"
-              >{{ _('Kosongkan jika tidak diubah') }}</span
-            >
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="corrNewOut"
-              >{{ _('Check-out Baru') }}</label
-            >
-            <input type="time" id="corrNewOut" class="form-input" />
-            <span class="form-hint"
-              >{{ _('Kosongkan jika tidak diubah') }}</span
-            >
-          </div>
-          <div class="form-group form-full">
-            <label class="form-label" for="corrNewStatus">
-              {{ _('Status Baru') }}
-              <span
-                class="corr-auto-badge"
-                id="autoStatusBadge"
-                style="display: none"
-                >{{ _('otomatis') }}</span
-              >
-            </label>
-            <select id="corrNewStatus" class="form-input form-select">
-              <option value="">— {{ _('Tidak diubah') }} —</option>
-              <option value="present">{{ _('Hadir') }}</option>
-              <option value="late">{{ _('Terlambat') }}</option>
-              <option value="absent">{{ _('Tidak Hadir') }}</option>
-              <option value="sick">{{ _('Sakit') }}</option>
-              <option value="day_off">{{ _('Libur') }}</option>
-              <option value="extra_off">{{ _('Izin') }}</option>
-              <option value="remote">{{ _('Remote') }}</option>
-            </select>
-            <span
-              class="form-hint"
-              id="autoStatusHint"
-              style="display: none"
-            ></span>
-          </div>
-          <div class="form-group form-full">
-            <label class="form-label" for="corrReason"
-              >{{ _('Alasan Koreksi') }} <span class="req">*</span></label
-            >
-            <textarea
-              id="corrReason"
-              class="form-input"
-              rows="3"
-              placeholder="{{ _('Jelaskan alasan koreksi ini…') }}"
-              style="resize: vertical; min-height: 72px"
-            ></textarea>
-          </div>
-        </div>
-        <div class="form-error" id="corrError" style="display: none"></div>
-      </div>
-
-      <!-- STEP 2B: Buat absensi baru -->
-      <div id="step2b" style="display: none">
-        <div class="notice notice-warning" style="margin-bottom: 1rem">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            style="flex-shrink: 0; margin-top: 1px"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <span
-            >{{ _('Karyawan ini tidak memiliki data absensi pada tanggal
-            tersebut. Isi formulir di bawah untuk membuat catatan kehadiran
-            manual.') }}</span
-          >
-        </div>
-        <div class="corr-office-info" id="officeInfoB" style="display: none">
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <span id="officeInfoTextB"></span>
-        </div>
-        <div class="form-grid mt-2">
-          <div class="form-group" id="newLogInGroup">
-            <label class="form-label" for="newLogIn"
-              >Check-in <span class="req" id="newLogInReq">*</span></label
-            >
-            <input type="time" id="newLogIn" class="form-input" />
-            <span class="form-hint" id="newLogInHint" style="display: none"
-              >{{ _('Tidak diperlukan untuk status ini') }}</span
-            >
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="newLogOut">Check-out</label>
-            <input type="time" id="newLogOut" class="form-input" />
-            <span class="form-hint"
-              >{{ _('Kosongkan jika belum check-out') }}</span
-            >
-          </div>
-          <div class="form-group form-full">
-            <label class="form-label" for="newLogStatus">
-              {{ _('Status') }}
-              <span
-                class="corr-auto-badge"
-                id="autoStatusBadgeB"
-                style="display: none"
-                >{{ _('otomatis') }}</span
-              >
-            </label>
-            <select id="newLogStatus" class="form-input form-select">
-              <option value="present">{{ _('Hadir') }}</option>
-              <option value="late">{{ _('Terlambat') }}</option>
-              <option value="absent">{{ _('Tidak Hadir') }}</option>
-              <option value="sick">{{ _('Sakit') }}</option>
-              <option value="day_off">{{ _('Libur') }}</option>
-              <option value="extra_off">{{ _('Izin') }}</option>
-              <option value="remote">{{ _('Remote') }}</option>
-            </select>
-            <span
-              class="form-hint"
-              id="autoStatusHintB"
-              style="display: none"
-            ></span>
-          </div>
-          <div class="form-group form-full">
-            <label class="form-label" for="newLogReason"
-              >{{ _('Alasan / Keterangan') }} <span class="req">*</span></label
-            >
-            <textarea
-              id="newLogReason"
-              class="form-input"
-              rows="3"
-              placeholder="{{ _('Contoh: karyawan lupa check-in, telah hadir secara fisik…') }}"
-              style="resize: vertical; min-height: 72px"
-            ></textarea>
-          </div>
-        </div>
-        <div class="form-error" id="newLogError" style="display: none"></div>
-      </div>
-
-      <div
-        id="notFoundNotice"
-        class="notice notice-warning mt-2"
-        style="display: none"
-      >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+      <!-- ── Form fields (muncul setelah lookup) ── -->
+      <div id="corrFormFields" style="display: none">
+        <div
+          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem"
         >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="8" x2="12" y2="12" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </svg>
-        <span id="notFoundMsg">{{ _('Terjadi kesalahan.') }}</span>
+          <div class="form-group">
+            <label class="form-label">{{ _('Check-in Baru') }}</label>
+            <input type="time" id="corrNewIn" class="form-input" />
+            <span class="form-hint">{{ _('Kosongkan jika tidak diubah') }}</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label">{{ _('Check-out Baru') }}</label>
+            <input type="time" id="corrNewOut" class="form-input" />
+            <span class="form-hint">{{ _('Kosongkan jika tidak diubah') }}</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label
+            class="form-label"
+            style="display: flex; align-items: center; gap: 0.5rem"
+          >
+            {{ _('Status Baru') }}
+            <span
+              class="corr-auto-badge"
+              id="corrAutoStatus"
+              style="display: none"
+            ></span>
+            <span
+              class="corr-auto-label"
+              style="font-size: 0.7rem; color: var(--text-faint); font-weight: 400"
+              >OTOMATIS</span
+            >
+          </label>
+          <select id="corrNewStatus" class="form-input">
+            <option value="">— {{ _('Tidak diubah') }} —</option>
+            <option value="present">{{ _('Hadir') }}</option>
+            <option value="late">{{ _('Terlambat') }}</option>
+            <option value="absent">{{ _('Tidak Hadir') }}</option>
+            <option value="sick">{{ _('Sakit') }}</option>
+            <option value="day_off">{{ _('Libur') }}</option>
+            <option value="extra_off">{{ _('Izin') }}</option>
+            <option value="remote">{{ _('Remote') }}</option>
+          </select>
+          <span class="form-hint" id="corrStatusHint"></span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"
+            >{{ _('Alasan Koreksi') }} <span class="req">*</span></label
+          >
+          <textarea
+            id="corrReason"
+            class="form-input"
+            rows="2"
+            placeholder="{{ _('Contoh: Lupa checkout, koreksi jam masuk…') }}"
+          ></textarea>
+        </div>
+
+        <!-- Hapus Log -->
+        <div
+          id="corrDeleteRow"
+          style="display: none; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px dashed var(--border)"
+        >
+          <button id="btnDeleteThisLog" class="btn-link-danger">
+            🗑️ {{ _('Hapus Log Ini') }}
+          </button>
+        </div>
+
+        <div
+          class="form-error"
+          id="corrError"
+          style="display: none; margin-top: 0.625rem"
+        ></div>
       </div>
     </div>
-
+    <!-- /modal-body -->
     <div class="modal-footer">
-      <button class="btn-modal-cancel" id="btnCancelCorr">
-        {{ _('Batal') }}
-      </button>
-      <button
-        class="btn-modal-submit"
-        id="btnSubmitCorr"
-        style="display: none"
-        disabled
-      >
+      <button class="btn-secondary" id="btnCancelCorr">{{ _('Batal') }}</button>
+      <button class="btn-corr-add" id="btnCorrSearch">
         <svg
-          id="submitSpinner"
-          width="14"
-          height="14"
+          width="13"
+          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           stroke-width="2.5"
-          style="display: none"
-          class="spin"
         >
-          <path
-            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-          />
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-        {{ _('Simpan Koreksi') }}
+        {{ _('Cari Data Absensi') }}
       </button>
-      <button
-        class="btn-modal-submit btn-submit-add"
-        id="btnSubmitNew"
-        style="display: none"
-        disabled
-      >
-        <svg
-          id="submitNewSpinner"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          style="display: none"
-          class="spin"
-        >
-          <path
-            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-          />
-        </svg>
-        {{ _('Buat Absensi Manual') }}
+      <button class="btn-corr-add" id="btnCorrSubmit" style="display: none">
+        <span id="corrSubmitSpinner" style="display: none">⏳</span>
+        ✏️ {{ _('Simpan Koreksi') }}
       </button>
     </div>
   </div>
 </div>
 
-<!-- MODAL: Detail Koreksi -->
-<div
-  class="modal-overlay"
-  id="modalDetail"
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="modalDetailTitle"
->
-  <div class="modal-box modal-box-sm">
+<!-- Modal: DETAIL LOG -->
+<div class="modal-overlay" id="modalLogDetail" style="display: none">
+  <div class="modal-box modal-md">
     <div class="modal-header">
-      <span class="modal-title" id="modalDetailTitle"
-        >{{ _('Detail Koreksi') }}</span
-      >
-      <button
-        class="modal-close"
-        id="btnCloseDetail"
-        aria-label="{{ _('Tutup') }}"
-      >
-        &times;
-      </button>
+      <span class="modal-title">📋 {{ _('Detail Log Absensi') }}</span>
+      <button class="modal-close" id="btnCloseLogDetail">×</button>
     </div>
-    <div class="modal-body">
-      <div class="corr-detail-meta">
-        <div class="corr-detail-row">
-          <span class="corr-detail-key">{{ _('Karyawan') }}</span
-          ><span class="corr-detail-val" id="detEmployee">—</span>
-        </div>
-        <div class="corr-detail-row">
-          <span class="corr-detail-key">{{ _('Tanggal') }}</span
-          ><span class="corr-detail-val" id="detDate">—</span>
-        </div>
-        <div class="corr-detail-row">
-          <span class="corr-detail-key">{{ _('Dikoreksi oleh') }}</span
-          ><span class="corr-detail-val" id="detCorrector">—</span>
-        </div>
-        <div class="corr-detail-row">
-          <span class="corr-detail-key">{{ _('Waktu koreksi') }}</span
-          ><span class="corr-detail-val" id="detCreated">—</span>
-        </div>
-      </div>
-      <div class="corr-diff-block">
-        <div class="corr-diff-col corr-diff-old">
-          <div class="corr-diff-head">{{ _('Sebelum') }}</div>
-          <div class="corr-diff-row">
-            <span class="corr-diff-key">Check-in</span
-            ><span class="corr-diff-val" id="detOldIn">—</span>
-          </div>
-          <div class="corr-diff-row">
-            <span class="corr-diff-key">Check-out</span
-            ><span class="corr-diff-val" id="detOldOut">—</span>
-          </div>
-          <div class="corr-diff-row">
-            <span class="corr-diff-key">{{ _('Status') }}</span
-            ><span class="corr-diff-val" id="detOldStatus">—</span>
-          </div>
-        </div>
-        <div class="corr-diff-arrow">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="5" y1="12" x2="19" y2="12" />
-            <polyline points="12 5 19 12 12 19" />
-          </svg>
-        </div>
-        <div class="corr-diff-col corr-diff-new">
-          <div class="corr-diff-head">{{ _('Sesudah') }}</div>
-          <div class="corr-diff-row">
-            <span class="corr-diff-key">Check-in</span
-            ><span class="corr-diff-val" id="detNewIn">—</span>
-          </div>
-          <div class="corr-diff-row">
-            <span class="corr-diff-key">Check-out</span
-            ><span class="corr-diff-val" id="detNewOut">—</span>
-          </div>
-          <div class="corr-diff-row">
-            <span class="corr-diff-key">{{ _('Status') }}</span
-            ><span class="corr-diff-val" id="detNewStatus">—</span>
-          </div>
-        </div>
-      </div>
-      <div class="corr-reason-block">
-        <div class="corr-reason-label">{{ _('Alasan Koreksi') }}</div>
-        <div class="corr-reason-text" id="detReason">—</div>
+    <div class="modal-body" id="logDetailBody">
+      <div
+        style="text-align: center; padding: 1.5rem; color: var(--text-muted)"
+      >
+        {{ _('Memuat…') }}
       </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn-modal-cancel" id="btnCloseDetail2">
+    <!-- [FEAT-1] Footer dengan ID agar JS bisa inject tombol Restore/Edit -->
+    <div class="modal-footer" id="logDetailFooter">
+      <button class="btn-secondary" id="btnCloseLogDetailFooter">
         {{ _('Tutup') }}
       </button>
     </div>
   </div>
 </div>
 
+<!-- Modal: MERGE DUPLIKAT -->
+<div class="modal-overlay" id="modalMerge" style="display: none">
+  <div class="modal-box modal-md">
+    <div class="modal-header">
+      <span class="modal-title">🔀 {{ _('Merge Duplikat') }}</span>
+      <button class="modal-close" id="btnCloseMerge">×</button>
+    </div>
+    <div class="modal-body">
+      <p
+        style="font-size: 0.8375rem; color: var(--text-muted); margin-bottom: 1rem"
+      >
+        {{ _('Pilih log yang akan dipertahankan. Log lainnya akan di-hapus (soft-delete) dan dicatat di audit trail.') }}
+      </p>
+      <div id="mergeLogCards" class="merge-cards-list"></div>
+      <div class="form-group" style="margin-top: 1rem">
+        <label class="form-label"
+          >{{ _('Alasan Merge') }} <span class="req">*</span></label
+        >
+        <textarea
+          id="mergeReason"
+          class="form-input"
+          rows="2"
+          placeholder="{{ _('Contoh: Duplikat dari scheduler vs GPS check-in…') }}"
+        ></textarea>
+      </div>
+      <div class="form-error" id="mergeError" style="display: none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" id="btnCancelMerge">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn-danger" id="btnConfirmMerge" disabled>
+        <span id="mergeSpinner" style="display: none">⏳</span>
+        🔀 {{ _('Konfirmasi Merge') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: KONFIRMASI HAPUS / RESTORE (shared) -->
+<div class="modal-overlay" id="modalConfirmDelete" style="display: none">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <span class="modal-title">🗑️ {{ _('Konfirmasi Hapus') }}</span>
+      <button class="modal-close" id="btnCloseConfirmDelete">×</button>
+    </div>
+    <div class="modal-body">
+      <p
+        id="confirmDeleteMsg"
+        style="font-size: 0.8375rem; color: var(--text-muted); margin-bottom: 1rem"
+      ></p>
+      <div class="form-group">
+        <label class="form-label"
+          >{{ _('Alasan') }} <span class="req">*</span></label
+        >
+        <textarea
+          id="confirmDeleteReason"
+          class="form-input"
+          rows="2"
+          placeholder="{{ _('Masukkan alasan…') }}"
+        ></textarea>
+      </div>
+      <div
+        class="form-error"
+        id="confirmDeleteError"
+        style="display: none"
+      ></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" id="btnCancelConfirmDelete">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn-danger" id="btnDoDelete">
+        <span id="deleteSpinner" style="display: none">⏳</span>
+        🗑️ {{ _('Hapus') }}
+      </button>
+    </div>
+  </div>
+</div>
+
 {% endblock %} {% block scripts %}
-<script>
-  const I18N = {
-    corrStatusPresent  : "{{ _('Hadir') }}",
-    corrStatusLate     : "{{ _('Terlambat') }}",
-    corrStatusAbsent   : "{{ _('Tidak Hadir') }}",
-    corrStatusSick     : "{{ _('Sakit') }}",
-    corrStatusDayOff   : "{{ _('Libur') }}",
-    corrStatusExtraOff : "{{ _('Izin') }}",
-    corrStatusRemote   : "{{ _('Remote') }}",
-    corrError          : "{{ _('Terjadi kesalahan.') }}",
-    corrFetchFailed    : "{{ _('Gagal mengambil data. Periksa koneksi Anda.') }}",
-    corrSubmitFailed   : "{{ _('Gagal mengirim. Periksa koneksi Anda.') }}",
-    {#
-       Template: {start} = jam kerja (mis. "08.00"), {tol} = menit toleransi
-    #}
-    corrOfficeHoursLabel : "{{ _('Jam kerja kantor: {start} — toleransi telat {tol} menit') }}",
-    corrAutoStatus       : "{{ _('Status dihitung otomatis') }}",
-    corrLateSuffix       : "{{ _('(terlambat dari jam {start} + {tol}m toleransi)') }}",
-    corrOnTimeSuffix     : "{{ _('(tepat waktu, masuk sebelum {start} + {tol}m)') }}",
-    corrRequiredFields   : "{{ _('Karyawan, tanggal, dan alasan wajib diisi.') }}",
-    corrRequiredFieldsWithIn : "{{ _('Karyawan, tanggal, jam check-in, dan alasan wajib diisi.') }}",
-    {#
-       Template: {n} = jumlah entri
-    #}
-    corrEntries          : "{{ _('Menampilkan {n} entri') }}",
-  };
+<style>
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .corr-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1rem;
+    text-align: center;
+  }
+  .corr-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+  }
+  .btn-page {
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-page:hover { background: var(--bg-hover); }
 
-  // Status yang tidak memerlukan jam check-in
-  const STATUS_NO_CHECKIN = new Set(['day_off', 'extra_off', 'sick', 'absent']);
-
-  function updateNewLogInRequired() {
-    const status = document.getElementById('newLogStatus')?.value || '';
-    const req    = document.getElementById('newLogInReq');
-    const hint   = document.getElementById('newLogInHint');
-    const input  = document.getElementById('newLogIn');
-    const isOptional = STATUS_NO_CHECKIN.has(status);
-    if (req)   req.style.display   = isOptional ? 'none'   : '';
-    if (hint)  hint.style.display  = isOptional ? 'inline' : 'none';
-    if (input) input.required      = !isOptional;
+  /* Detail modal table */
+  #logDetailBody table {
+    width: 100%;
+    font-size: 0.8125rem;
+    border-collapse: collapse;
+  }
+  #logDetailBody td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  #logDetailBody td:first-child {
+    color: var(--text-muted);
+    width: 38%;
+    font-size: 0.775rem;
+  }
+  .detail-corr-history { margin-top: 1rem; }
+  .detail-corr-item {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    const sel = document.getElementById('newLogStatus');
-    if (sel) {
-      sel.addEventListener('change', updateNewLogInRequired);
-      updateNewLogInRequired();
-    }
-  });
-</script>
+  /* [FEAT-1] Deleted log notice di detail modal */
+  .detail-deleted-notice {
+    background: var(--danger-bg, #fee2e2);
+    border: 1px solid #fca5a5;
+    border-left: 3px solid var(--danger);
+    border-radius: var(--radius-xs);
+    padding: 0.6rem 0.875rem;
+    font-size: 0.8rem;
+    color: #7f1d1d;
+    margin-bottom: 0.875rem;
+  }
+
+  /* [FEAT-1] Deleted log preview di modal koreksi */
+  .corr-preview-deleted {
+    background: var(--danger-bg, #fee2e2) !important;
+    border-color: #fca5a5 !important;
+  }
+  .corr-preview-deleted-banner {
+    font-size: 0.775rem;
+    font-weight: 600;
+    color: #7f1d1d;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid #fca5a5;
+  }
+
+  /* Compact change cell di tabel */
+  .corr-change-cell { display: flex; flex-direction: column; gap: 0.1rem; }
+  .corr-change-row {
+    display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;
+    font-size: 0.775rem;
+  }
+  .corr-change-new { opacity: 0.9; }
+  .corr-change-arrow {
+    font-size: 0.65rem; color: var(--text-faint); line-height: 1;
+    padding-left: 0.15rem;
+  }
+  .corr-time-compact {
+    font-family: monospace; font-size: 0.775rem; color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .pill-sm { font-size: 0.65rem !important; padding: 0.1rem 0.35rem !important; }
+
+  /* Filter tambahan */
+  .corr-filter-bar-extended {
+    margin-top: -0.375rem;
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+  .corr-filter-date-group {
+    display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+  }
+  .corr-filter-label {
+    font-size: 0.775rem; color: var(--text-muted); white-space: nowrap;
+  }
+  .corr-date-input {
+    padding: 0.45rem 0.65rem;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--bg-card);
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color var(--transition);
+    min-width: 130px;
+  }
+  .corr-date-input:focus { border-color: var(--brand); }
+  .btn-apply-filter {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    padding: 0.45rem 0.875rem;
+    border-radius: var(--radius-xs);
+    background: var(--brand); color: #fff; border: none;
+    font-size: 0.775rem; font-weight: 600; cursor: pointer;
+    transition: background var(--transition);
+  }
+  .btn-apply-filter:hover { background: var(--brand-dark); }
+  .btn-clear-filter {
+    font-size: 0.775rem; color: var(--text-muted);
+    text-decoration: none; padding: 0.45rem 0.5rem;
+    border-radius: var(--radius-xs);
+    transition: color var(--transition), background var(--transition);
+  }
+  .btn-clear-filter:hover { color: var(--danger); background: var(--danger-bg); }
+
+  /* dup-warning inline fix */
+  #corrDupWarning {
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.875rem;
+    background: #fef3c7;
+    border-left: 3px solid #d97706;
+    border-radius: var(--radius-xs);
+    font-size: 0.8rem;
+    color: #92400e;
+    align-items: flex-start;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+</style>
+
+<!-- openLogDetail didefinisikan langsung di corrections.js via window.openLogDetail -->
+
 <script src="{{ url_for('static', filename='js/corrections.js') }}"></script>
 {% endblock %}

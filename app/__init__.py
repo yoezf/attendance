@@ -35,6 +35,14 @@ def create_app():
     app.config["BABEL_DEFAULT_LOCALE"]           = "id"
     app.config["BABEL_DEFAULT_TIMEZONE"]         = "Asia/Jakarta"
 
+    # ── Session & Cookie config (fix login intermittent di banyak perangkat) ─
+    app.config["PERMANENT_SESSION_LIFETIME"] = config.PERMANENT_SESSION_LIFETIME
+    app.config["REMEMBER_COOKIE_DURATION"]   = config.REMEMBER_COOKIE_DURATION
+    app.config["SESSION_COOKIE_NAME"]        = config.SESSION_COOKIE_NAME
+    app.config["SESSION_COOKIE_SAMESITE"]    = config.SESSION_COOKIE_SAMESITE
+    # Uncomment baris berikut jika production sudah full HTTPS:
+    # app.config["SESSION_COOKIE_SECURE"]   = True
+
     # Key untuk endpoint internal scheduler (isi di .env: INTERNAL_SCHEDULER_KEY=...)
     import os
     app.config["INTERNAL_SCHEDULER_KEY"] = os.environ.get("INTERNAL_SCHEDULER_KEY", "")
@@ -66,6 +74,26 @@ def create_app():
     def filter_int(val):
         try: return int(val)
         except (TypeError, ValueError): return 0
+
+    @app.template_filter("action_type_filter")
+    def filter_action_type(reason: str) -> str:
+        """
+        Klasifikasi tipe aksi koreksi berdasarkan prefix reason string.
+        Digunakan di corrections.html: {{ c.reason | action_type_filter }}
+        Harus sinkron dengan _classify_action() di routes.py.
+        """
+        if not reason:
+            return "correction"
+        r = reason.upper()
+        if r.startswith("[DELETE]"):
+            return "delete"
+        if r.startswith("[MERGE"):
+            return "merge"
+        if r.startswith("[BULK"):
+            return "bulk_delete"
+        if r.startswith("[MANUAL") or r.startswith("[BUAT"):
+            return "manual"
+        return "correction"
 
     # ── Global context ────────────────────────────────────────────────────────
     try:
@@ -99,6 +127,8 @@ def create_app():
     # ── Login manager ─────────────────────────────────────────────────────────
     login_manager = LoginManager(app)
     login_manager.login_view = "auth.login"
+    # Durasi remember-me cookie — sinkron dengan config.REMEMBER_COOKIE_DURATION
+    login_manager.remember_cookie_duration = config.REMEMBER_COOKIE_DURATION
 
     @login_manager.user_loader
     def load_user(user_id):
