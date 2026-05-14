@@ -1,0 +1,512 @@
+{% extends "base.html" %} {% block title %}{{ _('Kalender Perusahaan') }} — {{
+_('Absensi') }}{% endblock %} {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/company_calendar.css') }}">
+{% endblock %} {% block content %}
+<div class="kal-page">
+  <!-- ── Header ───────────────────────────────────────────────── -->
+  <div class="kal-header">
+    <div class="kal-header-left">
+      <h1>{{ _('Kalender Perusahaan') }}</h1>
+      <p>
+        {{ _('Hari libur nasional, cuti bersama, libur mingguan & libur perusahaan') }}
+      </p>
+    </div>
+    <div class="kal-header-actions">
+      <div class="kal-legend">
+        <span class="kal-legend-item"><span class="kal-legend-dot dot-nasional"></span>{{ _('Libur Nasional') }}</span>
+        <span class="kal-legend-item"><span class="kal-legend-dot dot-bersama"></span>{{ _('Cuti Bersama') }}</span>
+        <span class="kal-legend-item"><span class="kal-legend-dot dot-mingguan"></span>{{ _('Libur Mingguan') }}</span>
+        <span class="kal-legend-item"><span class="kal-legend-dot dot-perusahaan"></span>{{ _('Libur Perusahaan') }}</span>
+      </div>
+      <button
+        class="btn btn-primary btn-sm"
+        id="btnTambahLibur"
+        aria-haspopup="dialog"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="14"
+          height="14"
+        >
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        {{ _('Tambah Libur') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Info banner ─────────────────────────────────────────── -->
+  <div class="info-banner info-banner--warning">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      width="15"
+      height="15"
+      style="flex-shrink: 0"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+    <span>
+      {{ _('Hari libur perusahaan yang ditambahkan akan otomatis menandai
+      absensi karyawan terdampak sebagai') }}
+      <strong>{{ _('Libur') }}</strong>. {{ _('Edit & hapus hanya dapat
+      dilakukan paling lambat pada hari yang bersangkutan.') }}
+    </span>
+  </div>
+
+  <!-- ── Body: kalender + panel upcoming ─────────────────────── -->
+  <div class="kal-body">
+    <!-- Kalender -->
+    <div class="kal-card">
+      <!-- Nav bar -->
+      <div class="kal-nav">
+        <button
+          class="kal-nav-btn"
+          id="btnPrevMonth"
+          aria-label="{{ _('Bulan sebelumnya') }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="16"
+            height="16"
+          >
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <div class="kal-nav-center">
+          <select class="kal-nav-month-select" id="kalMonthSelect">
+            <option value="0">Januari</option>
+            <option value="1">Februari</option>
+            <option value="2">Maret</option>
+            <option value="3">April</option>
+            <option value="4">Mei</option>
+            <option value="5">Juni</option>
+            <option value="6">Juli</option>
+            <option value="7">Agustus</option>
+            <option value="8">September</option>
+            <option value="9">Oktober</option>
+            <option value="10">November</option>
+            <option value="11">Desember</option>
+          </select>
+          <select class="kal-nav-year-select" id="kalYearSelect">
+            {% for y in available_years %}
+            <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button
+          class="kal-nav-btn"
+          id="btnNextMonth"
+          aria-label="{{ _('Bulan berikutnya') }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="16"
+            height="16"
+          >
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Day-of-week header -->
+      <div class="kal-grid-head">
+        <span>{{ _('Min') }}</span>
+        <span>{{ _('Sen') }}</span>
+        <span>{{ _('Sel') }}</span>
+        <span>{{ _('Rab') }}</span>
+        <span>{{ _('Kam') }}</span>
+        <span>{{ _('Jum') }}</span>
+        <span>{{ _('Sab') }}</span>
+      </div>
+
+      <!-- Day grid (rendered by JS) -->
+      <div class="kal-grid" id="kalGrid"></div>
+    </div>
+
+    <!-- Upcoming panel -->
+    <div class="kal-upcoming">
+      <div class="kal-upcoming-header">📅 {{ _('Libur Mendatang') }}</div>
+      <div class="kal-upcoming-list" id="upcomingList"></div>
+    </div>
+  </div>
+</div>
+<!-- /kal-page -->
+
+<!-- ── Popover (hover detail) ─────────────────────────────── -->
+<div
+  class="kal-popover"
+  id="kalPopover"
+  role="tooltip"
+  aria-hidden="true"
+></div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL: Tambah Libur
+     ══════════════════════════════════════════════════════════ -->
+<div
+  class="modal-overlay"
+  id="modalTambah"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modalTambahTitle"
+  aria-hidden="true"
+>
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalTambahTitle">
+        {{ _('Tambah Hari Libur') }}
+      </h2>
+      <button
+        class="modal-close"
+        id="btnCloseTambah"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="16"
+          height="16"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <!-- Tipe libur -->
+      <div class="form-group">
+        <label
+          >{{ _('Jenis Hari Libur') }} <span class="required">*</span></label
+        >
+        <div class="dayoff-type-grid">
+          <label class="dayoff-type-opt">
+            <input type="radio" name="dayoff_type" value="perusahaan" checked />
+            <div>
+              <div class="dayoff-type-label">
+                🏢 {{ _('Libur Perusahaan') }}
+              </div>
+              <div class="dayoff-type-sub">
+                {{ _('Khusus perusahaan ini') }}
+              </div>
+            </div>
+          </label>
+          <label class="dayoff-type-opt">
+            <input type="radio" name="dayoff_type" value="nasional" />
+            <div>
+              <div class="dayoff-type-label">🇮🇩 {{ _('Libur Nasional') }}</div>
+              <div class="dayoff-type-sub">{{ _('Hari libur negara') }}</div>
+            </div>
+          </label>
+          <label class="dayoff-type-opt">
+            <input type="radio" name="dayoff_type" value="bersama" />
+            <div>
+              <div class="dayoff-type-label">📆 {{ _('Cuti Bersama') }}</div>
+              <div class="dayoff-type-sub">
+                {{ _('Ditetapkan pemerintah') }}
+              </div>
+            </div>
+          </label>
+          <label class="dayoff-type-opt">
+            <input type="radio" name="dayoff_type" value="mingguan" />
+            <div>
+              <div class="dayoff-type-label">📅 {{ _('Libur Mingguan') }}</div>
+              <div class="dayoff-type-sub">{{ _('Sabtu, Minggu, dll') }}</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Nama -->
+      <div class="form-group">
+        <label for="addName"
+          >{{ _('Nama / Keterangan') }} <span class="required">*</span></label
+        >
+        <input
+          type="text"
+          id="addName"
+          placeholder="{{ _('cth: Hari Kemerdekaan, Idul Fitri, dsb') }}"
+        />
+        <p class="field-error" id="addNameErr" hidden>
+          {{ _('Nama wajib diisi.') }}
+        </p>
+      </div>
+
+      <!-- Tanggal multi-select -->
+      <div class="form-group">
+        <label>{{ _('Tanggal') }} <span class="required">*</span></label>
+        <div class="dayoff-date-row">
+          <input type="date" id="addDateInput" />
+          <button class="btn btn-ghost btn-sm" id="btnAddDate" type="button">
+            + {{ _('Tambah') }}
+          </button>
+        </div>
+        <div class="dayoff-tags" id="addDateTags"></div>
+        <p class="field-error" id="addDateErr" hidden>
+          {{ _('Pilih minimal satu tanggal.') }}
+        </p>
+      </div>
+
+      <!-- Berlaku untuk -->
+      <div class="form-group">
+        <label>{{ _('Berlaku untuk') }}</label>
+        <div class="dayoff-scope-row">
+          <label class="dayoff-scope-option">
+            <input type="radio" name="add_scope" value="all" checked />
+            <span>{{ _('Semua Karyawan') }}</span>
+          </label>
+          <label class="dayoff-scope-option">
+            <input type="radio" name="add_scope" value="office" />
+            <span>{{ _('Kantor Tertentu') }}</span>
+          </label>
+        </div>
+        <div id="addOfficeWrap" hidden style="margin-top: 6px">
+          <select id="addOffice">
+            <option value="">— {{ _('Pilih kantor') }} —</option>
+            {% for o in all_offices %}
+            <option value="{{ o.id }}">{{ o.name }}</option>
+            {% endfor %}
+          </select>
+          <p class="field-error" id="addOfficeErr" hidden>
+            {{ _('Pilih kantor terlebih dahulu.') }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Catatan -->
+      <div class="form-group">
+        <label for="addNote"
+          >{{ _('Catatan') }}
+          <span class="label-hint">({{ _('opsional') }})</span></label
+        >
+        <textarea
+          id="addNote"
+          rows="2"
+          placeholder="{{ _('Keterangan tambahan...') }}"
+        ></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnCancelTambah">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn btn-primary" id="btnSubmitTambah">
+        <span id="tambahText">{{ _('Simpan Libur') }}</span>
+        <span id="tambahSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL: Edit Libur
+     ══════════════════════════════════════════════════════════ -->
+<div
+  class="modal-overlay"
+  id="modalEdit"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modalEditTitle"
+  aria-hidden="true"
+>
+  <div class="modal modal--sm">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalEditTitle">
+        {{ _('Edit Hari Libur') }}
+      </h2>
+      <button
+        class="modal-close"
+        id="btnCloseEdit"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="16"
+          height="16"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="editName"
+          >{{ _('Nama / Keterangan') }} <span class="required">*</span></label
+        >
+        <input type="text" id="editName" />
+        <p class="field-error" id="editNameErr" hidden>
+          {{ _('Nama wajib diisi.') }}
+        </p>
+      </div>
+      <div class="form-group">
+        <label for="editNote"
+          >{{ _('Catatan') }}
+          <span class="label-hint">({{ _('opsional') }})</span></label
+        >
+        <textarea id="editNote" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnCancelEdit">{{ _('Batal') }}</button>
+      <button class="btn btn-primary" id="btnSubmitEdit">
+        <span id="editText">{{ _('Simpan') }}</span>
+        <span id="editSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL: Hapus Konfirmasi
+     ══════════════════════════════════════════════════════════ -->
+<div
+  class="modal-overlay"
+  id="modalHapus"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modalHapusTitle"
+  aria-hidden="true"
+>
+  <div class="modal modal--sm">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalHapusTitle">
+        {{ _('Hapus Hari Libur') }}
+      </h2>
+      <button
+        class="modal-close"
+        id="btnCloseHapus"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="16"
+          height="16"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p>
+        {{ _('Hapus') }} <strong id="hapusName"></strong> {{ _('pada') }}
+        <strong id="hapusDate"></strong>?
+      </p>
+      <div class="info-banner info-banner--warning" style="margin-top: 8px">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="13"
+          height="13"
+          style="flex-shrink: 0"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span
+          >{{ _('Status absensi karyawan pada tanggal ini akan dikembalikan ke
+          Tidak Hadir.') }}</span
+        >
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="btnCancelHapus">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn btn-danger" id="btnSubmitHapus">
+        <span id="hapusText">{{ _('Ya, Hapus') }}</span>
+        <span id="hapusSpinner" class="spinner" hidden></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- I18N + data untuk JS -->
+<script>
+  var KAL_I18N = {
+    months: [
+      "{{ _('Januari') }}","{{ _('Februari') }}","{{ _('Maret') }}",
+      "{{ _('April') }}","{{ _('Mei') }}","{{ _('Juni') }}",
+      "{{ _('Juli') }}","{{ _('Agustus') }}","{{ _('September') }}",
+      "{{ _('Oktober') }}","{{ _('November') }}","{{ _('Desember') }}"
+    ],
+    days: [
+      "{{ _('Min') }}","{{ _('Sen') }}","{{ _('Sel') }}",
+      "{{ _('Rab') }}","{{ _('Kam') }}","{{ _('Jum') }}","{{ _('Sab') }}"
+    ],
+    today:        "{{ _('Hari ini') }}",
+    noUpcoming:   "{{ _('Tidak ada libur mendatang dalam 60 hari ke depan.') }}",
+    noUpcomingMonth: "{{ _('Tidak ada libur pada bulan ini.') }}",
+    expiredMsg:   "{{ _('Tidak dapat diedit/dihapus — tanggal sudah lewat.') }}",
+    closeLabel:   "{{ _('Tutup') }}",
+    editLabel:    "{{ _('Edit') }}",
+    deleteLabel:  "{{ _('Hapus') }}",
+    typeLabels: {
+      nasional:   "{{ _('Libur Nasional') }}",
+      bersama:    "{{ _('Cuti Bersama') }}",
+      mingguan:   "{{ _('Libur Mingguan') }}",
+      perusahaan: "{{ _('Libur Perusahaan') }}"
+    },
+    scopeAll:       "{{ _('Semua Karyawan') }}",
+    scopeOffice:    "{{ _('Per Kantor') }}",
+    toastAdded:     "{{ _('Libur ditambahkan.') }}",
+    toastUpdated:   "{{ _('Libur diperbarui.') }}",
+    toastDeleted:   "{{ _('Libur dihapus.') }}",
+    toastError:     "{{ _('Terjadi kesalahan.') }}",
+    toastConnFail:  "{{ _('Gagal terhubung.') }}",
+    toastUpdateFail:"{{ _('Gagal memperbarui.') }}",
+    toastDeleteFail:"{{ _('Gagal menghapus.') }}",
+    toastDateDup:   "{{ _('Tanggal sudah ditambahkan.') }}"
+  };
+
+  // Semua dayoff dari server — dipakai JS untuk render kalender
+  var KAL_DAYOFFS = {{ dayoffs_json | safe }};
+
+  // Today string: YYYY-MM-DD (WIB)
+  var KAL_TODAY = "{{ today_str }}";
+</script>
+<meta name="csrf-token" content="{{ csrf_token() }}" />
+<script src="{{ url_for('static', filename='js/company_calendar.js') }}"></script>
+{% endblock %}
