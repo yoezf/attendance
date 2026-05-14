@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: absensi-digital 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-27 11:23+0700\n"
+"POT-Creation-Date: 2026-05-14 09:09+0700\n"
 "PO-Revision-Date: 2026-03-27 12:00+0700\n"
 "Last-Translator: \n"
 "Language: zh_CN\n"
@@ -14,1409 +14,3640 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
 
 # ── routes.py ────────────────────────────────────────────────
+#: app/routes.py:143
 msgid "Selamat pagi"
 msgstr "早上好"
 
+#: app/routes.py:145
 msgid "Selamat siang"
 msgstr "下午好"
 
+#: app/routes.py:146
 msgid "Selamat sore"
 msgstr "傍晚好"
 
-msgid "Email dan kata sandi wajib diisi."
-msgstr "请输入邮箱和密码。"
+#: app/routes.py:862
+#, python-format
+msgid "Absensi sudah ditutup. Jam masuk adalah sebelum %(t)s WIB."
+msgstr "考勤已关闭，签到截止时间为 %(t)s。"
 
-msgid "Email atau kata sandi salah."
-msgstr "邮箱或密码错误。"
+#: app/routes.py:876
+#, python-format
+msgid "Absensi belum dibuka. Check-in tersedia mulai %(t)s WIB."
+msgstr "考勤尚未开放，签到将于 %(t)s 开始。"
 
-msgid "Akun Anda dinonaktifkan. Hubungi manajer."
-msgstr "您的账号已停用，请联系主管。"
-
-msgid "Anda telah keluar."
-msgstr "您已退出登录。"
-
-msgid "Koordinat GPS tidak diterima."
-msgstr "未收到 GPS 坐标。"
-
-msgid "Anda belum di-assign ke kantor."
-msgstr "您尚未分配到任何办公室。"
-
+#: app/routes.py:897
 #, python-format
 msgid "Anda di luar radius semua kantor. Jarak terdekat %(dist)s m."
 msgstr "您不在任何办公室范围内。最近距离 %(dist)s 米。"
 
+#: app/routes.py:929 app/routes.py:1045
 msgid "Anda sudah check-in hari ini."
 msgstr "您今天已打卡上班。"
 
+#: app/routes.py:1047
+#, fuzzy
+msgid "Gagal menyimpan absensi. Coba lagi."
+msgstr "保存失败。"
+
+#: app/routes.py:1050
 #, python-format
 msgid "Check-in berhasil. Terlambat %(menit)s menit."
 msgstr "上班打卡成功，迟到 %(menit)s 分钟。"
 
+#: app/routes.py:1051
 msgid "Check-in berhasil."
 msgstr "上班打卡成功。"
 
-msgid "Anda sudah check-out hari ini."
-msgstr "您今天已打卡下班。"
+#: app/routes.py:1189
+msgid "Email dan kata sandi wajib diisi."
+msgstr "请输入邮箱和密码。"
 
-msgid "Anda belum check-in hari ini."
-msgstr "您今天还未打卡上班。"
+#: app/routes.py:1193 app/routes.py:1201
+msgid "Email atau kata sandi salah."
+msgstr "邮箱或密码错误。"
 
-#, python-format
-msgid "Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm."
-msgstr "下班打卡成功，工作时长 %(jam)s 小时 %(menit)s 分钟。"
+#: app/routes.py:1203
+msgid "Akun Anda dinonaktifkan. Hubungi manajer."
+msgstr "您的账号已停用，请联系主管。"
 
+#: app/routes.py:1220
+msgid "Anda telah keluar."
+msgstr "您已退出登录。"
+
+#: app/routes.py:1289 app/routes.py:1309 app/routes.py:2325 app/routes.py:2344
+msgid "Koordinat GPS tidak diterima."
+msgstr "未收到 GPS 坐标。"
+
+#: app/routes.py:1293 app/routes.py:1312
+msgid "Anda belum di-assign ke kantor."
+msgstr "您尚未分配到任何办公室。"
+
+#: app/routes.py:1467 app/routes.py:3963
 msgid "Jenis izin tidak valid."
 msgstr "请假类型无效。"
 
+#: app/routes.py:1473 app/routes.py:3969
 msgid "Tanggal tidak valid."
 msgstr "日期无效。"
 
+#: app/routes.py:1476 app/routes.py:3972
 msgid "Tanggal selesai harus setelah tanggal mulai."
 msgstr "结束日期必须晚于开始日期。"
 
+#: app/routes.py:1485 app/routes.py:3981
 msgid "Sudah ada pengajuan izin di tanggal tersebut."
 msgstr "该日期已有请假申请。"
 
+#: app/routes.py:1502 app/routes.py:3998
 msgid "Pengajuan izin berhasil dikirim."
 msgstr "请假申请提交成功。"
 
+#: app/routes.py:1517 app/routes.py:4014 app/templates/employee/leave.html:530
+#: app/templates/manager/leaves.html:847
 msgid "Pengajuan dibatalkan."
 msgstr "申请已取消。"
 
-#, python-format
-msgid "Field wajib: %(fields)s"
-msgstr "必填项：%(fields)s"
+#: app/routes.py:2266 app/templates/employee/dashboard.html:528
+#: app/templates/employee/dashboard.html:826
+#: app/templates/employee/history.html:154
+#: app/templates/employee/history.html:192 app/templates/employee/leave.html:92
+#: app/templates/employee/leave.html:162 app/templates/employee/leave.html:203
+#: app/templates/employee/leave.html:362
+#: app/templates/manager/corrections.html:89
+#: app/templates/manager/corrections.html:655
+#: app/templates/manager/dashboard.html:274
+#: app/templates/manager/dashboard.html:438
+#: app/templates/manager/dashboard.html:485
+#: app/templates/manager/dashboard.html:583
+#: app/templates/manager/leaves.html:119 app/templates/manager/leaves.html:190
+#: app/templates/manager/leaves.html:239 app/templates/manager/leaves.html:368
+#: app/templates/manager/leaves.html:554 app/templates/manager/reports.html:14
+#: app/templates/manager/reports.html:176
+#: app/templates/manager/reports.html:203
+#: app/templates/manager/reports.html:492
+#: app/templates/manager/reports.html:590
+#: app/templates/manager/reports.html:660
+msgid "Sakit"
+msgstr "病假"
 
-msgid "Email sudah terdaftar."
-msgstr "该邮箱已被注册。"
+#: app/routes.py:2267 app/templates/base.html:490 app/templates/base.html:593
+#: app/templates/employee/dashboard.html:600
+#: app/templates/employee/history.html:153
+#: app/templates/employee/history.html:191
+#: app/templates/manager/corrections.html:91
+#: app/templates/manager/corrections.html:657
+#: app/templates/manager/dashboard.html:270
+#: app/templates/manager/dashboard.html:431
+#: app/templates/manager/dashboard.html:479
+#: app/templates/manager/dashboard.html:587
+#: app/templates/manager/reports.html:13 app/templates/manager/reports.html:175
+#: app/templates/manager/reports.html:203
+#: app/templates/manager/reports.html:491
+#: app/templates/manager/reports.html:591
+#: app/templates/manager/reports.html:659
+msgid "Izin"
+msgstr "请假"
 
-msgid "Kantor tidak ditemukan."
-msgstr "未找到该办公室。"
+#: app/routes.py:2268
+msgid "Cuti"
+msgstr "年假"
 
-#, python-format
-msgid "Karyawan %(name)s berhasil ditambahkan."
-msgstr "员工 %(name)s 添加成功。"
+#: app/routes.py:2329
+msgid "Belum ada kantor aktif yang terdaftar."
+msgstr "尚未注册任何活跃办公室。"
 
-msgid "Data karyawan diperbarui."
-msgstr "员工信息已更新。"
-
+#: app/routes.py:2569
 #, python-format
 msgid "%(name)s telah dinonaktifkan."
 msgstr "%(name)s 已停用。"
 
+#: app/routes.py:2581 app/templates/manager/employees.html:1058
 msgid "Password minimal 6 karakter."
 msgstr "密码至少需要 6 个字符。"
 
+#: app/routes.py:2587 app/templates/manager/employees.html:1063
 msgid "Password berhasil direset."
 msgstr "密码重置成功。"
 
+#: app/routes.py:2683
+#, fuzzy
+msgid "Username Pico wajib diisi."
+msgstr "user_id 为必填项。"
+
+#: app/routes.py:2697
+#, fuzzy, python-format
+msgid "Username Pico '%(u)s' sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/routes.py:2713 app/templates/manager/employees.html:1065
+#, fuzzy
+msgid "Akun Pico berhasil dibuat."
+msgstr "请假申请提交成功。"
+
+#: app/routes.py:2723
+#, python-format
+msgid "Username Pico '%(u)s' sudah dipakai akun lain."
+msgstr "Pico 用户名"%(u)s"已被其他账户使用。"
+
+#: app/routes.py:2737
+#, fuzzy
+msgid "Data Pico berhasil diperbarui."
+msgstr "员工信息已更新。"
+
+#: app/routes.py:2770
+#, fuzzy
+msgid "Karyawan belum memiliki jadwal kerja aktif."
+msgstr "该员工尚未分配到任何办公室。"
+
+#: app/routes.py:2775 app/routes.py:3732
+msgid "Shift tidak ditemukan atau tidak aktif."
+msgstr "未找到班次或班次未激活。"
+
+#: app/routes.py:2789
+#, fuzzy, python-format
+msgid "Shift %(name)s berhasil di-assign."
+msgstr "办公室\"%(name)s\"已启用。"
+
+#: app/routes.py:3439
+#, fuzzy
+msgid "user_id, shift_id, dan effective_from wajib diisi."
+msgstr "user_id 和 date 为必填参数。"
+
+#: app/routes.py:3448 app/routes.py:3724
+#, fuzzy
+msgid "Format tanggal tidak valid (YYYY-MM-DD)."
+msgstr "日期格式无效，请使用 YYYY-MM-DD 格式。"
+
+#: app/routes.py:3451 app/routes.py:3727
+#, fuzzy
+msgid "Tanggal selesai tidak boleh sebelum tanggal mulai."
+msgstr "结束日期必须晚于开始日期。"
+
+#: app/routes.py:3469
+msgid ""
+"Karyawan belum di-assign ke kantor manapun. Assign kantor terlebih dahulu"
+" di menu Karyawan."
+msgstr "员工尚未分配至任何办公室，请先在"员工"菜单中分配办公室。"
+
+#: app/routes.py:3525
+#, fuzzy, python-format
+msgid "Jadwal shift %(name)s berhasil diatur."
+msgstr "办公室\"%(name)s\"已启用。"
+
+#: app/routes.py:3570
+#, fuzzy
+msgid "user_id_a dan user_id_b wajib diisi."
+msgstr "user_id 为必填项。"
+
+#: app/routes.py:3572
+msgid "Tidak bisa tukar shift dengan diri sendiri."
+msgstr "不能与自己换班。"
+
+#: app/routes.py:3585
+#, fuzzy
+msgid "Tanggal mulai tidak boleh di masa lalu."
+msgstr "结束日期无效。"
+
+#: app/routes.py:3601
+msgid "Salah satu karyawan tidak memiliki jadwal aktif di tanggal tersebut."
+msgstr "其中一名员工在该日期没有有效排班。"
+
+#: app/routes.py:3604
+msgid "Kedua karyawan sudah berada di shift yang sama."
+msgstr "两名员工已在同一班次。"
+
+#: app/routes.py:3669
+#, python-format
+msgid ""
+"Shift %(a)s ↔ %(b)s ditukar selama %(dur)s mulai %(tgl)s. Jadwal kembali "
+"otomatis setelah masa tukar selesai."
+msgstr "班次 %(a)s ↔ %(b)s 已换班 %(dur)s，自 %(tgl)s 起生效。换班期结束后自动恢复原排班。"
+
+#: app/routes.py:3712
+#, fuzzy
+msgid "user_ids wajib berupa list dan tidak boleh kosong."
+msgstr "密码不能为空。"
+
+#: app/routes.py:3714
+#, fuzzy
+msgid "Maksimal 500 karyawan per request."
+msgstr "员工信息已更新。"
+
+#: app/routes.py:3716
+#, fuzzy
+msgid "shift_id wajib diisi."
+msgstr "user_id 为必填项。"
+
+#: app/routes.py:3718
+#, fuzzy
+msgid "effective_from wajib diisi."
+msgstr "user_id 为必填项。"
+
+#: app/routes.py:3836
+#, fuzzy
+msgid "Tidak ada karyawan yang berhasil di-assign."
+msgstr "没有符合条件的员工"
+
+#: app/routes.py:3843
+#, fuzzy, python-format
+msgid "%(n)s karyawan berhasil di-assign ke shift %(shift)s."
+msgstr "该员工尚未分配到任何办公室。"
+
+#: app/routes.py:3847
+#, fuzzy, python-format
+msgid "%(n)s karyawan dilewati."
+msgstr "员工信息已更新。"
+
+#: app/routes.py:3892
 msgid "Anda tidak dapat menyetujui pengajuan izin milik sendiri."
 msgstr "您无法审批自己的请假申请。"
 
+#: app/routes.py:3929
 msgid "Pengajuan izin disetujui."
 msgstr "请假申请已批准。"
 
+#: app/routes.py:3941
 msgid "Anda tidak dapat menolak pengajuan izin milik sendiri."
 msgstr "您无法拒绝自己的请假申请。"
 
+#: app/routes.py:3943 app/templates/manager/leaves.html:822
 msgid "Alasan penolakan wajib diisi."
 msgstr "请填写拒绝原因。"
 
+#: app/routes.py:3952
 msgid "Pengajuan izin ditolak."
 msgstr "请假申请已拒绝。"
 
-msgid "Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."
-msgstr "请假申请已提交，等待其他主管审批。"
+#: app/routes.py:4029 app/templates/manager/company_calendar.html:282
+#: app/templates/manager/company_calendar.html:492
+#: app/templates/manager/corrections.html:131
+#: app/templates/manager/corrections.html:439
+#, fuzzy
+msgid "Semua Karyawan"
+msgstr "查看全部员工"
 
+#: app/routes.py:4099 app/routes.py:4204
+#, fuzzy
+msgid "Nama hari libur wajib diisi."
+msgstr "请填写办公室名称。"
+
+#: app/routes.py:4101 app/templates/manager/company_calendar.html:272
+msgid "Pilih minimal satu tanggal."
+msgstr "请至少选择一个日期。"
+
+#: app/routes.py:4103
+#, fuzzy
+msgid "applies_to tidak valid."
+msgstr "状态无效。"
+
+#: app/routes.py:4108
+msgid "Pilih kantor untuk libur per-kantor."
+msgstr "请为按办公室设定的假日选择办公室。"
+
+#: app/routes.py:4110
+msgid "Kantor tidak ditemukan."
+msgstr "未找到该办公室。"
+
+#: app/routes.py:4139
+#, fuzzy
+msgid "Semua tanggal yang dipilih sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/routes.py:4149
+#, fuzzy, python-format
+msgid "%(n)s hari libur berhasil ditambahkan."
+msgstr "已成功添加 %(n)s 个假日。"
+
+#: app/routes.py:4151
+#, fuzzy, python-format
+msgid "%(n)s tanggal dilewati (sudah ada)."
+msgstr "结束日期无效。"
+
+#: app/routes.py:4173
+#, python-format
+msgid "Tidak dapat menghapus — hari libur ini sudah lewat (%(d)s)."
+msgstr "无法删除——该假日已过期（%(d)s）。"
+
+#: app/routes.py:4182
+msgid "Hari libur berhasil dihapus."
+msgstr "假日删除成功。"
+
+#: app/routes.py:4196
+#, python-format
+msgid "Tidak dapat mengedit — hari libur ini sudah lewat (%(d)s)."
+msgstr "无法编辑——该假日已过期（%(d)s）。"
+
+#: app/routes.py:4214
+msgid "Hari libur diperbarui."
+msgstr "假日更新成功。"
+
+#: app/routes.py:4327
 msgid "attendance_id wajib diisi."
 msgstr "attendance_id 为必填项。"
 
+#: app/routes.py:4329
 msgid "Alasan koreksi wajib diisi."
 msgstr "请填写更正原因。"
 
+#: app/routes.py:4333
 msgid "Data absensi tidak ditemukan."
 msgstr "未找到考勤记录。"
 
+#: app/routes.py:4369 app/routes.py:4676 app/routes.py:6091 app/routes.py:6207
 msgid "Status tidak valid."
 msgstr "状态无效。"
 
+#: app/routes.py:4394
 msgid "Koreksi absensi berhasil disimpan."
 msgstr "考勤更正已保存。"
 
-msgid "Parameter user_id dan date wajib diisi."
-msgstr "user_id 和 date 为必填参数。"
-
-msgid "Format tanggal tidak valid. Gunakan YYYY-MM-DD."
-msgstr "日期格式无效，请使用 YYYY-MM-DD 格式。"
-
-msgid "Karyawan tidak ditemukan."
-msgstr "未找到该员工。"
-
-#, python-format
-msgid "Data absensi %(name)s pada %(date)s tidak ditemukan."
-msgstr "未找到 %(name)s 在 %(date)s 的考勤记录。"
-
+#: app/routes.py:4661
 msgid "user_id wajib diisi."
 msgstr "user_id 为必填项。"
 
+#: app/routes.py:4663
 msgid "work_date wajib diisi."
 msgstr "work_date 为必填项。"
 
+#: app/routes.py:4665
 msgid "Jam check-in wajib diisi."
 msgstr "请填写上班打卡时间。"
 
+#: app/routes.py:4667
 msgid "Alasan wajib diisi."
 msgstr "请填写原因。"
 
+#: app/routes.py:4672
 msgid "Format tanggal tidak valid."
 msgstr "日期格式无效。"
 
-msgid ""
-"Data absensi sudah ada untuk tanggal tersebut. Gunakan fitur Koreksi "
-"biasa."
+#: app/routes.py:4680 app/routes.py:6228 app/routes.py:6365 app/routes.py:6424
+msgid "Karyawan tidak ditemukan."
+msgstr "未找到该员工。"
+
+#: app/routes.py:4700
+#, fuzzy
+msgid "Data absensi sudah ada untuk tanggal ini. Gunakan fitur Koreksi biasa."
 msgstr "该日期的考勤记录已存在，请使用考勤更正功能。"
 
+#: app/routes.py:4706
 msgid "Karyawan belum di-assign ke kantor."
 msgstr "该员工尚未分配到任何办公室。"
 
+#: app/routes.py:4731
+msgid "Jam check-out tidak boleh lebih awal dari check-in."
+msgstr "签退时间不能早于签到时间。"
+
+#: app/routes.py:4777
 #, python-format
 msgid "Absensi manual untuk %(name)s pada %(date)s berhasil dibuat."
 msgstr "已成功为 %(name)s 创建 %(date)s 的手动考勤记录。"
 
+#: app/routes.py:5816 app/routes.py:5873 app/templates/manager/offices.html:384
 msgid "Nama kantor wajib diisi."
 msgstr "请填写办公室名称。"
 
+#: app/routes.py:5822 app/routes.py:5879
 msgid "Koordinat tidak valid."
 msgstr "坐标无效。"
 
+#: app/routes.py:5860
 #, python-format
 msgid "Kantor '%(name)s' berhasil ditambahkan."
-msgstr "办公室"%(name)s"添加成功。"
+msgstr "办公室\"%(name)s\"添加成功。"
 
-#, python-format
-msgid "Kantor '%(name)s' berhasil diaktifkan."
-msgstr "办公室"%(name)s"已启用。"
+#: app/routes.py:6099
+msgid "Status headset diperbarui."
+msgstr "耳机状态更新成功。"
 
+#: app/routes.py:6110
+#, fuzzy
+msgid "Nomor inventaris Pico wajib diisi."
+msgstr "请填写办公室名称。"
+
+#: app/routes.py:6112
+#, fuzzy, python-format
+msgid "Nomor inventaris '%(n)s' sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/routes.py:6116
+#, fuzzy
+msgid "Serial number sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/routes.py:6139
+#, fuzzy, python-format
+msgid "Headset Pico berhasil ditambahkan."
+msgstr "办公室\"%(name)s\"添加成功。"
+
+#: app/routes.py:6153
+#, fuzzy
+msgid "Akun Pico tidak ditemukan."
+msgstr "未找到该办公室。"
+
+#: app/routes.py:6165
+msgid "Akun ditetapkan ke headset."
+msgstr "账户已关联至耳机。"
+
+#: app/routes.py:6171
+msgid "Semua akun dilepas dari headset."
+msgstr "所有账户已从耳机解绑。"
+
+#: app/routes.py:6214
+#, fuzzy
+msgid "Status peralatan diperbarui."
+msgstr "员工信息已更新。"
+
+#: app/routes.py:6243
 #, python-format
-msgid "Kantor '%(name)s' berhasil dinonaktifkan."
-msgstr "办公室"%(name)s"已停用。"
+msgid "%(name)s ditetapkan sebagai pemegang %(code)s."
+msgstr "%(name)s 已设为 %(code)s 的持有人。"
+
+#: app/routes.py:6244
+#, python-format
+msgid "Pemegang %(code)s dilepas."
+msgstr "%(code)s 的持有人已解除。"
+
+#: app/routes.py:6258
+#, fuzzy
+msgid "Kode inventaris wajib diisi."
+msgstr "请填写办公室名称。"
+
+#: app/routes.py:6260
+#, fuzzy
+msgid "Nama alat wajib diisi."
+msgstr "请填写办公室名称。"
+
+#: app/routes.py:6264
+#, fuzzy, python-format
+msgid "Kode '%(c)s' sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/routes.py:6275 app/routes.py:6371 app/routes.py:6437 app/routes.py:6481
+#, fuzzy
+msgid "Device Pico tidak ditemukan."
+msgstr "未找到该办公室。"
+
+#: app/routes.py:6294
+#, fuzzy, python-format
+msgid "Peralatan '%(n)s' berhasil ditambahkan."
+msgstr "设备"%(n)s"已成功添加。"
+
+#: app/routes.py:6358
+#, fuzzy
+msgid "Username platform wajib diisi."
+msgstr "请填写办公室名称。"
+
+#: app/routes.py:6360
+#, fuzzy, python-format
+msgid "Username '%(u)s' sudah terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/routes.py:6367
+msgid "Karyawan ini sudah memiliki akun Pico."
+msgstr "该员工已拥有 Pico 账户。"
+
+#: app/routes.py:6406
+#, fuzzy, python-format
+msgid "Akun Pico berhasil ditambahkan."
+msgstr "员工 %(name)s 添加成功。"
+
+#: app/routes.py:6431
+msgid "Karyawan ini sudah memiliki akun Pico lain."
+msgstr "该员工已拥有其他 Pico 账户。"
+
+#: app/routes.py:6466
+#, fuzzy
+msgid "Akun Pico diperbarui."
+msgstr "员工信息已更新。"
+
+#: app/routes.py:6483
+#, python-format
+msgid "Device ditetapkan ke akun %(u)s."
+msgstr "设备已关联至账户 %(u)s。"
+
+#: app/routes.py:6486
+#, python-format
+msgid "Device dilepas dari akun %(u)s."
+msgstr "设备已从账户 %(u)s 解绑。"
+
+#: app/routes.py:6505
+#, fuzzy, python-format
+msgid "Akun Pico '%(u)s' dinonaktifkan."
+msgstr "Pico账户"%(u)s"已被停用。"
+
+#: app/routes.py:7255
+#, python-format
+msgid "%(name)s tidak hadir%(shift)s"
+msgstr "%(name)s 缺勤%(shift)s"
+
+#: app/routes.py:7257
+#, python-format
+msgid "%(name)s belum absensi pada %(date)s%(shift)s dan ditandai Tidak Hadir."
+msgstr "%(name)s 在 %(date)s%(shift)s 尚未打卡，已标记为缺勤。"
 
 # ── base.html ────────────────────────────────────────────────
+#: app/templates/base.html:44
 msgid "Navigasi utama"
 msgstr "主导航"
 
+#: app/templates/base.html:93 app/templates/base.html:456
+#: app/templates/employee/dashboard.html:1 app/templates/employee/leave.html:2
+#: app/templates/manager/company_calendar.html:2
+#: app/templates/manager/leaves.html:2 app/templates/manager/offices.html:1
+#: app/templates/manager/reports.html:2
 msgid "Absensi"
 msgstr "考勤"
 
+#: app/templates/base.html:112 app/templates/base.html:473
 msgid "Riwayat"
 msgstr "历史记录"
 
+#: app/templates/base.html:130 app/templates/base.html:227
 msgid "Pengajuan izin"
 msgstr "请假申请"
 
+#: app/templates/base.html:149 app/templates/base.html:509
+#: app/templates/manager/shift_schedule.html:59
+#: app/templates/manager/shift_schedule.html:394
+msgid "Tukar Shift"
+msgstr "换班"
+
+#: app/templates/base.html:170 app/templates/base.html:358
+#: app/templates/base.html:544 app/templates/base.html:707
 msgid "Dashboard"
 msgstr "仪表盘"
 
+#: app/templates/base.html:189 app/templates/base.html:559
+#: app/templates/manager/corrections.html:129
+#: app/templates/manager/corrections.html:165
+#: app/templates/manager/corrections.html:437
+#: app/templates/manager/corrections.html:503
+#: app/templates/manager/corrections.html:546
+#: app/templates/manager/dashboard.html:532
+#: app/templates/manager/employees.html:1
+#: app/templates/manager/employees.html:104
+#: app/templates/manager/leaves.html:333 app/templates/manager/offices.html:356
+#: app/templates/manager/reports.html:170
+#: app/templates/manager/shift_schedule.html:122
+#: app/templates/manager/shift_schedule.html:619
 msgid "Karyawan"
 msgstr "员工"
 
+#: app/templates/base.html:210 app/templates/base.html:578
+msgid "Jadwal"
+msgstr "排班"
+
+#: app/templates/base.html:244 app/templates/manager/shift_master.html:1
+#: app/templates/manager/shift_master.html:13
+msgid "Konfigurasi Shift"
+msgstr "班次配置"
+
+#: app/templates/base.html:264 app/templates/base.html:611
+msgid "Kalender"
+msgstr "日历"
+
+# ── I18N reports.js ──────────────────────────────────────────
+#: app/templates/base.html:281 app/templates/base.html:642
+#: app/templates/manager/corrections.html:96
+#: app/templates/manager/reports.html:663
 msgid "Koreksi"
 msgstr "更正"
 
+#: app/templates/base.html:299 app/templates/base.html:627
+#: app/templates/manager/reports.html:1
 msgid "Laporan"
 msgstr "报告"
 
+#: app/templates/base.html:318 app/templates/base.html:659
+#: app/templates/employee/history.html:124 app/templates/manager/offices.html:1
+#: app/templates/manager/offices.html:13
+#: app/templates/manager/shift_schedule.html:123
+#: app/templates/manager/shift_schedule.html:620
 msgid "Kantor"
 msgstr "办公室"
 
+#: app/templates/base.html:337
+#, fuzzy
+msgid "Perlengkapan"
+msgstr "汇总"
+
+#: app/templates/base.html:365 app/templates/base.html:402
+#, fuzzy
+msgid "Pilih bahasa"
+msgstr "选择员工"
+
+#: app/templates/base.html:392 app/templates/base.html:524
+#: app/templates/base.html:691 app/templates/base.html:720
+#: app/templates/employee/dashboard.html:561
+#: app/templates/employee/dashboard.html:705
+#: app/templates/employee/history.html:122
+#: app/templates/manager/dashboard.html:155
+#: app/templates/manager/dashboard.html:535
 msgid "Keluar"
 msgstr "退出"
 
-msgid "Tutup"
-msgstr "关闭"
-
+#: app/templates/base.html:437
 msgid "Navigasi bawah"
 msgstr "底部导航"
 
-msgid "Izin"
-msgstr "请假"
+#: app/templates/base.html:678
+#, fuzzy
+msgid "Alat"
+msgstr "地址"
 
-# ── auth/login.html ──────────────────────────────────────────
-msgid "Email tidak boleh kosong."
-msgstr "邮箱不能为空。"
+# ══════════════════════════════════════════════════
+# auth/login.html
+#: app/templates/auth/login.html:11
+msgid "Masuk — Absensi"
+msgstr "登录 — 考勤系统"
 
-msgid "Format email tidak valid."
-msgstr "邮箱格式无效。"
+#: app/templates/auth/login.html:78
+msgid "Selamat datang"
+msgstr "欢迎回来"
 
-msgid "Kata sandi tidak boleh kosong."
-msgstr "密码不能为空。"
+#: app/templates/auth/login.html:80
+msgid "Masuk dengan akun yang diberikan oleh manajer Anda."
+msgstr "请使用主管提供的账号登录。"
 
-msgid "Email atau kata sandi salah. Silakan coba lagi."
-msgstr "邮箱或密码错误，请重试。"
+#: app/templates/auth/login.html:109 app/templates/manager/employees.html:106
+msgid "Email"
+msgstr "邮箱"
 
-msgid "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
-msgstr "无法连接到服务器，请检查您的网络连接。"
+#: app/templates/auth/login.html:129
+msgid "nama@perusahaan.com"
+msgstr "name@company.com"
 
-msgid "Sembunyikan kata sandi"
-msgstr "隐藏密码"
+#: app/templates/auth/login.html:139
+msgid "Kata Sandi"
+msgstr "密码"
 
+#: app/templates/auth/login.html:168 app/templates/auth/login.html:231
 msgid "Tampilkan kata sandi"
 msgstr "显示密码"
 
-# ── employee/dashboard.html ──────────────────────────────────
-msgid "Mendeteksi lokasi..."
-msgstr "正在获取位置..."
+#: app/templates/auth/login.html:189
+msgid "Ingat saya"
+msgstr "记住我"
 
-msgid "Sudah selesai bekerja"
-msgstr "今日已完成考勤"
+#: app/templates/auth/login.html:195
+msgid "Lupa kata sandi?"
+msgstr "忘记密码？"
 
-msgid "Sedang bekerja"
-msgstr "上班中"
-
-msgid "Belum absen hari ini"
-msgstr "今日尚未打卡"
-
+#: app/templates/auth/login.html:204 app/templates/employee/dashboard.html:548
+#: app/templates/employee/history.html:121
+#: app/templates/manager/dashboard.html:141
+#: app/templates/manager/dashboard.html:534
+#: app/templates/manager/reports.html:268
 msgid "Masuk"
 msgstr "上班打卡"
 
+#: app/templates/auth/login.html:210
+msgid "Butuh bantuan? Hubungi"
+msgstr "需要帮助？请联系"
+
+#: app/templates/auth/login.html:211
+#, fuzzy
+msgid "manajer IT"
+msgstr "其他主管"
+
+#: app/templates/auth/login.html:211
+msgid "Anda."
+msgstr "。"
+
+#: app/templates/auth/login.html:216
+msgid "Sistem Absensi Digital"
+msgstr "数字考勤系统"
+
+# ── auth/login.html ──────────────────────────────────────────
+#: app/templates/auth/login.html:223 app/templates/manager/employees.html:1060
+msgid "Email tidak boleh kosong."
+msgstr "邮箱不能为空。"
+
+#: app/templates/auth/login.html:224
+msgid "Format email tidak valid."
+msgstr "邮箱格式无效。"
+
+#: app/templates/auth/login.html:225
+msgid "Kata sandi tidak boleh kosong."
+msgstr "密码不能为空。"
+
+#: app/templates/auth/login.html:227
+msgid "Email atau kata sandi salah. Silakan coba lagi."
+msgstr "邮箱或密码错误，请重试。"
+
+#: app/templates/auth/login.html:229
+msgid "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
+msgstr "无法连接到服务器，请检查您的网络连接。"
+
+#: app/templates/auth/login.html:230
+msgid "Sembunyikan kata sandi"
+msgstr "隐藏密码"
+
+# ── employee/dashboard.html ──────────────────────────────────
+#: app/templates/employee/dashboard.html:497
+#: app/templates/employee/dashboard.html:1022
+#: app/templates/manager/dashboard.html:136
+#: app/templates/manager/dashboard.html:665
+msgid "Mendeteksi lokasi..."
+msgstr "正在获取位置..."
+
+#: app/templates/employee/dashboard.html:515
+msgid "Sudah selesai bekerja"
+msgstr "今日已完成考勤"
+
+#: app/templates/employee/dashboard.html:520
+#: app/templates/employee/dashboard.html:733
+#: app/templates/employee/dashboard.html:777
+msgid "Sedang bekerja"
+msgstr "上班中"
+
+#: app/templates/employee/dashboard.html:527
+msgid "Hari libur / Cuti"
+msgstr "假日 / 休假"
+
+# ── manager/leaves.html ──────────────────────────────────────
+#: app/templates/employee/dashboard.html:529
+#, fuzzy
+msgid "Izin khusus"
+msgstr "我的请假"
+
+#: app/templates/employee/dashboard.html:530
+msgid "Work from home"
+msgstr "居家办公"
+
+#: app/templates/employee/dashboard.html:539
+msgid "Belum absen — batas waktu terlewati"
+msgstr "尚未打卡——已超过截止时间"
+
+#: app/templates/employee/dashboard.html:540
+#, fuzzy
+msgid "Belum waktu check-in"
+msgstr "点击打卡上班"
+
+#: app/templates/employee/dashboard.html:541
+msgid "Belum absen hari ini"
+msgstr "今日尚未打卡"
+
+#: app/templates/employee/dashboard.html:570
+#: app/templates/employee/history.html:123
+#: app/templates/employee/leave.html:146
+#: app/templates/manager/dashboard.html:165
+#: app/templates/manager/leaves.html:174 app/templates/manager/leaves.html:336
+#: app/templates/manager/reports.html:670
 msgid "Durasi"
 msgstr "时长"
 
-msgid "Hadir bulan ini"
-msgstr "本月出勤"
+#: app/templates/employee/dashboard.html:586
+#: app/templates/employee/history.html:27
+#: app/templates/employee/history.html:87
+#: app/templates/employee/history.html:149
+#: app/templates/employee/history.html:187
+#: app/templates/manager/corrections.html:86
+#: app/templates/manager/corrections.html:652
+#: app/templates/manager/dashboard.html:262
+#: app/templates/manager/dashboard.html:412
+#: app/templates/manager/dashboard.html:467
+#: app/templates/manager/dashboard.html:569
+#: app/templates/manager/reports.html:12 app/templates/manager/reports.html:200
+#: app/templates/manager/reports.html:487
+#: app/templates/manager/reports.html:588
+#: app/templates/manager/reports.html:655
+msgid "Hadir"
+msgstr "出勤"
 
-msgid "hari"
-msgstr "天"
+#: app/templates/employee/dashboard.html:587
+#, fuzzy
+msgid "hari ini bulan"
+msgstr "天（本月）"
 
+#: app/templates/employee/dashboard.html:593
+#: app/templates/employee/history.html:31
+#: app/templates/employee/history.html:90
+#: app/templates/employee/history.html:150
+#: app/templates/employee/history.html:188
+#: app/templates/manager/corrections.html:87
+#: app/templates/manager/corrections.html:653
+#: app/templates/manager/dashboard.html:266
+#: app/templates/manager/dashboard.html:473
+#: app/templates/manager/dashboard.html:572
+#: app/templates/manager/reports.html:12 app/templates/manager/reports.html:173
+#: app/templates/manager/reports.html:201
+#: app/templates/manager/reports.html:488
+#: app/templates/manager/reports.html:589
+#: app/templates/manager/reports.html:656
 msgid "Terlambat"
 msgstr "迟到"
 
+#: app/templates/employee/dashboard.html:594
 msgid "kali bulan ini"
 msgstr "次（本月）"
 
-msgid "Izin disetujui"
-msgstr "已批准请假"
+#: app/templates/employee/dashboard.html:601
+#, fuzzy
+msgid "disetujui"
+msgstr "已批准"
 
-msgid "hari bulan ini"
-msgstr "天（本月）"
-
+#: app/templates/employee/dashboard.html:703
 msgid "Absensi selesai"
 msgstr "考勤完成"
 
+#: app/templates/employee/dashboard.html:710
+#: app/templates/employee/dashboard.html:837
 msgid "Selesai hari ini"
 msgstr "今日已完成"
 
+#: app/templates/employee/dashboard.html:757
+#, python-format
+msgid "Check-out mulai pukul %(t)s"
+msgstr "签退开放时间：%(t)s"
+
+#: app/templates/employee/dashboard.html:803
 msgid "Check-out sekarang"
 msgstr "立即打卡下班"
 
+#: app/templates/employee/dashboard.html:825
+msgid "Hari Libur / Cuti"
+msgstr "假日 / 休假"
+
+# ── manager/leaves.html ──────────────────────────────────────
+#: app/templates/employee/dashboard.html:827
+#, fuzzy
+msgid "Izin Khusus"
+msgstr "我的请假"
+
+#: app/templates/employee/dashboard.html:828
+msgid "Work from Home"
+msgstr "居家办公"
+
+#: app/templates/employee/dashboard.html:860
+#, fuzzy
+msgid "Absensi Ditutup"
+msgstr "考勤"
+
+#: app/templates/employee/dashboard.html:863
+#, fuzzy
+msgid "Batas"
+msgstr "取消"
+
+#: app/templates/employee/dashboard.html:868
+#, fuzzy
+msgid "Waktu absensi telah lewat"
+msgstr "考勤完成"
+
+#: app/templates/employee/dashboard.html:890
+#, fuzzy
+msgid "Belum waktunya"
+msgstr "上一页"
+
+#: app/templates/employee/dashboard.html:897
+#, python-format
+msgid "Kembali lagi pukul %(t)s"
+msgstr "请于 %(t)s 再来"
+
+#: app/templates/employee/dashboard.html:920
+#: app/templates/employee/dashboard.html:946
 msgid "Check-in sekarang"
 msgstr "立即打卡上班"
 
-msgid "Menunggu sinyal GPS..."
-msgstr "正在等待 GPS 信号..."
+#: app/templates/employee/dashboard.html:954
+#: app/templates/employee/dashboard.html:1042
+#, python-format
+msgid "Check-out tersedia mulai pukul %(t)s WIB."
+msgstr "签退将于 %(t)s 开放。"
 
-msgid "Pengajuan izin Anda sedang menunggu persetujuan manajer."
-msgstr "您的请假申请正在等待主管审批。"
-
-msgid "Kantor belum dikonfigurasi. Hubungi manajer."
-msgstr "办公室尚未配置，请联系主管。"
-
-msgid "Kantor tidak ditemukan"
-msgstr "未找到办公室"
-
+#: app/templates/employee/dashboard.html:955
+#: app/templates/employee/dashboard.html:1019
+#: app/templates/manager/dashboard.html:662
 msgid "Tap untuk check-out"
 msgstr "点击打卡下班"
 
+#: app/templates/employee/dashboard.html:957
+#: app/templates/manager/dashboard.html:689
+msgid "Batas waktu check-in telah terlewati."
+msgstr "签到截止时间已过。"
+
+#: app/templates/employee/dashboard.html:958
+#, python-format
+msgid "Check-in tersedia mulai pukul %(t)s WIB."
+msgstr "签到将于 %(t)s 开放。"
+
+#: app/templates/employee/dashboard.html:959
+#: app/templates/employee/dashboard.html:1020
+#: app/templates/manager/dashboard.html:663
 msgid "Tap untuk check-in"
 msgstr "点击打卡上班"
 
+#: app/templates/employee/dashboard.html:983
+msgid "Pengajuan izin Anda sedang menunggu persetujuan manajer."
+msgstr "您的请假申请正在等待主管审批。"
+
+#: app/templates/employee/dashboard.html:1017
+#: app/templates/manager/dashboard.html:660
+msgid "Kantor belum dikonfigurasi. Hubungi manajer."
+msgstr "办公室尚未配置，请联系主管。"
+
+#: app/templates/employee/dashboard.html:1018
+#: app/templates/manager/dashboard.html:661
+msgid "Kantor tidak ditemukan"
+msgstr "未找到办公室"
+
+#: app/templates/employee/dashboard.html:1021
+#: app/templates/manager/dashboard.html:664
+msgid "Menunggu sinyal GPS..."
+msgstr "正在等待 GPS 信号..."
+
+#: app/templates/employee/dashboard.html:1023
+#: app/templates/manager/dashboard.html:666
 msgid "Dalam area"
 msgstr "在范围内"
 
+#: app/templates/employee/dashboard.html:1024
+#: app/templates/manager/dashboard.html:667
 msgid "Di luar area"
 msgstr "在范围外"
 
+#: app/templates/employee/dashboard.html:1025
+#: app/templates/manager/dashboard.html:668
 msgid "jarak tidak diketahui"
 msgstr "距离未知"
 
+#: app/templates/employee/dashboard.html:1026
+#: app/templates/manager/dashboard.html:669
 msgid "m dari kantor"
 msgstr "米（距办公室）"
 
+#: app/templates/employee/dashboard.html:1027
+#: app/templates/manager/dashboard.html:670
 msgid "km dari kantor"
 msgstr "公里（距办公室）"
 
+#: app/templates/employee/dashboard.html:1029
+#: app/templates/manager/dashboard.html:671
 msgid "Izin GPS ditolak. Aktifkan di pengaturan browser."
 msgstr "GPS 权限被拒绝，请在浏览器设置中开启。"
 
+#: app/templates/employee/dashboard.html:1031
+#: app/templates/manager/dashboard.html:672
 msgid "Sinyal GPS tidak tersedia. Coba di luar ruangan."
 msgstr "GPS 信号不可用，请尝试移至室外。"
 
+#: app/templates/employee/dashboard.html:1032
+#: app/templates/manager/dashboard.html:673
 msgid "Waktu deteksi GPS habis. Coba lagi."
 msgstr "GPS 定位超时，请重试。"
 
+#: app/templates/employee/dashboard.html:1033
+#: app/templates/manager/dashboard.html:674
 msgid "GPS tidak tersedia."
 msgstr "GPS 不可用。"
 
+#: app/templates/employee/dashboard.html:1034
+#: app/templates/manager/dashboard.html:675
 msgid "Anda di luar area kantor"
 msgstr "您不在办公室范围内"
 
+#: app/templates/employee/dashboard.html:1035
+#: app/templates/manager/dashboard.html:676
 msgid "Browser tidak mendukung GPS."
 msgstr "浏览器不支持 GPS。"
 
+#: app/templates/employee/dashboard.html:1036
+#: app/templates/manager/dashboard.html:677
 msgid "GPS tidak didukung"
 msgstr "不支持 GPS"
 
+#: app/templates/employee/dashboard.html:1037
+#: app/templates/manager/dashboard.html:678
 msgid "GPS belum siap. Tunggu sebentar."
 msgstr "GPS 尚未就绪，请稍候。"
 
+#: app/templates/employee/dashboard.html:1038
+#: app/templates/manager/dashboard.html:679
 msgid "Memproses..."
 msgstr "处理中..."
 
+#: app/templates/employee/dashboard.html:1039
+#: app/templates/manager/dashboard.html:680
 msgid "Memperbarui halaman..."
 msgstr "正在刷新页面..."
 
+#: app/templates/employee/dashboard.html:1040
+#: app/templates/manager/dashboard.html:681
 msgid "Koneksi bermasalah. Periksa internet Anda."
 msgstr "网络连接异常，请检查您的网络。"
 
 # ── employee/history.html ────────────────────────────────────
+#: app/templates/employee/history.html:1 app/templates/employee/history.html:13
 msgid "Riwayat Kehadiran"
 msgstr "考勤历史"
 
-msgid "Hadir"
-msgstr "出勤"
-
+#: app/templates/employee/history.html:35
+#: app/templates/employee/history.html:93
+#: app/templates/employee/history.html:151
+#: app/templates/employee/history.html:189
 msgid "Alpa"
 msgstr "缺勤"
 
+#: app/templates/employee/history.html:39
+#: app/templates/employee/history.html:96
 msgid "Izin / libur"
 msgstr "请假 / 休假"
 
+#: app/templates/employee/history.html:48
+#: app/templates/manager/company_calendar.html:78
 msgid "Bulan sebelumnya"
 msgstr "上个月"
 
+#: app/templates/employee/history.html:62
 msgid "Memuat..."
 msgstr "加载中..."
 
+#: app/templates/employee/history.html:67
+#: app/templates/manager/company_calendar.html:117
 msgid "Bulan berikutnya"
 msgstr "下个月"
 
+#: app/templates/employee/history.html:84 app/templates/employee/leave.html:110
+#: app/templates/manager/dashboard.html:461
+#: app/templates/manager/leaves.html:138
+#: app/templates/manager/shift_schedule.html:80
 msgid "Semua"
 msgstr "全部"
 
+#: app/templates/employee/history.html:119
+#: app/templates/employee/leave.html:145
+#: app/templates/manager/company_calendar.html:263
+#: app/templates/manager/corrections.html:166
+#: app/templates/manager/corrections.html:504
+#: app/templates/manager/leaves.html:173 app/templates/manager/leaves.html:335
+#: app/templates/manager/reports.html:665
+#: app/templates/manager/reports.html:684
 msgid "Tanggal"
 msgstr "日期"
 
+#: app/templates/employee/history.html:120
+#: app/templates/employee/leave.html:148
+#: app/templates/manager/dashboard.html:536
+#: app/templates/manager/employees.html:109
+#: app/templates/manager/leaves.html:176 app/templates/manager/leaves.html:338
+#: app/templates/manager/reports.html:668
+#: app/templates/manager/reports.html:688
 msgid "Status"
 msgstr "状态"
 
+#: app/templates/employee/history.html:138
+#: app/templates/employee/history.html:156
 msgid "Memuat data..."
 msgstr "加载数据中..."
 
+#: app/templates/employee/history.html:152
+#: app/templates/employee/history.html:190
+#: app/templates/employee/leave.html:160 app/templates/employee/leave.html:203
+#: app/templates/manager/company_calendar.html:64
+#: app/templates/manager/corrections.html:90
+#: app/templates/manager/corrections.html:656
+#: app/templates/manager/dashboard.html:580
+#: app/templates/manager/leaves.html:188 app/templates/manager/leaves.html:239
+#: app/templates/manager/leaves.html:366 app/templates/manager/reports.html:13
+#: app/templates/manager/reports.html:174
+#: app/templates/manager/reports.html:202
+#: app/templates/manager/reports.html:490
+#: app/templates/manager/reports.html:658
 msgid "Libur"
 msgstr "休假"
 
-msgid "Sakit"
-msgstr "病假"
-
+#: app/templates/employee/history.html:155
+#: app/templates/employee/history.html:193
+#: app/templates/manager/corrections.html:92
+#: app/templates/manager/corrections.html:658
+#: app/templates/manager/reports.html:14 app/templates/manager/reports.html:204
+#: app/templates/manager/reports.html:493
+#: app/templates/manager/reports.html:661
 msgid "Remote"
 msgstr "远程办公"
 
+#: app/templates/employee/history.html:157
+#: app/templates/employee/history.html:195
+#: app/templates/manager/reports.html:286
+#: app/templates/manager/reports.html:290
 msgid "Tidak ada data"
 msgstr "暂无数据"
 
+#: app/templates/employee/history.html:165
+#: app/templates/manager/company_calendar.html:470
 msgid "Januari"
 msgstr "1月"
 
+#: app/templates/employee/history.html:166
+#: app/templates/manager/company_calendar.html:470
 msgid "Februari"
 msgstr "2月"
 
+#: app/templates/employee/history.html:167
+#: app/templates/manager/company_calendar.html:470
 msgid "Maret"
 msgstr "3月"
 
+#: app/templates/employee/history.html:168
+#: app/templates/manager/company_calendar.html:471
 msgid "April"
 msgstr "4月"
 
+#: app/templates/employee/history.html:169
+#: app/templates/manager/company_calendar.html:471
 msgid "Mei"
 msgstr "5月"
 
+#: app/templates/employee/history.html:170
+#: app/templates/manager/company_calendar.html:471
 msgid "Juni"
 msgstr "6月"
 
+#: app/templates/employee/history.html:171
+#: app/templates/manager/company_calendar.html:472
 msgid "Juli"
 msgstr "7月"
 
+#: app/templates/employee/history.html:172
+#: app/templates/manager/company_calendar.html:472
 msgid "Agustus"
 msgstr "8月"
 
+#: app/templates/employee/history.html:173
+#: app/templates/manager/company_calendar.html:472
 msgid "September"
 msgstr "9月"
 
+#: app/templates/employee/history.html:174
+#: app/templates/manager/company_calendar.html:473
 msgid "Oktober"
 msgstr "10月"
 
+#: app/templates/employee/history.html:175
+#: app/templates/manager/company_calendar.html:473
 msgid "November"
 msgstr "11月"
 
+#: app/templates/employee/history.html:176
+#: app/templates/manager/company_calendar.html:473
 msgid "Desember"
 msgstr "12月"
 
+#: app/templates/employee/history.html:179
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:653
 msgid "Minggu"
 msgstr "周日"
 
+#: app/templates/employee/history.html:180
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:647
 msgid "Senin"
 msgstr "周一"
 
+#: app/templates/employee/history.html:181
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:648
 msgid "Selasa"
 msgstr "周二"
 
+#: app/templates/employee/history.html:182
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:649
 msgid "Rabu"
 msgstr "周三"
 
+#: app/templates/employee/history.html:183
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:650
 msgid "Kamis"
 msgstr "周四"
 
+#: app/templates/employee/history.html:184
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:651
 msgid "Jumat"
 msgstr "周五"
 
+#: app/templates/employee/history.html:185
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:652
 msgid "Sabtu"
 msgstr "周六"
 
+#: app/templates/employee/history.html:194
 msgid "Tidak ada data untuk ditampilkan"
 msgstr "没有可显示的数据"
 
+#: app/templates/employee/history.html:196
 msgid "Belum ada catatan kehadiran untuk bulan ini"
 msgstr "本月暂无考勤记录"
 
+#: app/templates/employee/history.html:197
+#: app/templates/manager/reports.html:662
 msgid "GPS"
 msgstr "GPS"
 
+#: app/templates/employee/history.html:198
+#: app/templates/manager/corrections.html:97
+#: app/templates/manager/reports.html:664
 msgid "Manual"
 msgstr "手动"
 
+#: app/templates/employee/history.html:199
 msgid "Dikoreksi"
 msgstr "已更正"
 
+#: app/templates/employee/history.html:200
 msgid "Sistem"
 msgstr "系统"
 
 # ── employee/leave.html ──────────────────────────────────────
+#: app/templates/employee/leave.html:1 app/templates/employee/leave.html:11
+#: app/templates/manager/leaves.html:1
 msgid "Pengajuan Izin"
 msgstr "请假申请"
 
+#: app/templates/employee/leave.html:13 app/templates/manager/leaves.html:14
 msgid "Ajukan libur mingguan, izin tambahan atau sakit"
 msgstr "申请每周休假、额外请假或病假"
 
+#: app/templates/employee/leave.html:30 app/templates/employee/leave.html:246
+#: app/templates/employee/leave.html:264 app/templates/manager/leaves.html:31
+#: app/templates/manager/leaves.html:456
 msgid "Ajukan Izin"
 msgstr "提交申请"
 
+#: app/templates/employee/leave.html:52 app/templates/employee/leave.html:314
+#: app/templates/manager/company_calendar.html:18
+#: app/templates/manager/company_calendar.html:239
+#: app/templates/manager/company_calendar.html:489
+#: app/templates/manager/leaves.html:77 app/templates/manager/leaves.html:506
 msgid "Libur Mingguan"
 msgstr "每周休假"
 
+#: app/templates/employee/leave.html:54 app/templates/manager/leaves.html:79
 msgid "Menggeser hari libur ke hari lain"
 msgstr "将休假日调换到其他日期"
 
+#: app/templates/employee/leave.html:74 app/templates/employee/leave.html:161
+#: app/templates/employee/leave.html:203 app/templates/employee/leave.html:341
+#: app/templates/manager/leaves.html:99 app/templates/manager/leaves.html:189
+#: app/templates/manager/leaves.html:239 app/templates/manager/leaves.html:367
+#: app/templates/manager/leaves.html:533
 msgid "Izin Tambahan"
 msgstr "额外请假"
 
+#: app/templates/employee/leave.html:75
 msgid "Butuh persetujuan manajer"
 msgstr "需要主管审批"
 
+#: app/templates/employee/leave.html:94 app/templates/manager/leaves.html:121
 msgid "Surat sakit perlu dikirim ke Manajer"
 msgstr "病假证明需发送给主管"
 
+#: app/templates/employee/leave.html:102
 msgid "Riwayat Pengajuan"
 msgstr "申请历史"
 
+#: app/templates/employee/leave.html:118 app/templates/employee/leave.html:186
+#: app/templates/manager/leaves.html:53 app/templates/manager/leaves.html:146
+#: app/templates/manager/leaves.html:214 app/templates/manager/leaves.html:296
+#: app/templates/manager/leaves.html:392
 msgid "Menunggu"
 msgstr "待审批"
 
+#: app/templates/employee/leave.html:126 app/templates/employee/leave.html:187
+#: app/templates/manager/leaves.html:154 app/templates/manager/leaves.html:215
+#: app/templates/manager/leaves.html:307 app/templates/manager/leaves.html:393
 msgid "Disetujui"
 msgstr "已批准"
 
+#: app/templates/employee/leave.html:134 app/templates/employee/leave.html:188
+#: app/templates/manager/leaves.html:162 app/templates/manager/leaves.html:216
+#: app/templates/manager/leaves.html:315 app/templates/manager/leaves.html:394
 msgid "Ditolak"
 msgstr "已拒绝"
 
+#: app/templates/employee/leave.html:144 app/templates/manager/leaves.html:172
+#: app/templates/manager/leaves.html:334
 msgid "Jenis"
 msgstr "类型"
 
+#: app/templates/employee/leave.html:147 app/templates/employee/leave.html:426
+#: app/templates/manager/corrections.html:793
+#: app/templates/manager/leaves.html:175 app/templates/manager/leaves.html:337
+#: app/templates/manager/leaves.html:615
 msgid "Alasan"
 msgstr "原因"
 
+#: app/templates/employee/leave.html:149
 msgid "Catatan Manajer"
 msgstr "主管备注"
 
+#: app/templates/employee/leave.html:175 app/templates/employee/leave.html:525
+#: app/templates/manager/leaves.html:203 app/templates/manager/leaves.html:381
+#: app/templates/manager/leaves.html:842
+msgid "hari"
+msgstr "天"
+
+#: app/templates/employee/leave.html:189 app/templates/manager/leaves.html:217
+#: app/templates/manager/leaves.html:323 app/templates/manager/leaves.html:395
 msgid "Dibatalkan"
 msgstr "已取消"
 
+#: app/templates/employee/leave.html:204 app/templates/employee/leave.html:508
+#: app/templates/manager/leaves.html:240 app/templates/manager/leaves.html:695
 msgid "Batalkan pengajuan"
 msgstr "取消申请"
 
+#: app/templates/employee/leave.html:219 app/templates/manager/leaves.html:255
 msgid "Batalkan"
 msgstr "取消"
 
+#: app/templates/employee/leave.html:244 app/templates/manager/leaves.html:266
 msgid "Belum ada pengajuan"
 msgstr "暂无申请记录"
 
+#: app/templates/employee/leave.html:246
 msgid "Klik"
 msgstr "点击"
 
+#: app/templates/employee/leave.html:246
 msgid ""
 "untuk\n"
 "        membuat pengajuan baru."
-msgstr ""
+msgstr "以提交新申请。"
 "以\n"
 "        创建新申请。"
 
+#: app/templates/employee/leave.html:268 app/templates/employee/leave.html:489
+#: app/templates/employee/leave.html:532
+#: app/templates/manager/company_calendar.html:185
+#: app/templates/manager/company_calendar.html:346
+#: app/templates/manager/company_calendar.html:410
+#: app/templates/manager/company_calendar.html:483
+#: app/templates/manager/corrections.html:734
+#: app/templates/manager/dashboard.html:107
+#: app/templates/manager/employees.html:278
+#: app/templates/manager/employees.html:523
+#: app/templates/manager/employees.html:912
+#: app/templates/manager/employees.html:1007
+#: app/templates/manager/leaves.html:460 app/templates/manager/leaves.html:676
+#: app/templates/manager/leaves.html:725 app/templates/manager/leaves.html:791
+#: app/templates/manager/leaves.html:854 app/templates/manager/offices.html:222
+#: app/templates/manager/offices.html:360
+msgid "Tutup"
+msgstr "关闭"
+
+#: app/templates/employee/leave.html:287 app/templates/manager/leaves.html:479
 msgid "Jenis Izin"
 msgstr "请假类型"
 
+#: app/templates/employee/leave.html:292 app/templates/manager/leaves.html:484
 msgid "Pilih jenis izin"
 msgstr "选择请假类型"
 
+#: app/templates/employee/leave.html:316 app/templates/manager/leaves.html:508
 msgid "Menggeser hari libur"
 msgstr "调换休假日"
 
+#: app/templates/employee/leave.html:342 app/templates/manager/leaves.html:534
 msgid "Perlu persetujuan"
 msgstr "需要审批"
 
+#: app/templates/employee/leave.html:364 app/templates/manager/leaves.html:556
 msgid "Surat sakit perlu dikirim"
 msgstr "需提交病假证明"
 
+#: app/templates/employee/leave.html:370 app/templates/manager/leaves.html:562
 msgid "Pilih jenis izin terlebih dahulu."
 msgstr "请先选择请假类型。"
 
+#: app/templates/employee/leave.html:377 app/templates/manager/leaves.html:568
+#: app/templates/manager/shift_schedule.html:428
 msgid "Tanggal Mulai"
 msgstr "开始日期"
 
+#: app/templates/employee/leave.html:387 app/templates/manager/leaves.html:578
 msgid "Pilih tanggal mulai."
 msgstr "请选择开始日期。"
 
+#: app/templates/employee/leave.html:392 app/templates/manager/leaves.html:583
 msgid "Tanggal Selesai"
 msgstr "结束日期"
 
+#: app/templates/employee/leave.html:402 app/templates/manager/leaves.html:593
 msgid "Tanggal selesai tidak valid."
 msgstr "结束日期无效。"
 
+#: app/templates/employee/leave.html:428 app/templates/manager/leaves.html:617
 msgid "opsional untuk sakit"
 msgstr "病假可选填"
 
+#: app/templates/employee/leave.html:435 app/templates/manager/leaves.html:624
 msgid "Tuliskan alasan pengajuan..."
 msgstr "请填写申请原因..."
 
+#: app/templates/employee/leave.html:455
 msgid ""
 "Izin tambahan membutuhkan persetujuan manajer sebelum\n"
 "          berlaku."
-msgstr ""
+msgstr "额外假期在生效前需要管理员审批。"
 "额外请假需要主管审批后\n"
 "          方可生效。"
 
+#: app/templates/employee/leave.html:463
+#: app/templates/manager/company_calendar.html:317
+#: app/templates/manager/company_calendar.html:382
+#: app/templates/manager/company_calendar.html:456
+#: app/templates/manager/corrections.html:399
+#: app/templates/manager/corrections.html:694
+#: app/templates/manager/corrections.html:769
+#: app/templates/manager/corrections.html:810
+#: app/templates/manager/employees.html:466
+#: app/templates/manager/employees.html:961
+#: app/templates/manager/employees.html:1021
+#: app/templates/manager/leaves.html:650 app/templates/manager/leaves.html:760
+#: app/templates/manager/leaves.html:828 app/templates/manager/offices.html:333
+#: app/templates/manager/shift_master.html:455
+#: app/templates/manager/shift_master.html:667
+#: app/templates/manager/shift_schedule.html:364
+#: app/templates/manager/shift_schedule.html:532
+#: app/templates/manager/shift_schedule.html:695
 msgid "Batal"
 msgstr "取消"
 
+#: app/templates/employee/leave.html:466 app/templates/manager/leaves.html:653
 msgid "Kirim Pengajuan"
 msgstr "提交申请"
 
+#: app/templates/employee/leave.html:484 app/templates/manager/leaves.html:671
 msgid "Batalkan Pengajuan?"
 msgstr "确认取消申请？"
 
+#: app/templates/employee/leave.html:509 app/templates/manager/leaves.html:696
 msgid "? Tindakan ini tidak dapat diurungkan."
 msgstr "？此操作无法撤销。"
 
+#: app/templates/employee/leave.html:513 app/templates/manager/leaves.html:700
 msgid "Jangan"
 msgstr "保留申请"
 
+#: app/templates/employee/leave.html:515 app/templates/manager/leaves.html:702
 msgid "Ya, Batalkan"
 msgstr "确认取消"
 
+#: app/templates/employee/leave.html:524 app/templates/manager/leaves.html:841
 msgid "(opsional)"
 msgstr "（可选）"
 
+#: app/templates/employee/leave.html:526 app/templates/manager/leaves.html:843
 msgid "Pengajuan berhasil dikirim."
 msgstr "申请提交成功。"
 
+#: app/templates/employee/leave.html:527
 msgid "Terjadi kesalahan. Silakan coba lagi."
 msgstr "发生错误，请重试。"
 
+#: app/templates/employee/leave.html:528
 msgid "Permintaan timeout. Periksa koneksi internet."
 msgstr "请求超时，请检查网络连接。"
 
+#: app/templates/employee/leave.html:529
 msgid "Gagal terhubung ke server."
 msgstr "无法连接到服务器。"
 
+#: app/templates/employee/leave.html:531
 msgid "Gagal membatalkan pengajuan."
 msgstr "取消申请失败。"
 
+#: app/templates/employee/leave.html:533 app/templates/manager/leaves.html:855
 msgid "izin"
 msgstr "请假"
 
-# ── manager/corrections.html ─────────────────────────────────
-msgid "Koreksi Absensi"
-msgstr "考勤更正"
-
-msgid "Manajemen"
-msgstr "管理"
-
-msgid "Koreksi Baru"
-msgstr "新建更正"
-
-msgid "Cari nama karyawan…"
-msgstr "搜索员工姓名…"
-
-msgid "Semua Status"
-msgstr "全部状态"
-
-msgid "Tidak Hadir"
-msgstr "缺勤"
-
-msgid "Riwayat Koreksi"
-msgstr "更正历史"
-
-msgid "entri"
-msgstr "条记录"
-
-msgid "Sebelum"
-msgstr "更正前"
-
-msgid "Sesudah"
-msgstr "更正后"
-
-msgid "Oleh"
-msgstr "操作人"
-
-msgid "Detail"
-msgstr "详情"
-
-msgid "Absen"
-msgstr "缺勤"
-
-msgid "Lihat detail"
-msgstr "查看详情"
-
-msgid "Belum ada riwayat koreksi."
-msgstr "暂无更正记录。"
-
-msgid "Tidak ada hasil yang cocok."
-msgstr "未找到匹配结果。"
-
-msgid "Pilih karyawan"
-msgstr "选择员工"
-
-msgid "Tanggal Absensi"
-msgstr "考勤日期"
-
-msgid "Cari Data Absensi"
-msgstr "查询考勤记录"
-
-msgid "Data saat ini"
-msgstr "当前数据"
-
-msgid "Check-in Baru"
-msgstr "新上班时间"
-
-msgid "Kosongkan jika tidak diubah"
-msgstr "不修改则留空"
-
-msgid "Check-out Baru"
-msgstr "新下班时间"
-
-msgid "Status Baru"
-msgstr "新状态"
-
-msgid "otomatis"
-msgstr "自动"
-
-msgid "Tidak diubah"
-msgstr "不修改"
-
-msgid "Alasan Koreksi"
-msgstr "更正原因"
-
-msgid "Jelaskan alasan koreksi ini…"
-msgstr "请说明更正原因…"
-
-msgid ""
-"Karyawan ini tidak memiliki data absensi pada tanggal\n"
-"            tersebut. Isi formulir di bawah untuk membuat catatan kehadiran\n"
-"            manual."
-msgstr ""
-"该员工在该日期没有考勤记录。\n"
-"            请填写以下表单以手动创建考勤记录。"
-
-msgid "Kosongkan jika belum check-out"
-msgstr "未下班打卡则留空"
-
-msgid "Alasan / Keterangan"
-msgstr "原因 / 备注"
-
-msgid "Contoh: karyawan lupa check-in, telah hadir secara fisik…"
-msgstr "例如：员工忘记打卡，但实际已到岗…"
-
-msgid "Terjadi kesalahan."
-msgstr "发生错误。"
-
-msgid "Simpan Koreksi"
-msgstr "保存更正"
-
-msgid "Buat Absensi Manual"
-msgstr "创建手动考勤"
-
-msgid "Detail Koreksi"
-msgstr "更正详情"
-
-msgid "Dikoreksi oleh"
-msgstr "更正人"
-
-msgid "Waktu koreksi"
-msgstr "更正时间"
-
-msgid "Gagal mengambil data. Periksa koneksi Anda."
-msgstr "获取数据失败，请检查您的网络连接。"
-
-msgid "Gagal mengirim. Periksa koneksi Anda."
-msgstr "提交失败，请检查您的网络连接。"
-
-#, python-brace-format
-msgid "Jam kerja kantor: {start} — toleransi telat {tol} menit"
-msgstr "办公室上班时间：{start} — 迟到容忍时间 {tol} 分钟"
-
-msgid "Status dihitung otomatis"
-msgstr "状态自动计算"
-
-#, python-brace-format
-msgid "(terlambat dari jam {start} + {tol}m toleransi)"
-msgstr "（{start} + {tol} 分钟容忍时间后算迟到）"
-
-#, python-brace-format
-msgid "(tepat waktu, masuk sebelum {start} + {tol}m)"
-msgstr "（准时，在 {start} + {tol} 分钟内打卡）"
-
-msgid "Karyawan, tanggal, jam check-in, dan alasan wajib diisi."
-msgstr "员工、日期、上班时间和原因为必填项。"
-
-#, python-brace-format
-msgid "Menampilkan {n} entri"
-msgstr "显示 {n} 条记录"
-
-# ── manager/dashboard.html ───────────────────────────────────
-msgid "Dashboard Manajer"
-msgstr "主管仪表盘"
-
-msgid "Absensi saya hari ini"
-msgstr "我今日的考勤"
-
-msgid "Selesai"
-msgstr "已完成"
-
-msgid "Check-out"
-msgstr "下班打卡"
-
-msgid "Check-in"
-msgstr "上班打卡"
-
-msgid "Tim hari ini"
-msgstr "今日团队"
-
-msgid "Total karyawan"
-msgstr "员工总数"
-
-msgid "Sudah hadir"
-msgstr "已出勤"
-
-msgid "Belum absen"
-msgstr "未打卡"
-
-msgid "Kehadiran hari ini"
-msgstr "今日出勤情况"
-
-msgid "Belum"
-msgstr "待处理"
-
-msgid "Belum ada data hari ini"
-msgstr "今日暂无数据"
-
-msgid "Menunggu persetujuan"
-msgstr "待审批"
-
-msgid "Setuju"
-msgstr "批准"
-
-msgid "Tolak"
-msgstr "拒绝"
-
-msgid "Setujui pengajuan ini?"
-msgstr "确认批准此申请？"
-
-msgid "Tolak pengajuan ini?"
-msgstr "确认拒绝此申请？"
-
-# ── manager/employees.html ───────────────────────────────────
-msgid ""
-"Dashboard\n"
-"Manajer"
-msgstr ""
-"主管\n"
-"仪表盘"
-
-msgid "Data Karyawan"
-msgstr "员工信息"
-
-msgid "Cari nama, email, departemen..."
-msgstr "搜索姓名、邮箱、部门..."
-
-msgid "Hapus pencarian"
-msgstr "清除搜索"
-
-msgid "Tambah Karyawan"
-msgstr "添加员工"
-
-msgid "karyawan"
-msgstr "名员工"
-
-msgid "ditemukan"
-msgstr "已找到"
-
-msgid "Departemen"
-msgstr "部门"
-
-msgid "Email"
-msgstr "邮箱"
-
-msgid "Telepon"
-msgstr "电话"
-
-msgid "Aksi"
-msgstr "操作"
-
-msgid "Aktif"
-msgstr "启用"
-
-msgid "Nonaktif"
-msgstr "停用"
-
-msgid "Edit data"
-msgstr "编辑信息"
-
-msgid "Edit"
-msgstr "编辑"
-
-msgid "Reset password"
-msgstr "重置密码"
-
-msgid "Reset"
-msgstr "重置"
-
-msgid "Nonaktifkan"
-msgstr "停用"
-
-msgid "Tidak ada karyawan yang cocok dengan"
-msgstr "没有符合条件的员工"
-
-msgid "Lihat semua karyawan"
-msgstr "查看全部员工"
-
-msgid "Belum ada karyawan. Tambah karyawan pertama."
-msgstr "暂无员工，请添加第一位员工。"
-
-msgid "Nama Lengkap"
-msgstr "全名"
-
-msgid "Contoh: Budi Santoso"
-msgstr "例如：张三"
-
-msgid "Min. 6 karakter"
-msgstr "至少 6 个字符"
-
-msgid "Contoh: Operations"
-msgstr "例如：运营部"
-
-msgid "Nomor Telepon"
-msgstr "电话号码"
-
-msgid "Kantor Utama"
-msgstr "主要办公室"
-
-msgid "Pilih kantor"
-msgstr "选择办公室"
-
-msgid "Simpan"
-msgstr "保存"
-
-msgid "Edit Karyawan"
-msgstr "编辑员工"
-
-msgid "Status Akun"
-msgstr "账号状态"
-
-msgid "Simpan Perubahan"
+#: app/templates/manager/company_calendar.html:1
+#: app/templates/manager/company_calendar.html:9
+#, fuzzy
+msgid "Kalender Perusahaan"
 msgstr "保存更改"
 
-msgid "Reset Password"
-msgstr "重置密码"
+#: app/templates/manager/company_calendar.html:11
+msgid "Hari libur nasional, cuti bersama, libur mingguan & libur perusahaan"
+msgstr "国家法定假日、集体休假、每周休息日及公司假日"
 
-msgid "Reset password untuk"
-msgstr "重置密码："
+#: app/templates/manager/company_calendar.html:16
+#: app/templates/manager/company_calendar.html:223
+#: app/templates/manager/company_calendar.html:487
+#, fuzzy
+msgid "Libur Nasional"
+msgstr "每周休假"
 
-msgid "Password Baru"
-msgstr "新密码"
+#: app/templates/manager/company_calendar.html:17
+#: app/templates/manager/company_calendar.html:230
+#: app/templates/manager/company_calendar.html:488
+msgid "Cuti Bersama"
+msgstr "集体休假"
 
-msgid "Nonaktifkan Karyawan"
-msgstr "停用员工"
+#: app/templates/manager/company_calendar.html:19
+#: app/templates/manager/company_calendar.html:213
+#: app/templates/manager/company_calendar.html:490
+#, fuzzy
+msgid "Libur Perusahaan"
+msgstr "保存更改"
 
-msgid "Yakin ingin menonaktifkan"
-msgstr "确认停用"
+#: app/templates/manager/company_calendar.html:39
+#, fuzzy
+msgid "Tambah Libur"
+msgstr "添加"
 
-msgid "Data absensi tidak akan dihapus."
-msgstr "考勤数据不会被删除。"
-
-msgid "Nama, email, password, dan kantor wajib diisi."
-msgstr "姓名、邮箱、密码和办公室为必填项。"
-
-msgid "Nama tidak boleh kosong."
-msgstr "姓名不能为空。"
-
-msgid "Gagal menyimpan."
-msgstr "保存失败。"
-
-msgid "Koneksi bermasalah."
-msgstr "网络连接异常。"
-
-# ── manager/leaves.html ──────────────────────────────────────
-msgid "Izin Saya"
-msgstr "我的请假"
-
-msgid "Pengajuan izin Anda akan berstatus"
-msgstr "您的请假申请状态将为"
-
-msgid "dan harus disetujui oleh"
-msgstr "且须由"
-
-msgid "manajer lain"
-msgstr "其他主管"
-
+#: app/templates/manager/company_calendar.html:62
 msgid ""
-"Anda tidak dapat\n"
-"      menyetujui izin milik sendiri."
-msgstr ""
-"您无法\n"
-"      审批自己的请假申请。"
+"Hari libur perusahaan yang ditambahkan akan otomatis menandai\n"
+"      absensi karyawan terdampak sebagai"
+msgstr "添加的公司假日将自动将受影响员工的考勤标记为"
 
-msgid "Butuh persetujuan manajer lain"
-msgstr "需要其他主管审批"
-
-msgid "Riwayat Pengajuan Saya"
-msgstr "我的申请历史"
-
-msgid "Catatan Reviewer"
-msgstr "审批人备注"
-
+#: app/templates/manager/company_calendar.html:64
 msgid ""
-"Izin tambahan membutuhkan persetujuan manajer lain sebelum\n"
-"          berlaku."
-msgstr ""
-"额外请假需要其他主管审批后\n"
-"          方可生效。"
+"Edit & hapus hanya dapat\n"
+"      dilakukan paling lambat pada hari yang bersangkutan."
+msgstr "编辑和删除只能在该日期当天或之前进行。"
 
-msgid "Setujui Pengajuan"
-msgstr "批准申请"
+#: app/templates/manager/company_calendar.html:136
+#: app/templates/manager/company_calendar.html:476
+#: app/templates/manager/reports.html:22
+msgid "Min"
+msgstr "日"
 
-msgid "Setujui izin"
-msgstr "批准请假"
+# ── Hari singkat ─────────────────────────────────────────────
+#: app/templates/manager/company_calendar.html:137
+#: app/templates/manager/company_calendar.html:476
+#: app/templates/manager/reports.html:22
+msgid "Sen"
+msgstr "一"
 
-msgid "Catatan"
-msgstr "备注"
+#: app/templates/manager/company_calendar.html:138
+#: app/templates/manager/company_calendar.html:476
+#: app/templates/manager/reports.html:22
+msgid "Sel"
+msgstr "二"
 
-msgid "opsional"
-msgstr "可选"
+#: app/templates/manager/company_calendar.html:139
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Rab"
+msgstr "三"
 
-msgid "Catatan untuk pengaju..."
-msgstr "给申请人的备注..."
+#: app/templates/manager/company_calendar.html:140
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Kam"
+msgstr "四"
 
-msgid "Ya, Setujui"
-msgstr "确认批准"
+#: app/templates/manager/company_calendar.html:141
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Jum"
+msgstr "五"
 
-msgid "Tolak Pengajuan"
-msgstr "拒绝申请"
+#: app/templates/manager/company_calendar.html:142
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Sab"
+msgstr "六"
 
-msgid "Tolak izin"
-msgstr "拒绝请假"
+#: app/templates/manager/company_calendar.html:151
+#, fuzzy
+msgid "Libur Mendatang"
+msgstr "每周休假"
 
-msgid "Alasan Penolakan"
-msgstr "拒绝原因"
+#: app/templates/manager/company_calendar.html:180
+#, fuzzy
+msgid "Tambah Hari Libur"
+msgstr "调换休假日"
 
-msgid "Wajib diisi..."
-msgstr "必填..."
+#: app/templates/manager/company_calendar.html:206
+#, fuzzy
+msgid "Jenis Hari Libur"
+msgstr "调换休假日"
 
-msgid "Ya, Tolak"
-msgstr "确认拒绝"
+#: app/templates/manager/company_calendar.html:216
+msgid "Khusus perusahaan ini"
+msgstr "仅限本公司"
 
-msgid "Permintaan timeout."
-msgstr "请求超时。"
+#: app/templates/manager/company_calendar.html:224
+#, fuzzy
+msgid "Hari libur negara"
+msgstr "将休假日调换到其他日期"
 
-msgid "Gagal terhubung."
-msgstr "连接失败。"
+#: app/templates/manager/company_calendar.html:232
+msgid "Ditetapkan pemerintah"
+msgstr "政府规定"
 
-msgid "Gagal membatalkan."
-msgstr "取消失败。"
+#: app/templates/manager/company_calendar.html:240
+#, fuzzy
+msgid "Sabtu, Minggu, dll"
+msgstr "上周"
 
-msgid "Pengajuan disetujui."
-msgstr "申请已批准。"
+#: app/templates/manager/company_calendar.html:249
+#: app/templates/manager/company_calendar.html:366
+#, fuzzy
+msgid "Nama / Keterangan"
+msgstr "原因 / 备注"
 
-msgid "Gagal menyetujui."
-msgstr "批准失败。"
+#: app/templates/manager/company_calendar.html:254
+msgid "cth: Hari Kemerdekaan, Idul Fitri, dsb"
+msgstr "例：独立日、开斋节等"
 
-msgid "Pengajuan ditolak."
-msgstr "申请已拒绝。"
+#: app/templates/manager/company_calendar.html:257
+#: app/templates/manager/company_calendar.html:370
+#, fuzzy
+msgid "Nama wajib diisi."
+msgstr "请填写原因。"
 
-msgid "Gagal menolak."
-msgstr "拒绝失败。"
-
-msgid "karyawan ini"
-msgstr "该员工"
-
-# ── manager/offices.html ─────────────────────────────────────
-msgid "Terdaftar"
-msgstr "已注册"
-
-msgid "aktif"
-msgstr "启用中"
-
-msgid "Jam Kerja"
-msgstr "工作时间"
-
-msgid "Toleransi"
-msgstr "容忍时间"
-
-msgid "menit"
-msgstr "分钟"
-
-msgid "Radius GPS"
-msgstr "GPS 范围"
-
-msgid "Koordinat"
-msgstr "坐标"
-
-msgid "Lihat karyawan"
-msgstr "查看员工"
-
-msgid "Buka di Google Maps"
-msgstr "在 Google 地图中打开"
-
-msgid "Edit kantor"
-msgstr "编辑办公室"
-
-msgid "Aktifkan"
-msgstr "启用"
-
-msgid "Tambah Kantor Baru"
-msgstr "添加新办公室"
-
-msgid "Tambah Kantor"
-msgstr "添加办公室"
-
-msgid "Nama Kantor"
-msgstr "办公室名称"
-
-msgid "cth. Kantor Utama Jakarta"
-msgstr "例如：雅加达总部"
-
-msgid "Alamat"
-msgstr "地址"
-
-msgid "Jl. ... No. ..., Jakarta"
-msgstr "详细地址..."
-
-msgid "Lokasi GPS"
-msgstr "GPS 位置"
-
-msgid "Negatif = selatan khatulistiwa"
-msgstr "负值 = 赤道以南"
-
-msgid "Radius Toleransi GPS (meter)"
-msgstr "GPS 容忍范围（米）"
-
-msgid ""
-"Karyawan dianggap hadir jika dalam radius ini dari titik\n"
-"          kantor"
-msgstr ""
-"员工在此范围内打卡\n"
-"          则视为出勤"
-
-msgid "Jam Masuk"
-msgstr "上班时间"
-
-msgid "Jam Pulang"
-msgstr "下班时间"
-
-msgid "Toleransi Keterlambatan (menit)"
-msgstr "迟到容忍时间（分钟）"
-
-msgid ""
-"0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +\n"
-"          toleransi ini."
-msgstr ""
-"0 = 不允许迟到。员工在上班时间 +\n"
-"          容忍时间后打卡即视为迟到。"
-
-msgid "Memuat…"
-msgstr "加载中…"
-
+#: app/templates/manager/company_calendar.html:267
+#: app/templates/manager/offices.html:380
 msgid "Tambah"
 msgstr "添加"
 
+#: app/templates/manager/company_calendar.html:278
+msgid "Berlaku untuk"
+msgstr "适用于"
+
+#: app/templates/manager/company_calendar.html:286
+msgid "Kantor Tertentu"
+msgstr "指定办公室"
+
+#: app/templates/manager/company_calendar.html:291
+#: app/templates/manager/employees.html:366
+msgid "Pilih kantor"
+msgstr "选择办公室"
+
+#: app/templates/manager/company_calendar.html:297
+#, fuzzy
+msgid "Pilih kantor terlebih dahulu."
+msgstr "请先选择请假类型。"
+
+#: app/templates/manager/company_calendar.html:305
+#: app/templates/manager/company_calendar.html:375
+#: app/templates/manager/employees.html:829
+#: app/templates/manager/leaves.html:339 app/templates/manager/leaves.html:748
+msgid "Catatan"
+msgstr "备注"
+
+#: app/templates/manager/company_calendar.html:306
+#: app/templates/manager/company_calendar.html:376
+#: app/templates/manager/leaves.html:749
+#: app/templates/manager/shift_schedule.html:331
+#: app/templates/manager/shift_schedule.html:665
+msgid "opsional"
+msgstr "可选"
+
+#: app/templates/manager/company_calendar.html:311
+msgid "Keterangan tambahan..."
+msgstr "附加说明..."
+
+#: app/templates/manager/company_calendar.html:320
+#, fuzzy
+msgid "Simpan Libur"
+msgstr "保存"
+
+#: app/templates/manager/company_calendar.html:341
+#, fuzzy
+msgid "Edit Hari Libur"
+msgstr "调换休假日"
+
+#: app/templates/manager/company_calendar.html:384
+#: app/templates/manager/employees.html:473
+#: app/templates/manager/offices.html:336
+#: app/templates/manager/shift_schedule.html:383
+msgid "Simpan"
+msgstr "保存"
+
+#: app/templates/manager/company_calendar.html:405
+#, fuzzy
+msgid "Hapus Hari Libur"
+msgstr "调换休假日"
+
+#: app/templates/manager/company_calendar.html:429
+#: app/templates/manager/company_calendar.html:485
+#: app/templates/manager/corrections.html:98
+#: app/templates/manager/corrections.html:814
+#: app/templates/manager/shift_master.html:194
+msgid "Hapus"
+msgstr "删除"
+
+#: app/templates/manager/company_calendar.html:429
+msgid "pada"
+msgstr "于"
+
+#: app/templates/manager/company_calendar.html:449
+msgid ""
+"Status absensi karyawan pada tanggal ini akan dikembalikan ke\n"
+"          Tidak Hadir."
+msgstr "该日期员工的考勤状态将恢复为"缺勤"。"
+
+#: app/templates/manager/company_calendar.html:459
+msgid "Ya, Hapus"
+msgstr "确认删除"
+
+#: app/templates/manager/company_calendar.html:479
+#, fuzzy
+msgid "Hari ini"
+msgstr "今日团队"
+
+#: app/templates/manager/company_calendar.html:480
+msgid "Tidak ada libur mendatang dalam 60 hari ke depan."
+msgstr "未来 60 天内没有假日。"
+
+#: app/templates/manager/company_calendar.html:481
+#, fuzzy
+msgid "Tidak ada libur pada bulan ini."
+msgstr "本时间段内暂无日志。"
+
+#: app/templates/manager/company_calendar.html:482
+msgid "Tidak dapat diedit/dihapus — tanggal sudah lewat."
+msgstr "无法编辑/删除——该日期已过。"
+
+#: app/templates/manager/company_calendar.html:484
+#: app/templates/manager/offices.html:165
+#: app/templates/manager/shift_master.html:175
+msgid "Edit"
+msgstr "编辑"
+
+#: app/templates/manager/company_calendar.html:493
+#, fuzzy
+msgid "Per Kantor"
+msgstr "编辑办公室"
+
+#: app/templates/manager/company_calendar.html:494
+#, fuzzy
+msgid "Libur ditambahkan."
+msgstr "额外请假"
+
+#: app/templates/manager/company_calendar.html:495
+#, fuzzy
+msgid "Libur diperbarui."
+msgstr "员工信息已更新。"
+
+#: app/templates/manager/company_calendar.html:496
+msgid "Libur dihapus."
+msgstr "假日已删除。"
+
+#: app/templates/manager/company_calendar.html:497
+#: app/templates/manager/leaves.html:844 app/templates/manager/offices.html:386
+msgid "Terjadi kesalahan."
+msgstr "发生错误。"
+
+#: app/templates/manager/company_calendar.html:498
+#: app/templates/manager/leaves.html:846
+msgid "Gagal terhubung."
+msgstr "连接失败。"
+
+#: app/templates/manager/company_calendar.html:499
+#, fuzzy
+msgid "Gagal memperbarui."
+msgstr "保存失败。"
+
+#: app/templates/manager/company_calendar.html:500
+#, fuzzy
+msgid "Gagal menghapus."
+msgstr "拒绝失败。"
+
+#: app/templates/manager/company_calendar.html:501
+msgid "Tanggal sudah ditambahkan."
+msgstr "日期已添加。"
+
+# ── manager/corrections.html ─────────────────────────────────
+#: app/templates/manager/corrections.html:1
+#: app/templates/manager/corrections.html:14
+#: app/templates/manager/corrections.html:527
+msgid "Koreksi Absensi"
+msgstr "考勤更正"
+
+#: app/templates/manager/corrections.html:13
+#: app/templates/manager/employees.html:11
+#: app/templates/manager/offices.html:12
+msgid "Manajemen"
+msgstr "管理"
+
+#: app/templates/manager/corrections.html:34
+msgid "Scan Duplikat"
+msgstr "扫描重复"
+
+#: app/templates/manager/corrections.html:49
+msgid "Koreksi Baru"
+msgstr "新建更正"
+
+#: app/templates/manager/corrections.html:60
+#: app/templates/manager/corrections.html:152
+msgid "Riwayat Koreksi"
+msgstr "更正历史"
+
+#: app/templates/manager/corrections.html:63
+#, fuzzy
+msgid "Duplikat"
+msgstr "选择办公室"
+
+#: app/templates/manager/corrections.html:68
+#, fuzzy
+msgid "Absensi Hilang"
+msgstr "每日考勤"
+
+#: app/templates/manager/corrections.html:82
+#, fuzzy
+msgid "Cari karyawan…"
+msgstr "搜索员工"
+
+#: app/templates/manager/corrections.html:85
+#: app/templates/manager/reports.html:486
+msgid "Semua Status"
+msgstr "全部状态"
+
+#: app/templates/manager/corrections.html:88
+#: app/templates/manager/corrections.html:654
+#: app/templates/manager/reports.html:13 app/templates/manager/reports.html:489
+#: app/templates/manager/reports.html:657
+msgid "Tidak Hadir"
+msgstr "缺勤"
+
+#: app/templates/manager/corrections.html:95
+#, fuzzy
+msgid "Semua Aksi"
+msgstr "全部"
+
+#: app/templates/manager/corrections.html:99
+msgid "Bulk Hapus"
+msgstr "批量删除"
+
+#: app/templates/manager/corrections.html:100
+#, fuzzy
+msgid "Merge"
+msgstr "3月"
+
+#: app/templates/manager/corrections.html:102
+#, fuzzy
+msgid "Filter Lanjutan"
+msgstr "筛选状态"
+
+#: app/templates/manager/corrections.html:106
+#, fuzzy
+msgid "Filter"
+msgstr "筛选状态"
+
+#: app/templates/manager/corrections.html:121
+#: app/templates/manager/corrections.html:429
+#, fuzzy
+msgid "Dari"
+msgstr "星期"
+
+#: app/templates/manager/corrections.html:125
+#: app/templates/manager/corrections.html:433
+#, fuzzy
+msgid "Sampai"
+msgstr "保存"
+
+#: app/templates/manager/corrections.html:141
+#: app/templates/manager/reports.html:136
+msgid "Terapkan"
+msgstr "应用"
+
+#: app/templates/manager/corrections.html:144
+#: app/templates/manager/employees.html:194
+msgid "Reset"
+msgstr "重置"
+
+#: app/templates/manager/corrections.html:155
+#, fuzzy
+msgid "total"
+msgstr "拒绝"
+
+#: app/templates/manager/corrections.html:155
+#: app/templates/manager/corrections.html:304
+msgid "Hal."
+msgstr "页"
+
+#: app/templates/manager/corrections.html:157
+#: app/templates/manager/corrections.html:305
+msgid "entri"
+msgstr "条记录"
+
+#: app/templates/manager/corrections.html:167
+#, fuzzy
+msgid "Perubahan"
+msgstr "保存更改"
+
+#: app/templates/manager/corrections.html:168
+#, fuzzy
+msgid "Status Saat Ini"
+msgstr "当前数据"
+
+#: app/templates/manager/corrections.html:169
+#: app/templates/manager/employees.html:110
+#: app/templates/manager/shift_schedule.html:127
+msgid "Aksi"
+msgstr "操作"
+
+#: app/templates/manager/corrections.html:170
+msgid "Oleh"
+msgstr "操作人"
+
+#: app/templates/manager/corrections.html:255
+#: app/templates/manager/employees.html:174
+msgid "Detail"
+msgstr "详情"
+
+#: app/templates/manager/corrections.html:276
+msgid "Belum ada riwayat koreksi."
+msgstr "暂无更正记录。"
+
+#: app/templates/manager/corrections.html:289
+#, fuzzy
+msgid "Tidak ada hasil yang sesuai filter."
+msgstr "未找到匹配结果。"
+
+#: app/templates/manager/corrections.html:300
+#: app/templates/manager/reports.html:532
+msgid "Sebelumnya"
+msgstr "上一页"
+
+#: app/templates/manager/corrections.html:312
+#: app/templates/manager/reports.html:536
+#: app/templates/manager/shift_schedule.html:126
+msgid "Berikutnya"
+msgstr "下一页"
+
+#: app/templates/manager/corrections.html:338
+msgid "Refresh"
+msgstr "刷新"
+
+#: app/templates/manager/corrections.html:368
+#, fuzzy
+msgid "Memuat data duplikat…"
+msgstr "加载数据中…"
+
+#: app/templates/manager/corrections.html:385
+#, fuzzy
+msgid "Tidak ada duplikat ditemukan pada rentang tanggal ini."
+msgstr "本时间段内暂无数据。"
+
+#: app/templates/manager/corrections.html:415
+msgid "Hapus yang Dipilih"
+msgstr "删除所选"
+
+#: app/templates/manager/corrections.html:451
+#, fuzzy
+msgid "Cek Sekarang"
+msgstr "立即打卡上班"
+
+#: app/templates/manager/corrections.html:463
+#: app/templates/manager/reports.html:515
+msgid "Memuat data…"
+msgstr "加载数据中…"
+
+#: app/templates/manager/corrections.html:473
+msgid "Tidak ada absensi yang hilang pada rentang tanggal ini."
+msgstr "该日期范围内没有缺失的考勤记录。"
+
+#: app/templates/manager/corrections.html:486
+msgid "Pilih rentang tanggal lalu klik Cek Sekarang"
+msgstr "请选择日期范围后点击【立即检查】"
+
+#: app/templates/manager/corrections.html:496
+#, fuzzy
+msgid "Buat Semua (Absent)"
+msgstr "未打卡"
+
+#: app/templates/manager/corrections.html:505
+#: app/templates/manager/reports.html:666
+#: app/templates/manager/reports.html:685
+msgid "Hari"
+msgstr "星期"
+
+#: app/templates/manager/corrections.html:565
+#, fuzzy
+msgid "Ketik nama karyawan…"
+msgstr "搜索员工姓名…"
+
+#: app/templates/manager/corrections.html:587
+msgid "Tanggal Absensi"
+msgstr "考勤日期"
+
+#: app/templates/manager/corrections.html:612
+#, fuzzy
+msgid "Lihat Duplikat"
+msgstr "查看详情"
+
+#: app/templates/manager/corrections.html:622
+msgid "Check-in Baru"
+msgstr "新上班时间"
+
+#: app/templates/manager/corrections.html:624
+#: app/templates/manager/corrections.html:629
+msgid "Kosongkan jika tidak diubah"
+msgstr "不修改则留空"
+
+#: app/templates/manager/corrections.html:627
+msgid "Check-out Baru"
+msgstr "新下班时间"
+
+#: app/templates/manager/corrections.html:638
+msgid "Status Baru"
+msgstr "新状态"
+
+#: app/templates/manager/corrections.html:651
+msgid "Tidak diubah"
+msgstr "不修改"
+
+#: app/templates/manager/corrections.html:665
+msgid "Alasan Koreksi"
+msgstr "更正原因"
+
+#: app/templates/manager/corrections.html:671
+msgid "Contoh: Lupa checkout, koreksi jam masuk…"
+msgstr "例：忘记签退、签到时间更正…"
+
+#: app/templates/manager/corrections.html:681
+msgid "Hapus Log Ini"
+msgstr "删除此记录"
+
+#: app/templates/manager/corrections.html:707
+msgid "Cari Data Absensi"
+msgstr "查询考勤记录"
+
+#: app/templates/manager/corrections.html:711
+msgid "Simpan Koreksi"
+msgstr "保存更正"
+
+#: app/templates/manager/corrections.html:721
+#, fuzzy
+msgid "Detail Log Absensi"
+msgstr "考勤日志"
+
+#: app/templates/manager/corrections.html:728
+#: app/templates/manager/dashboard.html:692
+#: app/templates/manager/offices.html:370
+#: app/templates/manager/offices.html:396
+msgid "Memuat…"
+msgstr "加载中…"
+
+#: app/templates/manager/corrections.html:744
+msgid "Merge Duplikat"
+msgstr "合并重复记录"
+
+#: app/templates/manager/corrections.html:751
+msgid ""
+"Pilih log yang akan dipertahankan. Log lainnya akan di-hapus (soft-"
+"delete) dan dicatat di audit trail."
+msgstr "请选择要保留的记录，其余记录将被软删除并记录在审计日志中。"
+
+#: app/templates/manager/corrections.html:756
+#, fuzzy
+msgid "Alasan Merge"
+msgstr "更正原因"
+
+#: app/templates/manager/corrections.html:762
+msgid "Contoh: Duplikat dari scheduler vs GPS check-in…"
+msgstr "例：排班系统与 GPS 签到重复…"
+
+#: app/templates/manager/corrections.html:773
+msgid "Konfirmasi Merge"
+msgstr "确认合并"
+
+#: app/templates/manager/corrections.html:783
+msgid "Konfirmasi Hapus"
+msgstr "确认删除"
+
+#: app/templates/manager/corrections.html:799
+msgid "Masukkan alasan…"
+msgstr "请输入原因…"
+
+# ── manager/dashboard.html ───────────────────────────────────
+#: app/templates/manager/dashboard.html:1
+#: app/templates/manager/dashboard.html:15
+msgid "Dashboard Manajer"
+msgstr "主管仪表盘"
+
+#: app/templates/manager/dashboard.html:45
+#: app/templates/manager/dashboard.html:690
+#, fuzzy
+msgid "Notifikasi"
+msgstr "停用"
+
+#: app/templates/manager/dashboard.html:49
+#: app/templates/manager/dashboard.html:691
+msgid "Tandai semua dibaca"
+msgstr "全部标为已读"
+
+#: app/templates/manager/dashboard.html:127
+msgid "Absensi saya hari ini"
+msgstr "我今日的考勤"
+
+#: app/templates/manager/dashboard.html:189
+msgid "Alpha – Absensi Ditutup"
+msgstr "缺勤——考勤已关闭"
+
+#: app/templates/manager/dashboard.html:203
+msgid "Selesai"
+msgstr "已完成"
+
+#: app/templates/manager/dashboard.html:224
+msgid "Check-out"
+msgstr "下班打卡"
+
+#: app/templates/manager/dashboard.html:245
+msgid "Check-in"
+msgstr "上班打卡"
+
+#: app/templates/manager/dashboard.html:254
+msgid "Tim hari ini"
+msgstr "今日团队"
+
+#: app/templates/manager/dashboard.html:258
+msgid "Total karyawan"
+msgstr "员工总数"
+
+#: app/templates/manager/dashboard.html:278
+#: app/templates/manager/dashboard.html:424
+#: app/templates/manager/dashboard.html:491
+#: app/templates/manager/dashboard.html:576
+#: app/templates/manager/reports.html:592
+#, fuzzy
+msgid "Alpha"
+msgstr "缺勤"
+
+#: app/templates/manager/dashboard.html:282
+msgid "Belum absen"
+msgstr "未打卡"
+
+#: app/templates/manager/dashboard.html:290
+msgid ""
+"Catatan: sebagian karyawan mungkin tercatat di lebih dari satu shift\n"
+"    atau berstatus libur (day off)."
+msgstr "注：部分员工可能出现在多个班次中，或状态为休息日。"
+
+#: app/templates/manager/dashboard.html:291
+msgid "Total terverifikasi"
+msgstr "已验证总数"
+
+#: app/templates/manager/dashboard.html:297
+#, fuzzy
+msgid "Ringkasan per shift"
+msgstr "汇总"
+
+#: app/templates/manager/dashboard.html:403
+#, fuzzy
+msgid "orang"
+msgstr "报告"
+
+#: app/templates/manager/dashboard.html:415
+#, fuzzy
+msgid "terlambat"
+msgstr "迟到"
+
+#: app/templates/manager/dashboard.html:443
+#: app/templates/manager/dashboard.html:497
+#: app/templates/manager/dashboard.html:591
+msgid "Belum"
+msgstr "待处理"
+
+#: app/templates/manager/dashboard.html:454
+msgid "Kehadiran hari ini"
+msgstr "今日出勤情况"
+
+#: app/templates/manager/dashboard.html:511
+#: app/templates/manager/reports.html:500
+#, fuzzy
+msgid "Semua Shift"
+msgstr "全部状态"
+
+#: app/templates/manager/dashboard.html:533
+#: app/templates/manager/shift_schedule.html:303
+#, fuzzy
+msgid "Shift"
+msgstr "病假"
+
+#: app/templates/manager/dashboard.html:602
+msgid "Belum ada data hari ini"
+msgstr "今日暂无数据"
+
+#: app/templates/manager/dashboard.html:616
+msgid "Menunggu persetujuan"
+msgstr "待审批"
+
+#: app/templates/manager/dashboard.html:633
+msgid "Setuju"
+msgstr "批准"
+
+#: app/templates/manager/dashboard.html:639
+#: app/templates/manager/leaves.html:424
+msgid "Tolak"
+msgstr "拒绝"
+
+#: app/templates/manager/dashboard.html:682
+msgid "Absensi sudah ditutup (lewat jam cutoff shift Anda)."
+msgstr "考勤已关闭（已超过您班次的截止时间）。"
+
+#: app/templates/manager/dashboard.html:683
+msgid "Setujui pengajuan ini?"
+msgstr "确认批准此申请？"
+
+#: app/templates/manager/dashboard.html:684
+msgid "Tolak pengajuan ini?"
+msgstr "确认拒绝此申请？"
+
+#: app/templates/manager/dashboard.html:685
+#, fuzzy
+msgid "Terjadi kesalahan. Coba lagi."
+msgstr "发生错误，请重试。"
+
+#: app/templates/manager/dashboard.html:686
+#, python-brace-format
+msgid "Check-out tersedia mulai pukul {time} WIB."
+msgstr "签退将于 {time} 开放。"
+
+#: app/templates/manager/dashboard.html:687
+#, python-brace-format
+msgid "Check-in dibuka pukul {time} WIB"
+msgstr "签到于 {time} 开放"
+
+#: app/templates/manager/dashboard.html:688
+#, python-brace-format
+msgid "Absensi sudah ditutup (cutoff: {cutoff})"
+msgstr "考勤已关闭（截止：{cutoff}）"
+
+#: app/templates/manager/dashboard.html:693
+#, fuzzy
+msgid "Tidak ada notifikasi"
+msgstr "暂无数据"
+
+#: app/templates/manager/dashboard.html:694
+#, fuzzy
+msgid "Gagal memuat notifikasi"
+msgstr "加载数据失败。"
+
+# ── manager/employees.html ───────────────────────────────────
+#: app/templates/manager/employees.html:1
+msgid ""
+"Dashboard\n"
+"Manajer"
+msgstr "管理员\n仪表盘"
+"主管\n"
+"仪表盘"
+
+#: app/templates/manager/employees.html:12
+msgid "Data Karyawan"
+msgstr "员工信息"
+
+#: app/templates/manager/employees.html:47
+msgid "Cari nama, email, departemen..."
+msgstr "搜索姓名、邮箱、部门..."
+
+#: app/templates/manager/employees.html:55
+msgid "Hapus pencarian"
+msgstr "清除搜索"
+
+#: app/templates/manager/employees.html:88
+#: app/templates/manager/employees.html:273
+msgid "Tambah Karyawan"
+msgstr "添加员工"
+
+#: app/templates/manager/employees.html:96
+#: app/templates/manager/offices.html:125 app/templates/manager/reports.html:33
+#: app/templates/manager/shift_schedule.html:638
+msgid "karyawan"
+msgstr "名员工"
+
+#: app/templates/manager/employees.html:96
+msgid "ditemukan"
+msgstr "已找到"
+
+#: app/templates/manager/employees.html:105
+#: app/templates/manager/employees.html:342
+#: app/templates/manager/employees.html:654
+#: app/templates/manager/reports.html:683
+msgid "Departemen"
+msgstr "部门"
+
+#: app/templates/manager/employees.html:107
+msgid "Telepon"
+msgstr "电话"
+
+#: app/templates/manager/employees.html:108
+#: app/templates/manager/employees.html:392
+#: app/templates/manager/employees.html:570
+msgid "Akun Pico"
+msgstr "Pico 账户"
+
+#: app/templates/manager/employees.html:148
+#: app/templates/manager/employees.html:683
+#: app/templates/manager/employees.html:823
+#: app/templates/manager/employees.html:1055
+msgid "Aktif"
+msgstr "启用"
+
+#: app/templates/manager/employees.html:150
+#: app/templates/manager/employees.html:1056
+#: app/templates/manager/offices.html:73
+msgid "Nonaktif"
+msgstr "停用"
+
+#: app/templates/manager/employees.html:157
+#, fuzzy
+msgid "Detail & Edit"
+msgstr "更正详情"
+
+#: app/templates/manager/employees.html:178
+msgid "Reset password"
+msgstr "重置密码"
+
+#: app/templates/manager/employees.html:198
+#: app/templates/manager/employees.html:1028
+#: app/templates/manager/offices.html:172
+msgid "Nonaktifkan"
+msgstr "停用"
+
+#: app/templates/manager/employees.html:245
+msgid "Tidak ada karyawan yang cocok dengan"
+msgstr "没有符合条件的员工"
+
+#: app/templates/manager/employees.html:250
+msgid "Lihat semua karyawan"
+msgstr "查看全部员工"
+
+#: app/templates/manager/employees.html:253
+msgid "Belum ada karyawan. Tambah karyawan pertama."
+msgstr "暂无员工，请添加第一位员工。"
+
+#: app/templates/manager/employees.html:284
+msgid "Informasi Akun"
+msgstr "账户信息"
+
+#: app/templates/manager/employees.html:288
+#: app/templates/manager/employees.html:630
+msgid "Nama Lengkap"
+msgstr "全名"
+
+#: app/templates/manager/employees.html:294
+msgid "Contoh: Muhamad Fahrurrozi"
+msgstr "例：张三"
+
+#: app/templates/manager/employees.html:315
+#: app/templates/manager/employees.html:931
+msgid "Min. 6 karakter"
+msgstr "至少 6 个字符"
+
+#: app/templates/manager/employees.html:347
+msgid "Contoh: Operations"
+msgstr "例如：运营部"
+
+#: app/templates/manager/employees.html:352
+#: app/templates/manager/employees.html:664
+msgid "Nomor Telepon"
+msgstr "电话号码"
+
+#: app/templates/manager/employees.html:363
+#: app/templates/manager/employees.html:622
+msgid "Kantor Utama"
+msgstr "主要办公室"
+
+#: app/templates/manager/employees.html:375
+msgid "Shift Awal"
+msgstr "初始班次"
+
+#: app/templates/manager/employees.html:376
+#: app/templates/manager/employees.html:393
+#, fuzzy
+msgid "Opsional"
+msgstr "可选"
+
+#: app/templates/manager/employees.html:379
+#, fuzzy
+msgid "Otomatis (Kantor)"
+msgstr "办公室名称"
+
+#: app/templates/manager/employees.html:385
+msgid "Jika tidak dipilih, karyawan otomatis masuk shift Kantor."
+msgstr "若不选择，员工将自动分配至办公室默认班次。"
+
+#: app/templates/manager/employees.html:397
+#: app/templates/manager/employees.html:752
+msgid "Username Pico"
+msgstr "Pico 用户名"
+
+#: app/templates/manager/employees.html:402
+#: app/templates/manager/employees.html:412
+#: app/templates/manager/employees.html:758
+#, fuzzy
+msgid "Contoh: Alfath"
+msgstr "例如：运营部"
+
+# ── routes.py ────────────────────────────────────────────────
+#: app/templates/manager/employees.html:407
+#: app/templates/manager/employees.html:766
+#, fuzzy
+msgid "Nama Panggilan"
+msgstr "早上好"
+
+#: app/templates/manager/employees.html:417
+#: app/templates/manager/employees.html:776
+#, fuzzy
+msgid "Jenis Kelamin"
+msgstr "请假类型"
+
+#: app/templates/manager/employees.html:419
+#: app/templates/manager/employees.html:778
+#, fuzzy
+msgid "Pilih"
+msgstr "4月"
+
+#: app/templates/manager/employees.html:420
+#: app/templates/manager/employees.html:779
+msgid "Laki-laki"
+msgstr "男"
+
+#: app/templates/manager/employees.html:421
+#: app/templates/manager/employees.html:780
+msgid "Perempuan"
+msgstr "女"
+
+#: app/templates/manager/employees.html:422
+#: app/templates/manager/employees.html:781
+msgid "Lainnya"
+msgstr "其他"
+
+#: app/templates/manager/employees.html:426
+#: app/templates/manager/employees.html:785
+msgid "Tinggi Badan (cm)"
+msgstr "身高（厘米）"
+
+#: app/templates/manager/employees.html:438
+#: app/templates/manager/employees.html:797
+msgid "Panjang Lengan (cm)"
+msgstr "臂长（厘米）"
+
+#: app/templates/manager/employees.html:450
+#: app/templates/manager/employees.html:809
+msgid "Panjang Kaki (cm)"
+msgstr "腿长（厘米）"
+
+#: app/templates/manager/employees.html:549
+msgid "Akun"
+msgstr "账户"
+
+#: app/templates/manager/employees.html:590
+#, fuzzy
+msgid "Rekening"
+msgstr "周一"
+
+#: app/templates/manager/employees.html:612
+msgid "Login Terakhir"
+msgstr "最近登录"
+
+# ── manager/offices.html ─────────────────────────────────────
+#: app/templates/manager/employees.html:617
+#: app/templates/manager/offices.html:16
+msgid "Terdaftar"
+msgstr "已注册"
+
+#: app/templates/manager/employees.html:644
+#, fuzzy
+msgid "Kode Karyawan"
+msgstr "编辑员工"
+
+#: app/templates/manager/employees.html:675
+msgid "Status Akun"
+msgstr "账号状态"
+
+#: app/templates/manager/employees.html:695
+#: app/templates/manager/employees.html:846
+#: app/templates/manager/employees.html:1068
+#: app/templates/manager/offices.html:382
+msgid "Simpan Perubahan"
+msgstr "保存更改"
+
+#: app/templates/manager/employees.html:736
+msgid ""
+"Karyawan ini belum memiliki akun Pico. Isi username di bawah untuk\n"
+"        membuat akun baru."
+msgstr "该员工尚无 Pico 账户，请在下方填写用户名以创建新账户。"
+
+#: app/templates/manager/employees.html:746
+#, fuzzy
+msgid "Headset Aktif"
+msgstr "准时出勤"
+
+#: app/templates/manager/employees.html:762
+msgid "Pastikan username sesuai dengan akun platform Pico."
+msgstr "请确保用户名与 Pico 平台账户一致。"
+
+#: app/templates/manager/employees.html:821
+#, fuzzy
+msgid "Status Akun Pico"
+msgstr "账号状态"
+
+#: app/templates/manager/employees.html:824
+#, fuzzy
+msgid "Tidak Aktif"
+msgstr "缺勤"
+
+# ── I18N reports.js ──────────────────────────────────────────
+#: app/templates/manager/employees.html:825
+#, fuzzy
+msgid "Resign"
+msgstr "更正"
+
+#: app/templates/manager/employees.html:884
+#, fuzzy
+msgid "Belum ada rekening terdaftar."
+msgstr "该邮箱已被注册。"
+
+#: app/templates/manager/employees.html:887
+msgid ""
+"Rekening ditambahkan dan dikelola sendiri oleh karyawan melalui\n"
+"        halaman profil mereka. Manajer hanya dapat memverifikasi rekening."
+msgstr "银行账户由员工通过个人主页自行添加和管理，管理员仅可进行验证。"
+
+#: app/templates/manager/employees.html:907
+#: app/templates/manager/employees.html:968
+msgid "Reset Password"
+msgstr "重置密码"
+
+#: app/templates/manager/employees.html:920
+msgid "Reset password untuk"
+msgstr "重置密码："
+
+#: app/templates/manager/employees.html:924
+msgid "Password Baru"
+msgstr "新密码"
+
+#: app/templates/manager/employees.html:1002
+msgid "Nonaktifkan Karyawan"
+msgstr "停用员工"
+
+#: app/templates/manager/employees.html:1015
+msgid "Yakin ingin menonaktifkan"
+msgstr "确认停用"
+
+#: app/templates/manager/employees.html:1016
+msgid "Data absensi tidak akan dihapus."
+msgstr "考勤数据不会被删除。"
+
+#: app/templates/manager/employees.html:1057
+msgid "Nama, email, password, dan kantor wajib diisi."
+msgstr "姓名、邮箱、密码和办公室为必填项。"
+
+#: app/templates/manager/employees.html:1059
+msgid "Nama tidak boleh kosong."
+msgstr "姓名不能为空。"
+
+#: app/templates/manager/employees.html:1061
+msgid "Gagal menyimpan."
+msgstr "保存失败。"
+
+#: app/templates/manager/employees.html:1062
+msgid "Koneksi bermasalah."
+msgstr "网络连接异常。"
+
+#: app/templates/manager/employees.html:1064
+#, fuzzy
+msgid "Perubahan berhasil disimpan."
+msgstr "申请提交成功。"
+
+#: app/templates/manager/employees.html:1066
+#, fuzzy
+msgid "Utama"
+msgstr "添加"
+
+#: app/templates/manager/employees.html:1067
+msgid "Terverifikasi"
+msgstr "已验证"
+
+#: app/templates/manager/employees.html:1069
+msgid "Buat Akun Pico"
+msgstr "创建 Pico 账户"
+
+# ── manager/leaves.html ──────────────────────────────────────
+#: app/templates/manager/leaves.html:12
+msgid "Izin Saya"
+msgstr "我的请假"
+
+#: app/templates/manager/leaves.html:52
+msgid "Pengajuan izin Anda akan berstatus"
+msgstr "您的请假申请状态将为"
+
+#: app/templates/manager/leaves.html:53
+msgid "dan harus disetujui oleh"
+msgstr "且须由"
+
+#: app/templates/manager/leaves.html:54
+msgid "manajer lain"
+msgstr "其他主管"
+
+#: app/templates/manager/leaves.html:54
+msgid ""
+"Anda tidak dapat\n"
+"      menyetujui izin milik sendiri."
+msgstr "您不能\n      审批自己的请假申请。"
+"您无法\n"
+"      审批自己的请假申请。"
+
+#: app/templates/manager/leaves.html:101
+msgid "Butuh persetujuan manajer lain"
+msgstr "需要其他主管审批"
+
+#: app/templates/manager/leaves.html:130
+msgid "Riwayat Pengajuan Saya"
+msgstr "我的申请历史"
+
+#: app/templates/manager/leaves.html:177
+msgid "Catatan Reviewer"
+msgstr "审批人备注"
+
+# ── employee/leave.html ──────────────────────────────────────
+#: app/templates/manager/leaves.html:275
+#, fuzzy
+msgid "Pengajuan Izin Tim"
+msgstr "请假申请"
+
+#: app/templates/manager/leaves.html:277
+#, fuzzy
+msgid "Tinjau dan setujui pengajuan izin karyawan"
+msgstr "您无法审批自己的请假申请。"
+
+#: app/templates/manager/leaves.html:288 app/templates/manager/reports.html:484
+msgid "Filter status"
+msgstr "筛选状态"
+
+#: app/templates/manager/leaves.html:414
+#, fuzzy
+msgid "Setujui pengajuan"
+msgstr "批准申请"
+
+#: app/templates/manager/leaves.html:416
+#, fuzzy
+msgid "Setujui"
+msgstr "批准"
+
+#: app/templates/manager/leaves.html:422
+#, fuzzy
+msgid "Tolak pengajuan"
+msgstr "拒绝申请"
+
+#: app/templates/manager/leaves.html:437
+#, fuzzy
+msgid "Belum ada pengajuan izin dari karyawan"
+msgstr "暂无申请记录"
+
+#: app/templates/manager/leaves.html:643
+msgid ""
+"Izin tambahan membutuhkan persetujuan manajer lain sebelum\n"
+"          berlaku."
+msgstr "额外假期在生效前需要其他管理员审批。"
+"额外请假需要其他主管审批后\n"
+"          方可生效。"
+
+#: app/templates/manager/leaves.html:720
+msgid "Setujui Pengajuan"
+msgstr "批准申请"
+
+#: app/templates/manager/leaves.html:744
+msgid "Setujui izin"
+msgstr "批准请假"
+
+#: app/templates/manager/leaves.html:754
+msgid "Catatan untuk pengaju..."
+msgstr "给申请人的备注..."
+
+#: app/templates/manager/leaves.html:770
+msgid "Ya, Setujui"
+msgstr "确认批准"
+
+#: app/templates/manager/leaves.html:787
+msgid "Tolak Pengajuan"
+msgstr "拒绝申请"
+
+#: app/templates/manager/leaves.html:810
+msgid "Tolak izin"
+msgstr "拒绝请假"
+
+#: app/templates/manager/leaves.html:814
+msgid "Alasan Penolakan"
+msgstr "拒绝原因"
+
+#: app/templates/manager/leaves.html:819
+msgid "Wajib diisi..."
+msgstr "必填..."
+
+#: app/templates/manager/leaves.html:831
+msgid "Ya, Tolak"
+msgstr "确认拒绝"
+
+#: app/templates/manager/leaves.html:845
+msgid "Permintaan timeout."
+msgstr "请求超时。"
+
+#: app/templates/manager/leaves.html:848
+msgid "Gagal membatalkan."
+msgstr "取消失败。"
+
+#: app/templates/manager/leaves.html:849
+msgid "Pengajuan disetujui."
+msgstr "申请已批准。"
+
+#: app/templates/manager/leaves.html:850
+msgid "Gagal menyetujui."
+msgstr "批准失败。"
+
+#: app/templates/manager/leaves.html:851
+msgid "Pengajuan ditolak."
+msgstr "申请已拒绝。"
+
+#: app/templates/manager/leaves.html:852
+msgid "Gagal menolak."
+msgstr "拒绝失败。"
+
+#: app/templates/manager/leaves.html:853
+msgid "karyawan ini"
+msgstr "该员工"
+
+#: app/templates/manager/offices.html:26
+msgid "aktif"
+msgstr "启用中"
+
+#: app/templates/manager/offices.html:80 app/templates/manager/offices.html:298
+#: app/templates/manager/shift_master.html:106
+msgid "Jam Kerja"
+msgstr "工作时间"
+
+#: app/templates/manager/offices.html:87
+msgid "Toleransi"
+msgstr "容忍时间"
+
+#: app/templates/manager/offices.html:89
+msgid "menit"
+msgstr "分钟"
+
+#: app/templates/manager/offices.html:94
+msgid "Radius GPS"
+msgstr "GPS 范围"
+
+#: app/templates/manager/offices.html:100
+msgid "Koordinat"
+msgstr "坐标"
+
+#: app/templates/manager/offices.html:112
+msgid "Lihat karyawan"
+msgstr "查看员工"
+
+#: app/templates/manager/offices.html:132
+msgid "Buka di Google Maps"
+msgstr "在 Google 地图中打开"
+
+#: app/templates/manager/offices.html:152
+msgid "Edit kantor"
+msgstr "编辑办公室"
+
+#: app/templates/manager/offices.html:179
+msgid "Aktifkan"
+msgstr "启用"
+
+#: app/templates/manager/offices.html:198
+msgid "Tambah Kantor Baru"
+msgstr "添加新办公室"
+
+#: app/templates/manager/offices.html:217
+#: app/templates/manager/offices.html:379
+msgid "Tambah Kantor"
+msgstr "添加办公室"
+
+#: app/templates/manager/offices.html:230
+msgid "Nama Kantor"
+msgstr "办公室名称"
+
+#: app/templates/manager/offices.html:236
+msgid "cth. Kantor Utama Jakarta"
+msgstr "例如：雅加达总部"
+
+#: app/templates/manager/offices.html:241
+msgid "Alamat"
+msgstr "地址"
+
+#: app/templates/manager/offices.html:246
+msgid "Jl. ... No. ..., Jakarta"
+msgstr "详细地址..."
+
+#: app/templates/manager/offices.html:250
+msgid "Lokasi GPS"
+msgstr "GPS 位置"
+
+#: app/templates/manager/offices.html:264
+msgid "Negatif = selatan khatulistiwa"
+msgstr "负值 = 赤道以南"
+
+#: app/templates/manager/offices.html:282
+msgid "Radius Toleransi GPS (meter)"
+msgstr "GPS 容忍范围（米）"
+
+#: app/templates/manager/offices.html:293
+msgid ""
+"Karyawan dianggap hadir jika dalam radius ini dari titik\n"
+"          kantor"
+msgstr "员工在此半径范围内将被视为出勤。"
+"员工在此范围内打卡\n"
+"          则视为出勤"
+
+#: app/templates/manager/offices.html:302
+#: app/templates/manager/reports.html:667
+#: app/templates/manager/reports.html:686
+msgid "Jam Masuk"
+msgstr "上班时间"
+
+#: app/templates/manager/offices.html:308
+msgid "Jam Pulang"
+msgstr "下班时间"
+
+#: app/templates/manager/offices.html:315
+msgid "Toleransi Keterlambatan (menit)"
+msgstr "迟到容忍时间（分钟）"
+
+#: app/templates/manager/offices.html:326
+msgid ""
+"0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +\n"
+"          toleransi ini."
+msgstr "0 = 无容忍时间。员工在上班时间 +\n          此容忍时间后记为迟到。"
+"0 = 不允许迟到。员工在上班时间 +\n"
+"          容忍时间后打卡即视为迟到。"
+
+#: app/templates/manager/offices.html:381
 msgid "Edit Kantor"
 msgstr "编辑办公室"
 
+#: app/templates/manager/offices.html:383
 msgid "Menyimpan…"
 msgstr "保存中…"
 
+#: app/templates/manager/offices.html:385
 msgid "Koordinat latitude/longitude wajib diisi."
 msgstr "纬度/经度坐标为必填项。"
 
+#: app/templates/manager/offices.html:387
 msgid "Koneksi gagal. Coba lagi."
 msgstr "连接失败，请重试。"
 
+#: app/templates/manager/offices.html:392
 #, python-brace-format
 msgid "Yakin ingin {action} kantor ini?"
 msgstr "确认要{action}该办公室吗？"
 
+#: app/templates/manager/offices.html:393
 msgid "nonaktifkan"
 msgstr "停用"
 
+#: app/templates/manager/offices.html:394
 msgid "aktifkan"
 msgstr "启用"
 
+#: app/templates/manager/offices.html:395
 msgid "Gagal mengubah status kantor."
 msgstr "更改办公室状态失败。"
 
+#: app/templates/manager/offices.html:397
 msgid "Gagal memuat data."
 msgstr "加载数据失败。"
 
+#: app/templates/manager/offices.html:398
 msgid "Karyawan — "
 msgstr "员工 — "
 
+#: app/templates/manager/offices.html:399
 msgid "Belum ada karyawan yang di-assign ke kantor ini."
 msgstr "暂无员工分配到该办公室。"
 
 # ══════════════════════════════════════════════════════════════
 # manager/reports.html + reports.js
-# ══════════════════════════════════════════════════════════════
-
+#: app/templates/manager/reports.html:31
 msgid "Laporan Kehadiran"
 msgstr "考勤报告"
 
-msgid "Ekspor CSV Ringkasan"
-msgstr "导出摘要 CSV"
+#: app/templates/manager/reports.html:55
+msgid "Backup SQL"
+msgstr "SQL 备份"
 
+#: app/templates/manager/reports.html:62
+#: app/templates/manager/shift_schedule.html:125
 msgid "Periode"
 msgstr "时间段"
 
-msgid "Minggu Ini"
-msgstr "本周"
-
-msgid "Minggu Lalu"
-msgstr "上周"
-
-msgid "Bulan Ini"
-msgstr "本月"
-
-msgid "Bulan Lalu"
-msgstr "上月"
-
+#: app/templates/manager/reports.html:101
 msgid "Rentang cepat"
 msgstr "快速选择"
 
+#: app/templates/manager/reports.html:104
+msgid "Minggu Ini"
+msgstr "本周"
+
+#: app/templates/manager/reports.html:107
+msgid "Minggu Lalu"
+msgstr "上周"
+
+#: app/templates/manager/reports.html:110
+msgid "Bulan Ini"
+msgstr "本月"
+
+#: app/templates/manager/reports.html:113
+msgid "Bulan Lalu"
+msgstr "上月"
+
+#: app/templates/manager/reports.html:126
+#: app/templates/manager/shift_schedule.html:582
 msgid "Semua Kantor"
 msgstr "全部办公室"
 
-msgid "Terapkan"
-msgstr "应用"
-
+#: app/templates/manager/reports.html:170
 msgid "dalam periode ini"
 msgstr "本时间段内"
 
+#: app/templates/manager/reports.html:171
 msgid "Tingkat Kehadiran"
 msgstr "出勤率"
 
+#: app/templates/manager/reports.html:171
 msgid "hadir + terlambat"
 msgstr "出勤 + 迟到"
 
+#: app/templates/manager/reports.html:172
+#: app/templates/manager/reports.html:588
 msgid "Hadir Tepat Waktu"
 msgstr "准时出勤"
 
+#: app/templates/manager/reports.html:172
+#: app/templates/manager/reports.html:173
+#: app/templates/manager/reports.html:174
+#: app/templates/manager/reports.html:175
+#: app/templates/manager/reports.html:176
 msgid "total hari-orang"
 msgstr "总人次"
 
-msgid "Rata-rata Jam"
+#: app/templates/manager/reports.html:173
+#, fuzzy
+msgid ""
+"Tidak\n"
+"  Hadir"
+msgstr "缺勤"
+
+#: app/templates/manager/reports.html:174
+#, fuzzy
+msgid ""
+"total\n"
+"  hari-orang"
+msgstr "总人次"
+
+#: app/templates/manager/reports.html:176
+#, fuzzy
+msgid ""
+"Rata-rata\n"
+"  Jam"
 msgstr "平均工时"
 
+#: app/templates/manager/reports.html:177
 msgid "per hari hadir"
 msgstr "每出勤日"
 
+#: app/templates/manager/reports.html:196
 msgid "Heatmap Kehadiran"
 msgstr "考勤热力图"
 
+#: app/templates/manager/reports.html:197
 msgid "Pola kehadiran per orang per hari — hover untuk detail"
 msgstr "每人每日出勤情况 — 悬停查看详情"
 
+#: app/templates/manager/reports.html:199
 msgid "Legenda status"
 msgstr "状态图例"
 
+#: app/templates/manager/reports.html:201
+#, fuzzy
+msgid ""
+"Tidak\n"
+"      Hadir"
+msgstr "缺勤"
+
+#: app/templates/manager/reports.html:219
 msgid "Heatmap kehadiran"
 msgstr "考勤热力图"
 
+#: app/templates/manager/reports.html:282
 msgid "Akhir pekan"
 msgstr "周末"
 
+#: app/templates/manager/reports.html:314
 msgid "Absensi Per Karyawan"
 msgstr "员工考勤明细"
 
+#: app/templates/manager/reports.html:316
+#: app/templates/manager/reports.html:678
 msgid "Rincian harian: jam masuk, keluar, durasi, sumber data"
 msgstr "每日明细：上班时间、下班时间、时长、数据来源"
 
+#: app/templates/manager/reports.html:323
 msgid "Pilih tampilan"
 msgstr "选择视图"
 
+#: app/templates/manager/reports.html:347
 msgid "Log"
 msgstr "日志视图"
 
+#: app/templates/manager/reports.html:369
 msgid "Harian"
 msgstr "每日视图"
 
+#: app/templates/manager/reports.html:393
+#: app/templates/manager/reports.html:579
 msgid "Ekspor CSV"
 msgstr "导出 CSV"
 
+#: app/templates/manager/reports.html:428
 msgid "Ekspor Format Log"
 msgstr "导出日志格式"
 
+#: app/templates/manager/reports.html:450
 msgid "Ekspor Format Harian"
 msgstr "导出每日格式"
 
+#: app/templates/manager/reports.html:475
+#: app/templates/manager/reports.html:567
 msgid "Cari nama atau departemen…"
 msgstr "搜索姓名或部门…"
 
+#: app/templates/manager/reports.html:478
+#: app/templates/manager/reports.html:570
 msgid "Cari karyawan"
 msgstr "搜索员工"
 
-msgid "Filter status"
+#: app/templates/manager/reports.html:498
+#, fuzzy
+msgid "Filter shift"
 msgstr "筛选状态"
 
-msgid "Memuat data…"
-msgstr "加载数据中…"
+#: app/templates/manager/reports.html:501
+#, fuzzy
+msgid "Management / Kantor"
+msgstr "办公室名称"
 
-msgid "Sebelumnya"
-msgstr "上一页"
+#: app/templates/manager/reports.html:502
+msgid "Shift 1 (Produksi 1)"
+msgstr "班次 1（生产 1）"
 
-msgid "Berikutnya"
-msgstr "下一页"
+#: app/templates/manager/reports.html:503
+msgid "Shift 2 (Produksi 2)"
+msgstr "班次 2（生产 2）"
 
-# ── Hari singkat ─────────────────────────────────────────────
-msgid "Sen"
-msgstr "一"
+#: app/templates/manager/reports.html:504
+msgid "Shift 3 (Inventaris 1)"
+msgstr "班次 3（库存 1）"
 
-msgid "Sel"
-msgstr "二"
+#: app/templates/manager/reports.html:505
+msgid "Shift 4 (Inventaris 2)"
+msgstr "班次 4（库存 2）"
 
-msgid "Rab"
-msgstr "三"
+#: app/templates/manager/reports.html:506
+msgid "Shift 5 (Inventaris 3)"
+msgstr "班次 5（库存 3）"
 
-msgid "Kam"
-msgstr "四"
+#: app/templates/manager/reports.html:507
+msgid "Shift 6 (Security)"
+msgstr "班次 6（安保）"
 
-msgid "Jum"
-msgstr "五"
+#: app/templates/manager/reports.html:555
+#, fuzzy
+msgid "Rekap Kehadiran"
+msgstr "考勤热力图"
 
-msgid "Sab"
-msgstr "六"
+#: app/templates/manager/reports.html:556
+msgid "Ringkasan total per karyawan untuk periode ini"
+msgstr "该周期内每位员工的总体汇总"
 
-msgid "Min"
-msgstr "日"
+#: app/templates/manager/reports.html:587
+#: app/templates/manager/reports.html:682
+msgid "Nama"
+msgstr "姓名"
 
-# ── I18N reports.js ──────────────────────────────────────────
-msgid "Koreksi"
-msgstr "更正"
+#: app/templates/manager/reports.html:592
+#, fuzzy
+msgid "Tidak Hadir / Alpha"
+msgstr "缺勤"
 
-msgid "Hari"
-msgstr "星期"
+#: app/templates/manager/reports.html:627
+#, fuzzy
+msgid "Total"
+msgstr "拒绝"
 
+#: app/templates/manager/reports.html:669
+#: app/templates/manager/reports.html:689
 msgid "Jam Keluar"
 msgstr "下班时间"
 
+#: app/templates/manager/reports.html:671
+#: app/templates/manager/reports.html:691
 msgid "Sumber"
 msgstr "数据来源"
 
-msgid "Menit Terlambat"
-msgstr "迟到分钟数"
-
-msgid "Durasi (menit)"
-msgstr "时长（分钟）"
-
-msgid "Dikoreksi Oleh"
-msgstr "更正人"
-
+#: app/templates/manager/reports.html:672
 msgid "Tidak ada log pada periode ini."
 msgstr "本时间段内暂无日志。"
 
+#: app/templates/manager/reports.html:673
 msgid "Tidak ada data pada periode ini."
 msgstr "本时间段内暂无数据。"
 
+#: app/templates/manager/reports.html:674
 msgid "Tidak ada karyawan yang cocok dengan filter."
 msgstr "没有符合筛选条件的员工。"
 
+#: app/templates/manager/reports.html:675
 #, python-brace-format
 msgid "{emp} karyawan · {total} log"
 msgstr "{emp} 名员工 · {total} 条日志"
 
+#: app/templates/manager/reports.html:676
 #, python-brace-format
 msgid "{start}–{end} dari {total} karyawan"
 msgstr "第 {start}–{end} 条，共 {total} 名员工"
 
+#: app/templates/manager/reports.html:680
 msgid "Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari"
 msgstr "透视视图：每列为一名员工，每行为一天"
 
+#: app/templates/manager/reports.html:687
+msgid "Menit Terlambat"
+msgstr "迟到分钟数"
+
+#: app/templates/manager/reports.html:690
+msgid "Durasi (menit)"
+msgstr "时长（分钟）"
+
+#: app/templates/manager/reports.html:692
+msgid "Dikoreksi Oleh"
+msgstr "更正人"
+
+#: app/templates/manager/reports.html:694
 msgid "RINGKASAN"
 msgstr "汇总"
 
+#: app/templates/manager/reports.html:695
 msgid "log_absensi"
 msgstr "考勤日志"
 
+#: app/templates/manager/reports.html:696
 msgid "absensi_harian"
 msgstr "每日考勤"
 
-msgid "Nama"
-msgstr "姓名"
+#: app/templates/manager/shift_master.html:12
+#: app/templates/manager/shift_schedule.html:22
+#, fuzzy
+msgid "Manager"
+msgstr "其他主管"
 
-# ══════════════════════════════════════════════════
-# auth/login.html
-# ══════════════════════════════════════════════════
+#: app/templates/manager/shift_master.html:28
+#, fuzzy
+msgid "Tambah Shift"
+msgstr "添加"
 
-msgid "Masuk — Absensi"
-msgstr "登录 — 考勤系统"
+#: app/templates/manager/shift_master.html:50
+msgid "Status Auto-Absent Scheduler"
+msgstr "自动缺勤调度器状态"
 
-msgid "Selamat datang"
-msgstr "欢迎回来"
+#: app/templates/manager/shift_master.html:70
+msgid ""
+"Jam scheduler diperbarui otomatis setiap kali konfigurasi shift\n"
+"        disimpan."
+msgstr "每次保存班次配置时，调度器时间将自动更新。"
 
-msgid "Masuk dengan akun yang diberikan oleh manajer Anda."
-msgstr "请使用主管提供的账号登录。"
+#: app/templates/manager/shift_master.html:114
+#, fuzzy
+msgid "Window Check-in"
+msgstr "上班打卡"
 
-msgid "Kata Sandi"
-msgstr "密码"
+#: app/templates/manager/shift_master.html:124
+#: app/templates/manager/shift_master.html:262
+#: app/templates/manager/shift_master.html:536
+#, fuzzy
+msgid "Batas Check-in"
+msgstr "上班打卡"
 
-msgid "nama@perusahaan.com"
-msgstr "name@company.com"
+#: app/templates/manager/shift_master.html:130
+#, fuzzy
+msgid "Window Check-out"
+msgstr "下班打卡"
 
-msgid "Ingat saya"
-msgstr "记住我"
+#: app/templates/manager/shift_master.html:140
+#, fuzzy
+msgid "Toleransi Terlambat"
+msgstr "迟到分钟数"
 
-msgid "Lupa kata sandi?"
-msgstr "忘记密码？"
+#: app/templates/manager/shift_master.html:152
+#, python-format
+msgid "Scheduler aktif: %(time)s WIB"
+msgstr "调度器运行中：%(time)s"
 
-msgid "Masuk"
-msgstr "登录"
+#: app/templates/manager/shift_master.html:153
+#, python-format
+msgid ""
+"Scheduler: %(sched)s WIB\n"
+"        · DB: %(db)s WIB"
+msgstr "调度器：%(sched)s\n        · 数据库：%(db)s"
 
-msgid "Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda."
-msgstr "需要帮助？请联系您的 <strong>IT 主管</strong>。"
+#: app/templates/manager/shift_master.html:155
+msgid "Scheduler tidak terdeteksi"
+msgstr "未检测到调度器"
 
-msgid "Sistem Absensi Digital"
-msgstr "数字考勤系统"
+#: app/templates/manager/shift_master.html:217
+msgid "Belum ada data shift. Klik \"Tambah Shift\" untuk memulai."
+msgstr "暂无班次数据，点击"添加班次"开始设置。"
+
+#: app/templates/manager/shift_master.html:228
+#, fuzzy
+msgid "Edit Shift"
+msgstr "编辑信息"
+
+#: app/templates/manager/shift_master.html:236
+#: app/templates/manager/shift_master.html:510
+msgid "Nama Shift"
+msgstr "班次名称"
+
+#: app/templates/manager/shift_master.html:248
+#: app/templates/manager/shift_master.html:522
+#, fuzzy
+msgid "Jam Mulai"
+msgstr "下班时间"
+
+#: app/templates/manager/shift_master.html:255
+#: app/templates/manager/shift_master.html:529
+#, fuzzy
+msgid "Jam Selesai"
+msgstr "已完成"
+
+#: app/templates/manager/shift_master.html:268
+#: app/templates/manager/shift_master.html:542
+#, fuzzy
+msgid "Toleransi Terlambat (mnt)"
+msgstr "迟到容忍时间（分钟）"
+
+#: app/templates/manager/shift_master.html:285
+#: app/templates/manager/shift_master.html:556
+#, fuzzy
+msgid "Buka Check-in Sebelum (mnt)"
+msgstr "上个月"
+
+#: app/templates/manager/shift_master.html:287
+msgid "Berapa menit sebelum jam kerja, check-in sudah bisa dilakukan."
+msgstr "班次开始前多少分钟可以签到。"
+
+#: app/templates/manager/shift_master.html:320
+#: app/templates/manager/shift_master.html:571
+#, fuzzy
+msgid "Toleransi Check-out Setelah (mnt)"
+msgstr "迟到容忍时间（分钟）"
+
+#: app/templates/manager/shift_master.html:322
+msgid "Berapa menit setelah jam selesai, check-out masih diperbolehkan."
+msgstr "班次结束后多少分钟内仍可签退。"
+
+#: app/templates/manager/shift_master.html:351
+#: app/templates/manager/shift_master.html:585
+msgid "Warna Label"
+msgstr "标签颜色"
+
+#: app/templates/manager/shift_master.html:399
+#: app/templates/manager/shift_master.html:634
+msgid "Shift melewati tengah malam"
+msgstr "班次跨越午夜"
+
+#: app/templates/manager/shift_master.html:418
+msgid ""
+"Batas Check-in = jam terakhir karyawan bisa absen; lewat jam\n"
+"          ini sistem mencatat \"Tidak Hadir\". Buka Check-in = seberapa "
+"awal\n"
+"          sistem menerima absensi masuk. Toleransi Check-out = berapa "
+"lama\n"
+"          setelah jam selesai absensi pulang masih bisa dilakukan."
+msgstr "签到截止 = 员工最晚可打卡的时间，超时系统记为"缺勤"。签到开放 = 系统提前多久接受签到。签退宽限 = 班次结束后还可签退的时长。"
+
+#: app/templates/manager/shift_master.html:441
+msgid ""
+"Mengubah Batas Check-in akan memperbarui jadwal auto-absent\n"
+"          otomatis."
+msgstr "修改签到截止时间将自动更新自动缺勤调度计划。"
+
+#: app/templates/manager/shift_master.html:478
+#, fuzzy
+msgid "Simpan & Perbarui Scheduler"
+msgstr "保存更改"
+
+#: app/templates/manager/shift_master.html:488
+#, fuzzy
+msgid "Tambah Shift Baru"
+msgstr "添加新办公室"
+
+#: app/templates/manager/shift_master.html:496
+msgid "Tipe Shift"
+msgstr "班次类型"
+
+#: app/templates/manager/shift_master.html:653
+msgid ""
+"Shift baru akan diterapkan ke semua kantor aktif secara\n"
+"          otomatis."
+msgstr "新班次将自动应用至所有活跃办公室。"
+
+#: app/templates/manager/shift_master.html:690
+msgid "Simpan Shift Baru"
+msgstr "保存新班次"
+
+#: app/templates/manager/shift_schedule.html:23
+msgid "Jadwal Shift"
+msgstr "班次排班"
+
+#: app/templates/manager/shift_schedule.html:44
+msgid "Assign Massal"
+msgstr "批量分配"
+
+#: app/templates/manager/shift_schedule.html:102
+#, fuzzy
+msgid "Daftar Karyawan & Shift"
+msgstr "员工信息"
+
+#: app/templates/manager/shift_schedule.html:124
+#, fuzzy
+msgid "Shift Aktif"
+msgstr "启用中"
+
+#: app/templates/manager/shift_schedule.html:176
+#, fuzzy
+msgid "Window check-in"
+msgstr "上班打卡"
+
+#: app/templates/manager/shift_schedule.html:186
+#, fuzzy
+msgid "Window check-out"
+msgstr "下班打卡"
+
+#: app/templates/manager/shift_schedule.html:202
+#, fuzzy
+msgid "sekarang"
+msgstr "立即打卡上班"
+
+#: app/templates/manager/shift_schedule.html:224
+#, fuzzy
+msgid "mulai"
+msgstr "7月"
+
+#: app/templates/manager/shift_schedule.html:250
+#, fuzzy
+msgid "Atur Periode"
+msgstr "时间段"
+
+#: app/templates/manager/shift_schedule.html:257
+#, fuzzy
+msgid "Belum ada karyawan."
+msgstr "编辑员工"
+
+#: app/templates/manager/shift_schedule.html:273
+#, fuzzy
+msgid "Atur Periode Shift"
+msgstr "本时间段内"
+
+#: app/templates/manager/shift_schedule.html:306
+#: app/templates/manager/shift_schedule.html:641
+msgid "Pilih shift..."
+msgstr "选择班次..."
+
+#: app/templates/manager/shift_schedule.html:314
+#: app/templates/manager/shift_schedule.html:648
+msgid "Berlaku Mulai"
+msgstr "生效日期"
+
+#: app/templates/manager/shift_schedule.html:323
+#: app/templates/manager/shift_schedule.html:657
+msgid "Berlaku Sampai"
+msgstr "截止日期"
+
+#: app/templates/manager/shift_schedule.html:351
+msgid ""
+"Default 2 minggu. Kosongkan \"Berlaku Sampai\" untuk jadwal tanpa\n"
+"          batas."
+msgstr "默认 2 周。如需无限期排班，请将"截止日期"留空。"
+
+#: app/templates/manager/shift_schedule.html:413
+msgid ""
+"Pertukaran bersifat sementara. Setelah tanggal akhir, karyawan\n"
+"        kembali ke jadwal aslinya."
+msgstr "换班为临时性安排，结束日期后员工将恢复原排班。"
+
+#: app/templates/manager/shift_schedule.html:434
+#, fuzzy
+msgid "Tanggal Akhir"
+msgstr "开始日期"
+
+#: app/templates/manager/shift_schedule.html:467
+#, fuzzy
+msgid "Karyawan A"
+msgstr "员工 — "
+
+#: app/templates/manager/shift_schedule.html:474
+#: app/templates/manager/shift_schedule.html:507
+#, fuzzy
+msgid "Ketik nama karyawan..."
+msgstr "搜索员工姓名…"
+
+#: app/templates/manager/shift_schedule.html:500
+#, fuzzy
+msgid "Karyawan B"
+msgstr "员工 — "
+
+#: app/templates/manager/shift_schedule.html:518
+msgid "Preview pertukaran:"
+msgstr "换班预览："
+
+#: app/templates/manager/shift_schedule.html:551
+#, fuzzy
+msgid "Tukar Sekarang"
+msgstr "立即打卡上班"
+
+#: app/templates/manager/shift_schedule.html:563
+msgid "Assign Shift Massal"
+msgstr "批量分配班次"
+
+#: app/templates/manager/shift_schedule.html:573
+#, fuzzy
+msgid "Cari nama / departemen..."
+msgstr "搜索姓名、邮箱、部门..."
+
+#: app/templates/manager/shift_schedule.html:596
+#: app/templates/manager/shift_schedule.html:636
+msgid "Terpilih:"
+msgstr "已选："
+
+#: app/templates/manager/shift_schedule.html:600
+#, fuzzy
+msgid "Belum ada karyawan dipilih."
+msgstr "员工信息已更新。"
+
+#: app/templates/manager/shift_schedule.html:615
+#, fuzzy
+msgid "Pilih semua"
+msgstr "全部"
+
+#: app/templates/manager/shift_schedule.html:621
+#, fuzzy
+msgid "Shift Saat Ini"
+msgstr "当前数据"
+
+#: app/templates/manager/shift_schedule.html:686
+msgid ""
+"Jadwal yang tumpang-tindih akan dipotong otomatis. Default 2\n"
+"        minggu. Kosongkan \"Berlaku Sampai\" untuk jadwal tanpa batas."
+msgstr "重叠排班将自动截断，默认 2 周。如需无限期排班，请将"截止日期"留空。"
+
+#: app/templates/manager/shift_schedule.html:714
+#, fuzzy
+msgid "Simpan Semua"
+msgstr "保存更改"
+
+#~ msgid "Anda sudah check-out hari ini."
+#~ msgstr "您今天已打卡下班。"
+
+#~ msgid "Anda belum check-in hari ini."
+#~ msgstr "您今天还未打卡上班。"
+
+#~ msgid "Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm."
+#~ msgstr "下班打卡成功，工作时长 %(jam)s 小时 %(menit)s 分钟。"
+
+#~ msgid "Field wajib: %(fields)s"
+#~ msgstr "必填项：%(fields)s"
+
+#~ msgid "Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."
+#~ msgstr "请假申请已提交，等待其他主管审批。"
+
+#~ msgid "Data absensi %(name)s pada %(date)s tidak ditemukan."
+#~ msgstr "未找到 %(name)s 在 %(date)s 的考勤记录。"
+
+#~ msgid "Hadir bulan ini"
+#~ msgstr "本月出勤"
+
+#~ msgid "Izin disetujui"
+#~ msgstr "已批准请假"
+
+#~ msgid "Sebelum"
+#~ msgstr "更正前"
+
+#~ msgid "Sesudah"
+#~ msgstr "更正后"
+
+#~ msgid "Absen"
+#~ msgstr "缺勤"
+
+#~ msgid "otomatis"
+#~ msgstr "自动"
+
+#~ msgid "Jelaskan alasan koreksi ini…"
+#~ msgstr "请说明更正原因…"
+
+#~ msgid ""
+#~ "Karyawan ini tidak memiliki data absensi pada tanggal\n"
+#~ "            tersebut. Isi formulir di "
+#~ "bawah untuk membuat catatan kehadiran\n"
+#~ "            manual."
+#~ msgstr ""
+#~ "该员工在该日期没有考勤记录。\n"
+#~ "            请填写以下表单以手动创建考勤记录。"
+
+#~ msgid "Kosongkan jika belum check-out"
+#~ msgstr "未下班打卡则留空"
+
+#~ msgid "Contoh: karyawan lupa check-in, telah hadir secara fisik…"
+#~ msgstr "例如：员工忘记打卡，但实际已到岗…"
+
+#~ msgid "Buat Absensi Manual"
+#~ msgstr "创建手动考勤"
+
+#~ msgid "Dikoreksi oleh"
+#~ msgstr "更正人"
+
+#~ msgid "Waktu koreksi"
+#~ msgstr "更正时间"
+
+#~ msgid "Gagal mengambil data. Periksa koneksi Anda."
+#~ msgstr "获取数据失败，请检查您的网络连接。"
+
+#~ msgid "Gagal mengirim. Periksa koneksi Anda."
+#~ msgstr "提交失败，请检查您的网络连接。"
+
+#~ msgid "Jam kerja kantor: {start} — toleransi telat {tol} menit"
+#~ msgstr "办公室上班时间：{start} — 迟到容忍时间 {tol} 分钟"
+
+#~ msgid "Status dihitung otomatis"
+#~ msgstr "状态自动计算"
+
+#~ msgid "(terlambat dari jam {start} + {tol}m toleransi)"
+#~ msgstr "（{start} + {tol} 分钟容忍时间后算迟到）"
+
+#~ msgid "(tepat waktu, masuk sebelum {start} + {tol}m)"
+#~ msgstr "（准时，在 {start} + {tol} 分钟内打卡）"
+
+#~ msgid "Karyawan, tanggal, jam check-in, dan alasan wajib diisi."
+#~ msgstr "员工、日期、上班时间和原因为必填项。"
+
+#~ msgid "Menampilkan {n} entri"
+#~ msgstr "显示 {n} 条记录"
+
+#~ msgid "Sudah hadir"
+#~ msgstr "已出勤"
+
+#~ msgid "Contoh: Budi Santoso"
+#~ msgstr "例如：张三"
+
+#~ msgid "Ekspor CSV Ringkasan"
+#~ msgstr "导出摘要 CSV"
+
+#~ msgid "Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda."
+#~ msgstr "需要帮助？请联系您的 <strong>IT 主管</strong>。"
+

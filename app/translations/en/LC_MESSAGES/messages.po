@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: absensi-digital 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-27 11:23+0700\n"
+"POT-Creation-Date: 2026-05-14 09:09+0700\n"
 "PO-Revision-Date: 2026-03-27 12:00+0700\n"
 "Last-Translator: \n"
 "Language: en\n"
@@ -14,1410 +14,3642 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
 
 # ── routes.py ────────────────────────────────────────────────
+#: app/routes.py:143
 msgid "Selamat pagi"
 msgstr "Good morning"
 
+#: app/routes.py:145
 msgid "Selamat siang"
 msgstr "Good afternoon"
 
+#: app/routes.py:146
 msgid "Selamat sore"
 msgstr "Good evening"
 
-msgid "Email dan kata sandi wajib diisi."
-msgstr "Email and password are required."
+#: app/routes.py:862
+#, python-format
+msgid "Absensi sudah ditutup. Jam masuk adalah sebelum %(t)s WIB."
+msgstr "Check-in is closed. The check-in deadline was %(t)s."
 
-msgid "Email atau kata sandi salah."
-msgstr "Incorrect email or password."
+#: app/routes.py:876
+#, python-format
+msgid "Absensi belum dibuka. Check-in tersedia mulai %(t)s WIB."
+msgstr "Check-in is not open yet. It becomes available at %(t)s."
 
-msgid "Akun Anda dinonaktifkan. Hubungi manajer."
-msgstr "Your account has been deactivated. Contact your manager."
-
-msgid "Anda telah keluar."
-msgstr "You have been signed out."
-
-msgid "Koordinat GPS tidak diterima."
-msgstr "GPS coordinates not received."
-
-msgid "Anda belum di-assign ke kantor."
-msgstr "You have not been assigned to an office."
-
+#: app/routes.py:897
 #, python-format
 msgid "Anda di luar radius semua kantor. Jarak terdekat %(dist)s m."
 msgstr "You are outside all office zones. Nearest distance %(dist)s m."
 
+#: app/routes.py:929 app/routes.py:1045
 msgid "Anda sudah check-in hari ini."
 msgstr "You have already checked in today."
 
+#: app/routes.py:1047
+#, fuzzy
+msgid "Gagal menyimpan absensi. Coba lagi."
+msgstr "Failed to save."
+
+#: app/routes.py:1050
 #, python-format
 msgid "Check-in berhasil. Terlambat %(menit)s menit."
 msgstr "Checked in. Late by %(menit)s minutes."
 
+#: app/routes.py:1051
 msgid "Check-in berhasil."
 msgstr "Check-in successful."
 
-msgid "Anda sudah check-out hari ini."
-msgstr "You have already checked out today."
+#: app/routes.py:1189
+msgid "Email dan kata sandi wajib diisi."
+msgstr "Email and password are required."
 
-msgid "Anda belum check-in hari ini."
-msgstr "You have not checked in today."
+#: app/routes.py:1193 app/routes.py:1201
+msgid "Email atau kata sandi salah."
+msgstr "Incorrect email or password."
 
-#, python-format
-msgid "Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm."
-msgstr "Checked out. Work duration %(jam)sh %(menit)sm."
+#: app/routes.py:1203
+msgid "Akun Anda dinonaktifkan. Hubungi manajer."
+msgstr "Your account has been deactivated. Contact your manager."
 
+#: app/routes.py:1220
+msgid "Anda telah keluar."
+msgstr "You have been signed out."
+
+#: app/routes.py:1289 app/routes.py:1309 app/routes.py:2325 app/routes.py:2344
+msgid "Koordinat GPS tidak diterima."
+msgstr "GPS coordinates not received."
+
+#: app/routes.py:1293 app/routes.py:1312
+msgid "Anda belum di-assign ke kantor."
+msgstr "You have not been assigned to an office."
+
+#: app/routes.py:1467 app/routes.py:3963
 msgid "Jenis izin tidak valid."
 msgstr "Invalid leave type."
 
+#: app/routes.py:1473 app/routes.py:3969
 msgid "Tanggal tidak valid."
 msgstr "Invalid date."
 
+#: app/routes.py:1476 app/routes.py:3972
 msgid "Tanggal selesai harus setelah tanggal mulai."
 msgstr "End date must be after start date."
 
+#: app/routes.py:1485 app/routes.py:3981
 msgid "Sudah ada pengajuan izin di tanggal tersebut."
 msgstr "A leave request already exists for that date."
 
+#: app/routes.py:1502 app/routes.py:3998
 msgid "Pengajuan izin berhasil dikirim."
 msgstr "Leave request submitted successfully."
 
+#: app/routes.py:1517 app/routes.py:4014 app/templates/employee/leave.html:530
+#: app/templates/manager/leaves.html:847
 msgid "Pengajuan dibatalkan."
 msgstr "Request cancelled."
 
-#, python-format
-msgid "Field wajib: %(fields)s"
-msgstr "Required fields: %(fields)s"
+#: app/routes.py:2266 app/templates/employee/dashboard.html:528
+#: app/templates/employee/dashboard.html:826
+#: app/templates/employee/history.html:154
+#: app/templates/employee/history.html:192 app/templates/employee/leave.html:92
+#: app/templates/employee/leave.html:162 app/templates/employee/leave.html:203
+#: app/templates/employee/leave.html:362
+#: app/templates/manager/corrections.html:89
+#: app/templates/manager/corrections.html:655
+#: app/templates/manager/dashboard.html:274
+#: app/templates/manager/dashboard.html:438
+#: app/templates/manager/dashboard.html:485
+#: app/templates/manager/dashboard.html:583
+#: app/templates/manager/leaves.html:119 app/templates/manager/leaves.html:190
+#: app/templates/manager/leaves.html:239 app/templates/manager/leaves.html:368
+#: app/templates/manager/leaves.html:554 app/templates/manager/reports.html:14
+#: app/templates/manager/reports.html:176
+#: app/templates/manager/reports.html:203
+#: app/templates/manager/reports.html:492
+#: app/templates/manager/reports.html:590
+#: app/templates/manager/reports.html:660
+msgid "Sakit"
+msgstr "Sick"
 
-msgid "Email sudah terdaftar."
-msgstr "Email is already registered."
+#: app/routes.py:2267 app/templates/base.html:490 app/templates/base.html:593
+#: app/templates/employee/dashboard.html:600
+#: app/templates/employee/history.html:153
+#: app/templates/employee/history.html:191
+#: app/templates/manager/corrections.html:91
+#: app/templates/manager/corrections.html:657
+#: app/templates/manager/dashboard.html:270
+#: app/templates/manager/dashboard.html:431
+#: app/templates/manager/dashboard.html:479
+#: app/templates/manager/dashboard.html:587
+#: app/templates/manager/reports.html:13 app/templates/manager/reports.html:175
+#: app/templates/manager/reports.html:203
+#: app/templates/manager/reports.html:491
+#: app/templates/manager/reports.html:591
+#: app/templates/manager/reports.html:659
+msgid "Izin"
+msgstr "Leave"
 
-msgid "Kantor tidak ditemukan."
-msgstr "Office not found."
+#: app/routes.py:2268
+msgid "Cuti"
+msgstr "Annual Leave"
 
-#, python-format
-msgid "Karyawan %(name)s berhasil ditambahkan."
-msgstr "Employee %(name)s added successfully."
+#: app/routes.py:2329
+msgid "Belum ada kantor aktif yang terdaftar."
+msgstr "No active offices have been registered."
 
-msgid "Data karyawan diperbarui."
-msgstr "Employee data updated."
-
+#: app/routes.py:2569
 #, python-format
 msgid "%(name)s telah dinonaktifkan."
 msgstr "%(name)s has been deactivated."
 
+#: app/routes.py:2581 app/templates/manager/employees.html:1058
 msgid "Password minimal 6 karakter."
 msgstr "Password must be at least 6 characters."
 
+#: app/routes.py:2587 app/templates/manager/employees.html:1063
 msgid "Password berhasil direset."
 msgstr "Password reset successfully."
 
+#: app/routes.py:2683
+#, fuzzy
+msgid "Username Pico wajib diisi."
+msgstr "user_id is required."
+
+#: app/routes.py:2697
+#, fuzzy, python-format
+msgid "Username Pico '%(u)s' sudah terdaftar."
+msgstr "Email is already registered."
+
+#: app/routes.py:2713 app/templates/manager/employees.html:1065
+#, fuzzy
+msgid "Akun Pico berhasil dibuat."
+msgstr "Leave request submitted successfully."
+
+#: app/routes.py:2723
+#, python-format
+msgid "Username Pico '%(u)s' sudah dipakai akun lain."
+msgstr "Pico username '%(u)s' is already in use by another account."
+
+#: app/routes.py:2737
+#, fuzzy
+msgid "Data Pico berhasil diperbarui."
+msgstr "Employee data updated."
+
+#: app/routes.py:2770
+#, fuzzy
+msgid "Karyawan belum memiliki jadwal kerja aktif."
+msgstr "Employee has not been assigned to an office."
+
+#: app/routes.py:2775 app/routes.py:3732
+msgid "Shift tidak ditemukan atau tidak aktif."
+msgstr "Shift not found or inactive."
+
+#: app/routes.py:2789
+#, fuzzy, python-format
+msgid "Shift %(name)s berhasil di-assign."
+msgstr "Office '%(name)s' has been activated."
+
+#: app/routes.py:3439
+#, fuzzy
+msgid "user_id, shift_id, dan effective_from wajib diisi."
+msgstr "user_id and date parameters are required."
+
+#: app/routes.py:3448 app/routes.py:3724
+#, fuzzy
+msgid "Format tanggal tidak valid (YYYY-MM-DD)."
+msgstr "Invalid date format. Use YYYY-MM-DD."
+
+#: app/routes.py:3451 app/routes.py:3727
+#, fuzzy
+msgid "Tanggal selesai tidak boleh sebelum tanggal mulai."
+msgstr "End date must be after start date."
+
+#: app/routes.py:3469
+msgid ""
+"Karyawan belum di-assign ke kantor manapun. Assign kantor terlebih dahulu"
+" di menu Karyawan."
+msgstr "Employee has not been assigned to any office. Please assign an office first via the Employees menu."
+
+#: app/routes.py:3525
+#, fuzzy, python-format
+msgid "Jadwal shift %(name)s berhasil diatur."
+msgstr "Office '%(name)s' has been activated."
+
+#: app/routes.py:3570
+#, fuzzy
+msgid "user_id_a dan user_id_b wajib diisi."
+msgstr "user_id is required."
+
+#: app/routes.py:3572
+msgid "Tidak bisa tukar shift dengan diri sendiri."
+msgstr "You cannot swap shifts with yourself."
+
+#: app/routes.py:3585
+#, fuzzy
+msgid "Tanggal mulai tidak boleh di masa lalu."
+msgstr "Invalid end date."
+
+#: app/routes.py:3601
+msgid "Salah satu karyawan tidak memiliki jadwal aktif di tanggal tersebut."
+msgstr "One of the employees does not have an active schedule on that date."
+
+#: app/routes.py:3604
+msgid "Kedua karyawan sudah berada di shift yang sama."
+msgstr "Both employees are already on the same shift."
+
+#: app/routes.py:3669
+#, python-format
+msgid ""
+"Shift %(a)s ↔ %(b)s ditukar selama %(dur)s mulai %(tgl)s. Jadwal kembali "
+"otomatis setelah masa tukar selesai."
+msgstr "Shift %(a)s ↔ %(b)s swapped for %(dur)s starting %(tgl)s. Schedules revert automatically when the swap period ends."
+
+#: app/routes.py:3712
+#, fuzzy
+msgid "user_ids wajib berupa list dan tidak boleh kosong."
+msgstr "Password cannot be empty."
+
+#: app/routes.py:3714
+#, fuzzy
+msgid "Maksimal 500 karyawan per request."
+msgstr "Employee data updated."
+
+#: app/routes.py:3716
+#, fuzzy
+msgid "shift_id wajib diisi."
+msgstr "user_id is required."
+
+#: app/routes.py:3718
+#, fuzzy
+msgid "effective_from wajib diisi."
+msgstr "user_id is required."
+
+#: app/routes.py:3836
+#, fuzzy
+msgid "Tidak ada karyawan yang berhasil di-assign."
+msgstr "No employees matching"
+
+#: app/routes.py:3843
+#, fuzzy, python-format
+msgid "%(n)s karyawan berhasil di-assign ke shift %(shift)s."
+msgstr "Employee has not been assigned to an office."
+
+#: app/routes.py:3847
+#, fuzzy, python-format
+msgid "%(n)s karyawan dilewati."
+msgstr "Employee data updated."
+
+#: app/routes.py:3892
 msgid "Anda tidak dapat menyetujui pengajuan izin milik sendiri."
 msgstr "You cannot approve your own leave request."
 
+#: app/routes.py:3929
 msgid "Pengajuan izin disetujui."
 msgstr "Leave request approved."
 
+#: app/routes.py:3941
 msgid "Anda tidak dapat menolak pengajuan izin milik sendiri."
 msgstr "You cannot reject your own leave request."
 
+#: app/routes.py:3943 app/templates/manager/leaves.html:822
 msgid "Alasan penolakan wajib diisi."
 msgstr "Rejection reason is required."
 
+#: app/routes.py:3952
 msgid "Pengajuan izin ditolak."
 msgstr "Leave request rejected."
 
-msgid "Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."
-msgstr "Leave request submitted. Awaiting approval from another manager."
+#: app/routes.py:4029 app/templates/manager/company_calendar.html:282
+#: app/templates/manager/company_calendar.html:492
+#: app/templates/manager/corrections.html:131
+#: app/templates/manager/corrections.html:439
+#, fuzzy
+msgid "Semua Karyawan"
+msgstr "View all employees"
 
+#: app/routes.py:4099 app/routes.py:4204
+#, fuzzy
+msgid "Nama hari libur wajib diisi."
+msgstr "Office name is required."
+
+#: app/routes.py:4101 app/templates/manager/company_calendar.html:272
+msgid "Pilih minimal satu tanggal."
+msgstr "Please select at least one date."
+
+#: app/routes.py:4103
+#, fuzzy
+msgid "applies_to tidak valid."
+msgstr "Invalid status."
+
+#: app/routes.py:4108
+msgid "Pilih kantor untuk libur per-kantor."
+msgstr "Please select an office for office-specific holidays."
+
+#: app/routes.py:4110
+msgid "Kantor tidak ditemukan."
+msgstr "Office not found."
+
+#: app/routes.py:4139
+#, fuzzy
+msgid "Semua tanggal yang dipilih sudah terdaftar."
+msgstr "Email is already registered."
+
+#: app/routes.py:4149
+#, fuzzy, python-format
+msgid "%(n)s hari libur berhasil ditambahkan."
+msgstr "%(n)s holidays added successfully."
+
+#: app/routes.py:4151
+#, fuzzy, python-format
+msgid "%(n)s tanggal dilewati (sudah ada)."
+msgstr "Invalid end date."
+
+#: app/routes.py:4173
+#, python-format
+msgid "Tidak dapat menghapus — hari libur ini sudah lewat (%(d)s)."
+msgstr "Cannot delete — this holiday has already passed (%(d)s)."
+
+#: app/routes.py:4182
+msgid "Hari libur berhasil dihapus."
+msgstr "Holiday deleted successfully."
+
+#: app/routes.py:4196
+#, python-format
+msgid "Tidak dapat mengedit — hari libur ini sudah lewat (%(d)s)."
+msgstr "Cannot edit — this holiday has already passed (%(d)s)."
+
+#: app/routes.py:4214
+msgid "Hari libur diperbarui."
+msgstr "Holiday updated."
+
+#: app/routes.py:4327
 msgid "attendance_id wajib diisi."
 msgstr "attendance_id is required."
 
+#: app/routes.py:4329
 msgid "Alasan koreksi wajib diisi."
 msgstr "Correction reason is required."
 
+#: app/routes.py:4333
 msgid "Data absensi tidak ditemukan."
 msgstr "Attendance record not found."
 
+#: app/routes.py:4369 app/routes.py:4676 app/routes.py:6091 app/routes.py:6207
 msgid "Status tidak valid."
 msgstr "Invalid status."
 
+#: app/routes.py:4394
 msgid "Koreksi absensi berhasil disimpan."
 msgstr "Attendance correction saved successfully."
 
-msgid "Parameter user_id dan date wajib diisi."
-msgstr "user_id and date parameters are required."
-
-msgid "Format tanggal tidak valid. Gunakan YYYY-MM-DD."
-msgstr "Invalid date format. Use YYYY-MM-DD."
-
-msgid "Karyawan tidak ditemukan."
-msgstr "Employee not found."
-
-#, python-format
-msgid "Data absensi %(name)s pada %(date)s tidak ditemukan."
-msgstr "Attendance record for %(name)s on %(date)s not found."
-
+#: app/routes.py:4661
 msgid "user_id wajib diisi."
 msgstr "user_id is required."
 
+#: app/routes.py:4663
 msgid "work_date wajib diisi."
 msgstr "work_date is required."
 
+#: app/routes.py:4665
 msgid "Jam check-in wajib diisi."
 msgstr "Check-in time is required."
 
+#: app/routes.py:4667
 msgid "Alasan wajib diisi."
 msgstr "Reason is required."
 
+#: app/routes.py:4672
 msgid "Format tanggal tidak valid."
 msgstr "Invalid date format."
 
-msgid ""
-"Data absensi sudah ada untuk tanggal tersebut. Gunakan fitur Koreksi "
-"biasa."
-msgstr "Attendance record already exists for that date. Use the Correction feature instead."
+#: app/routes.py:4680 app/routes.py:6228 app/routes.py:6365 app/routes.py:6424
+msgid "Karyawan tidak ditemukan."
+msgstr "Employee not found."
 
+#: app/routes.py:4700
+#, fuzzy
+msgid "Data absensi sudah ada untuk tanggal ini. Gunakan fitur Koreksi biasa."
+msgstr "Attendance record already exists for this date. Please use the standard Correction feature."
+"Attendance record already exists for that date. Use the Correction "
+"feature instead."
+
+#: app/routes.py:4706
 msgid "Karyawan belum di-assign ke kantor."
 msgstr "Employee has not been assigned to an office."
 
+#: app/routes.py:4731
+msgid "Jam check-out tidak boleh lebih awal dari check-in."
+msgstr "Check-out time cannot be earlier than check-in time."
+
+#: app/routes.py:4777
 #, python-format
 msgid "Absensi manual untuk %(name)s pada %(date)s berhasil dibuat."
 msgstr "Manual attendance for %(name)s on %(date)s created successfully."
 
+#: app/routes.py:5816 app/routes.py:5873 app/templates/manager/offices.html:384
 msgid "Nama kantor wajib diisi."
 msgstr "Office name is required."
 
+#: app/routes.py:5822 app/routes.py:5879
 msgid "Koordinat tidak valid."
 msgstr "Invalid coordinates."
 
+#: app/routes.py:5860
 #, python-format
 msgid "Kantor '%(name)s' berhasil ditambahkan."
 msgstr "Office '%(name)s' added successfully."
 
-#, python-format
-msgid "Kantor '%(name)s' berhasil diaktifkan."
-msgstr "Office '%(name)s' has been activated."
+#: app/routes.py:6099
+msgid "Status headset diperbarui."
+msgstr "Headset status updated."
 
+#: app/routes.py:6110
+#, fuzzy
+msgid "Nomor inventaris Pico wajib diisi."
+msgstr "Office name is required."
+
+#: app/routes.py:6112
+#, fuzzy, python-format
+msgid "Nomor inventaris '%(n)s' sudah terdaftar."
+msgstr "Email is already registered."
+
+#: app/routes.py:6116
+#, fuzzy
+msgid "Serial number sudah terdaftar."
+msgstr "Email is already registered."
+
+#: app/routes.py:6139
+#, fuzzy, python-format
+msgid "Headset Pico berhasil ditambahkan."
+msgstr "Office '%(name)s' added successfully."
+
+#: app/routes.py:6153
+#, fuzzy
+msgid "Akun Pico tidak ditemukan."
+msgstr "Office not found."
+
+#: app/routes.py:6165
+msgid "Akun ditetapkan ke headset."
+msgstr "Account assigned to headset."
+
+#: app/routes.py:6171
+msgid "Semua akun dilepas dari headset."
+msgstr "All accounts unlinked from headset."
+
+#: app/routes.py:6214
+#, fuzzy
+msgid "Status peralatan diperbarui."
+msgstr "Employee data updated."
+
+#: app/routes.py:6243
 #, python-format
-msgid "Kantor '%(name)s' berhasil dinonaktifkan."
-msgstr "Office '%(name)s' has been deactivated."
+msgid "%(name)s ditetapkan sebagai pemegang %(code)s."
+msgstr "%(name)s assigned as holder of %(code)s."
+
+#: app/routes.py:6244
+#, python-format
+msgid "Pemegang %(code)s dilepas."
+msgstr "Holder of %(code)s removed."
+
+#: app/routes.py:6258
+#, fuzzy
+msgid "Kode inventaris wajib diisi."
+msgstr "Office name is required."
+
+#: app/routes.py:6260
+#, fuzzy
+msgid "Nama alat wajib diisi."
+msgstr "Office name is required."
+
+#: app/routes.py:6264
+#, fuzzy, python-format
+msgid "Kode '%(c)s' sudah terdaftar."
+msgstr "Email is already registered."
+
+#: app/routes.py:6275 app/routes.py:6371 app/routes.py:6437 app/routes.py:6481
+#, fuzzy
+msgid "Device Pico tidak ditemukan."
+msgstr "Office not found."
+
+#: app/routes.py:6294
+#, fuzzy, python-format
+msgid "Peralatan '%(n)s' berhasil ditambahkan."
+msgstr "Equipment '%(n)s' added successfully."
+
+#: app/routes.py:6358
+#, fuzzy
+msgid "Username platform wajib diisi."
+msgstr "Office name is required."
+
+#: app/routes.py:6360
+#, fuzzy, python-format
+msgid "Username '%(u)s' sudah terdaftar."
+msgstr "Email is already registered."
+
+#: app/routes.py:6367
+msgid "Karyawan ini sudah memiliki akun Pico."
+msgstr "This employee already has a Pico account."
+
+#: app/routes.py:6406
+#, fuzzy, python-format
+msgid "Akun Pico berhasil ditambahkan."
+msgstr "Employee %(name)s added successfully."
+
+#: app/routes.py:6431
+msgid "Karyawan ini sudah memiliki akun Pico lain."
+msgstr "This employee already has another Pico account."
+
+#: app/routes.py:6466
+#, fuzzy
+msgid "Akun Pico diperbarui."
+msgstr "Employee data updated."
+
+#: app/routes.py:6483
+#, python-format
+msgid "Device ditetapkan ke akun %(u)s."
+msgstr "Device assigned to account %(u)s."
+
+#: app/routes.py:6486
+#, python-format
+msgid "Device dilepas dari akun %(u)s."
+msgstr "Device unlinked from account %(u)s."
+
+#: app/routes.py:6505
+#, fuzzy, python-format
+msgid "Akun Pico '%(u)s' dinonaktifkan."
+msgstr "Pico account '%(u)s' has been deactivated."
+
+#: app/routes.py:7255
+#, python-format
+msgid "%(name)s tidak hadir%(shift)s"
+msgstr "%(name)s is absent%(shift)s"
+
+#: app/routes.py:7257
+#, python-format
+msgid "%(name)s belum absensi pada %(date)s%(shift)s dan ditandai Tidak Hadir."
+msgstr "%(name)s has not clocked in on %(date)s%(shift)s and has been marked Absent."
 
 # ── base.html ────────────────────────────────────────────────
+#: app/templates/base.html:44
 msgid "Navigasi utama"
 msgstr "Main navigation"
 
+#: app/templates/base.html:93 app/templates/base.html:456
+#: app/templates/employee/dashboard.html:1 app/templates/employee/leave.html:2
+#: app/templates/manager/company_calendar.html:2
+#: app/templates/manager/leaves.html:2 app/templates/manager/offices.html:1
+#: app/templates/manager/reports.html:2
 msgid "Absensi"
 msgstr "Attendance"
 
+#: app/templates/base.html:112 app/templates/base.html:473
 msgid "Riwayat"
 msgstr "History"
 
+#: app/templates/base.html:130 app/templates/base.html:227
 msgid "Pengajuan izin"
 msgstr "Leave Requests"
 
+#: app/templates/base.html:149 app/templates/base.html:509
+#: app/templates/manager/shift_schedule.html:59
+#: app/templates/manager/shift_schedule.html:394
+msgid "Tukar Shift"
+msgstr "Swap Shift"
+
+#: app/templates/base.html:170 app/templates/base.html:358
+#: app/templates/base.html:544 app/templates/base.html:707
 msgid "Dashboard"
 msgstr "Dashboard"
 
+#: app/templates/base.html:189 app/templates/base.html:559
+#: app/templates/manager/corrections.html:129
+#: app/templates/manager/corrections.html:165
+#: app/templates/manager/corrections.html:437
+#: app/templates/manager/corrections.html:503
+#: app/templates/manager/corrections.html:546
+#: app/templates/manager/dashboard.html:532
+#: app/templates/manager/employees.html:1
+#: app/templates/manager/employees.html:104
+#: app/templates/manager/leaves.html:333 app/templates/manager/offices.html:356
+#: app/templates/manager/reports.html:170
+#: app/templates/manager/shift_schedule.html:122
+#: app/templates/manager/shift_schedule.html:619
 msgid "Karyawan"
 msgstr "Employees"
 
+#: app/templates/base.html:210 app/templates/base.html:578
+msgid "Jadwal"
+msgstr "Schedule"
+
+#: app/templates/base.html:244 app/templates/manager/shift_master.html:1
+#: app/templates/manager/shift_master.html:13
+msgid "Konfigurasi Shift"
+msgstr "Shift Configuration"
+
+#: app/templates/base.html:264 app/templates/base.html:611
+msgid "Kalender"
+msgstr "Calendar"
+
+# ── I18N reports.js ──────────────────────────────────────────
+#: app/templates/base.html:281 app/templates/base.html:642
+#: app/templates/manager/corrections.html:96
+#: app/templates/manager/reports.html:663
 msgid "Koreksi"
 msgstr "Corrections"
 
+#: app/templates/base.html:299 app/templates/base.html:627
+#: app/templates/manager/reports.html:1
 msgid "Laporan"
 msgstr "Reports"
 
+#: app/templates/base.html:318 app/templates/base.html:659
+#: app/templates/employee/history.html:124 app/templates/manager/offices.html:1
+#: app/templates/manager/offices.html:13
+#: app/templates/manager/shift_schedule.html:123
+#: app/templates/manager/shift_schedule.html:620
 msgid "Kantor"
 msgstr "Offices"
 
+#: app/templates/base.html:337
+#, fuzzy
+msgid "Perlengkapan"
+msgstr "SUMMARY"
+
+#: app/templates/base.html:365 app/templates/base.html:402
+#, fuzzy
+msgid "Pilih bahasa"
+msgstr "Select employee"
+
+#: app/templates/base.html:392 app/templates/base.html:524
+#: app/templates/base.html:691 app/templates/base.html:720
+#: app/templates/employee/dashboard.html:561
+#: app/templates/employee/dashboard.html:705
+#: app/templates/employee/history.html:122
+#: app/templates/manager/dashboard.html:155
+#: app/templates/manager/dashboard.html:535
 msgid "Keluar"
 msgstr "Sign Out"
 
-msgid "Tutup"
-msgstr "Close"
-
+#: app/templates/base.html:437
 msgid "Navigasi bawah"
 msgstr "Bottom navigation"
 
-msgid "Izin"
-msgstr "Leave"
+#: app/templates/base.html:678
+#, fuzzy
+msgid "Alat"
+msgstr "Address"
 
-# ── auth/login.html ──────────────────────────────────────────
-msgid "Email tidak boleh kosong."
-msgstr "Email cannot be empty."
+# ══════════════════════════════════════════════════
+# auth/login.html — string yang belum diterjemahkan
+#: app/templates/auth/login.html:11
+msgid "Masuk — Absensi"
+msgstr "Sign In — Attendance"
 
-msgid "Format email tidak valid."
-msgstr "Invalid email format."
+#: app/templates/auth/login.html:78
+msgid "Selamat datang"
+msgstr "Welcome back"
 
-msgid "Kata sandi tidak boleh kosong."
-msgstr "Password cannot be empty."
+#: app/templates/auth/login.html:80
+msgid "Masuk dengan akun yang diberikan oleh manajer Anda."
+msgstr "Sign in with the account provided by your manager."
 
-msgid "Email atau kata sandi salah. Silakan coba lagi."
-msgstr "Incorrect email or password. Please try again."
+#: app/templates/auth/login.html:109 app/templates/manager/employees.html:106
+msgid "Email"
+msgstr "Email"
 
-msgid "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
-msgstr "Unable to connect to server. Check your internet connection."
+#: app/templates/auth/login.html:129
+msgid "nama@perusahaan.com"
+msgstr "name@company.com"
 
-msgid "Sembunyikan kata sandi"
-msgstr "Hide password"
+#: app/templates/auth/login.html:139
+msgid "Kata Sandi"
+msgstr "Password"
 
+#: app/templates/auth/login.html:168 app/templates/auth/login.html:231
 msgid "Tampilkan kata sandi"
 msgstr "Show password"
 
-# ── employee/dashboard.html ──────────────────────────────────
-msgid "Mendeteksi lokasi..."
-msgstr "Detecting location..."
+#: app/templates/auth/login.html:189
+msgid "Ingat saya"
+msgstr "Remember me"
 
-msgid "Sudah selesai bekerja"
-msgstr "Work completed today"
+#: app/templates/auth/login.html:195
+msgid "Lupa kata sandi?"
+msgstr "Forgot password?"
 
-msgid "Sedang bekerja"
-msgstr "Working"
-
-msgid "Belum absen hari ini"
-msgstr "Not clocked in today"
-
+#: app/templates/auth/login.html:204 app/templates/employee/dashboard.html:548
+#: app/templates/employee/history.html:121
+#: app/templates/manager/dashboard.html:141
+#: app/templates/manager/dashboard.html:534
+#: app/templates/manager/reports.html:268
 msgid "Masuk"
 msgstr "Clock In"
 
+#: app/templates/auth/login.html:210
+msgid "Butuh bantuan? Hubungi"
+msgstr "Need help? Contact"
+
+#: app/templates/auth/login.html:211
+#, fuzzy
+msgid "manajer IT"
+msgstr "another manager"
+
+#: app/templates/auth/login.html:211
+msgid "Anda."
+msgstr "."
+
+#: app/templates/auth/login.html:216
+msgid "Sistem Absensi Digital"
+msgstr "Digital Attendance System"
+
+# ── auth/login.html ──────────────────────────────────────────
+#: app/templates/auth/login.html:223 app/templates/manager/employees.html:1060
+msgid "Email tidak boleh kosong."
+msgstr "Email cannot be empty."
+
+#: app/templates/auth/login.html:224
+msgid "Format email tidak valid."
+msgstr "Invalid email format."
+
+#: app/templates/auth/login.html:225
+msgid "Kata sandi tidak boleh kosong."
+msgstr "Password cannot be empty."
+
+#: app/templates/auth/login.html:227
+msgid "Email atau kata sandi salah. Silakan coba lagi."
+msgstr "Incorrect email or password. Please try again."
+
+#: app/templates/auth/login.html:229
+msgid "Tidak dapat terhubung ke server. Periksa koneksi internet Anda."
+msgstr "Unable to connect to server. Check your internet connection."
+
+#: app/templates/auth/login.html:230
+msgid "Sembunyikan kata sandi"
+msgstr "Hide password"
+
+# ── employee/dashboard.html ──────────────────────────────────
+#: app/templates/employee/dashboard.html:497
+#: app/templates/employee/dashboard.html:1022
+#: app/templates/manager/dashboard.html:136
+#: app/templates/manager/dashboard.html:665
+msgid "Mendeteksi lokasi..."
+msgstr "Detecting location..."
+
+#: app/templates/employee/dashboard.html:515
+msgid "Sudah selesai bekerja"
+msgstr "Work completed today"
+
+#: app/templates/employee/dashboard.html:520
+#: app/templates/employee/dashboard.html:733
+#: app/templates/employee/dashboard.html:777
+msgid "Sedang bekerja"
+msgstr "Working"
+
+#: app/templates/employee/dashboard.html:527
+msgid "Hari libur / Cuti"
+msgstr "Holiday / Day Off"
+
+# ── manager/leaves.html ──────────────────────────────────────
+#: app/templates/employee/dashboard.html:529
+#, fuzzy
+msgid "Izin khusus"
+msgstr "My Leave"
+
+#: app/templates/employee/dashboard.html:530
+msgid "Work from home"
+msgstr "Work from Home"
+
+#: app/templates/employee/dashboard.html:539
+msgid "Belum absen — batas waktu terlewati"
+msgstr "Not clocked in — deadline has passed"
+
+#: app/templates/employee/dashboard.html:540
+#, fuzzy
+msgid "Belum waktu check-in"
+msgstr "Tap to check in"
+
+#: app/templates/employee/dashboard.html:541
+msgid "Belum absen hari ini"
+msgstr "Not clocked in today"
+
+#: app/templates/employee/dashboard.html:570
+#: app/templates/employee/history.html:123
+#: app/templates/employee/leave.html:146
+#: app/templates/manager/dashboard.html:165
+#: app/templates/manager/leaves.html:174 app/templates/manager/leaves.html:336
+#: app/templates/manager/reports.html:670
 msgid "Durasi"
 msgstr "Duration"
 
-msgid "Hadir bulan ini"
-msgstr "Present this month"
+#: app/templates/employee/dashboard.html:586
+#: app/templates/employee/history.html:27
+#: app/templates/employee/history.html:87
+#: app/templates/employee/history.html:149
+#: app/templates/employee/history.html:187
+#: app/templates/manager/corrections.html:86
+#: app/templates/manager/corrections.html:652
+#: app/templates/manager/dashboard.html:262
+#: app/templates/manager/dashboard.html:412
+#: app/templates/manager/dashboard.html:467
+#: app/templates/manager/dashboard.html:569
+#: app/templates/manager/reports.html:12 app/templates/manager/reports.html:200
+#: app/templates/manager/reports.html:487
+#: app/templates/manager/reports.html:588
+#: app/templates/manager/reports.html:655
+msgid "Hadir"
+msgstr "Present"
 
-msgid "hari"
-msgstr "days"
+#: app/templates/employee/dashboard.html:587
+#, fuzzy
+msgid "hari ini bulan"
+msgstr "days this month"
 
+#: app/templates/employee/dashboard.html:593
+#: app/templates/employee/history.html:31
+#: app/templates/employee/history.html:90
+#: app/templates/employee/history.html:150
+#: app/templates/employee/history.html:188
+#: app/templates/manager/corrections.html:87
+#: app/templates/manager/corrections.html:653
+#: app/templates/manager/dashboard.html:266
+#: app/templates/manager/dashboard.html:473
+#: app/templates/manager/dashboard.html:572
+#: app/templates/manager/reports.html:12 app/templates/manager/reports.html:173
+#: app/templates/manager/reports.html:201
+#: app/templates/manager/reports.html:488
+#: app/templates/manager/reports.html:589
+#: app/templates/manager/reports.html:656
 msgid "Terlambat"
 msgstr "Late"
 
+#: app/templates/employee/dashboard.html:594
 msgid "kali bulan ini"
 msgstr "times this month"
 
-msgid "Izin disetujui"
-msgstr "Approved leave"
+#: app/templates/employee/dashboard.html:601
+#, fuzzy
+msgid "disetujui"
+msgstr "Approved"
 
-msgid "hari bulan ini"
-msgstr "days this month"
-
+#: app/templates/employee/dashboard.html:703
 msgid "Absensi selesai"
 msgstr "Attendance done"
 
+#: app/templates/employee/dashboard.html:710
+#: app/templates/employee/dashboard.html:837
 msgid "Selesai hari ini"
 msgstr "Done for today"
 
+#: app/templates/employee/dashboard.html:757
+#, python-format
+msgid "Check-out mulai pukul %(t)s"
+msgstr "Check-out available from %(t)s"
+
+#: app/templates/employee/dashboard.html:803
 msgid "Check-out sekarang"
 msgstr "Check out now"
 
+#: app/templates/employee/dashboard.html:825
+msgid "Hari Libur / Cuti"
+msgstr "Holiday / Day Off"
+
+# ── manager/leaves.html ──────────────────────────────────────
+#: app/templates/employee/dashboard.html:827
+#, fuzzy
+msgid "Izin Khusus"
+msgstr "My Leave"
+
+#: app/templates/employee/dashboard.html:828
+msgid "Work from Home"
+msgstr "Work from Home"
+
+#: app/templates/employee/dashboard.html:860
+#, fuzzy
+msgid "Absensi Ditutup"
+msgstr "Attendance"
+
+#: app/templates/employee/dashboard.html:863
+#, fuzzy
+msgid "Batas"
+msgstr "Cancel"
+
+#: app/templates/employee/dashboard.html:868
+#, fuzzy
+msgid "Waktu absensi telah lewat"
+msgstr "Attendance done"
+
+#: app/templates/employee/dashboard.html:890
+#, fuzzy
+msgid "Belum waktunya"
+msgstr "Previous"
+
+#: app/templates/employee/dashboard.html:897
+#, python-format
+msgid "Kembali lagi pukul %(t)s"
+msgstr "Come back at %(t)s"
+
+#: app/templates/employee/dashboard.html:920
+#: app/templates/employee/dashboard.html:946
 msgid "Check-in sekarang"
 msgstr "Check in now"
 
-msgid "Menunggu sinyal GPS..."
-msgstr "Waiting for GPS signal..."
+#: app/templates/employee/dashboard.html:954
+#: app/templates/employee/dashboard.html:1042
+#, python-format
+msgid "Check-out tersedia mulai pukul %(t)s WIB."
+msgstr "Check-out available from %(t)s."
 
-msgid "Pengajuan izin Anda sedang menunggu persetujuan manajer."
-msgstr "Your leave request is awaiting manager approval."
-
-msgid "Kantor belum dikonfigurasi. Hubungi manajer."
-msgstr "Office not configured. Contact your manager."
-
-msgid "Kantor tidak ditemukan"
-msgstr "Office not found"
-
+#: app/templates/employee/dashboard.html:955
+#: app/templates/employee/dashboard.html:1019
+#: app/templates/manager/dashboard.html:662
 msgid "Tap untuk check-out"
 msgstr "Tap to check out"
 
+#: app/templates/employee/dashboard.html:957
+#: app/templates/manager/dashboard.html:689
+msgid "Batas waktu check-in telah terlewati."
+msgstr "Check-in deadline has passed."
+
+#: app/templates/employee/dashboard.html:958
+#, python-format
+msgid "Check-in tersedia mulai pukul %(t)s WIB."
+msgstr "Check-in available from %(t)s."
+
+#: app/templates/employee/dashboard.html:959
+#: app/templates/employee/dashboard.html:1020
+#: app/templates/manager/dashboard.html:663
 msgid "Tap untuk check-in"
 msgstr "Tap to check in"
 
+#: app/templates/employee/dashboard.html:983
+msgid "Pengajuan izin Anda sedang menunggu persetujuan manajer."
+msgstr "Your leave request is awaiting manager approval."
+
+#: app/templates/employee/dashboard.html:1017
+#: app/templates/manager/dashboard.html:660
+msgid "Kantor belum dikonfigurasi. Hubungi manajer."
+msgstr "Office not configured. Contact your manager."
+
+#: app/templates/employee/dashboard.html:1018
+#: app/templates/manager/dashboard.html:661
+msgid "Kantor tidak ditemukan"
+msgstr "Office not found"
+
+#: app/templates/employee/dashboard.html:1021
+#: app/templates/manager/dashboard.html:664
+msgid "Menunggu sinyal GPS..."
+msgstr "Waiting for GPS signal..."
+
+#: app/templates/employee/dashboard.html:1023
+#: app/templates/manager/dashboard.html:666
 msgid "Dalam area"
 msgstr "Within area"
 
+#: app/templates/employee/dashboard.html:1024
+#: app/templates/manager/dashboard.html:667
 msgid "Di luar area"
 msgstr "Outside area"
 
+#: app/templates/employee/dashboard.html:1025
+#: app/templates/manager/dashboard.html:668
 msgid "jarak tidak diketahui"
 msgstr "distance unknown"
 
+#: app/templates/employee/dashboard.html:1026
+#: app/templates/manager/dashboard.html:669
 msgid "m dari kantor"
 msgstr "m from office"
 
+#: app/templates/employee/dashboard.html:1027
+#: app/templates/manager/dashboard.html:670
 msgid "km dari kantor"
 msgstr "km from office"
 
+#: app/templates/employee/dashboard.html:1029
+#: app/templates/manager/dashboard.html:671
 msgid "Izin GPS ditolak. Aktifkan di pengaturan browser."
 msgstr "GPS permission denied. Enable it in browser settings."
 
+#: app/templates/employee/dashboard.html:1031
+#: app/templates/manager/dashboard.html:672
 msgid "Sinyal GPS tidak tersedia. Coba di luar ruangan."
 msgstr "GPS signal unavailable. Try moving outdoors."
 
+#: app/templates/employee/dashboard.html:1032
+#: app/templates/manager/dashboard.html:673
 msgid "Waktu deteksi GPS habis. Coba lagi."
 msgstr "GPS detection timed out. Try again."
 
+#: app/templates/employee/dashboard.html:1033
+#: app/templates/manager/dashboard.html:674
 msgid "GPS tidak tersedia."
 msgstr "GPS unavailable."
 
+#: app/templates/employee/dashboard.html:1034
+#: app/templates/manager/dashboard.html:675
 msgid "Anda di luar area kantor"
 msgstr "You are outside the office zone"
 
+#: app/templates/employee/dashboard.html:1035
+#: app/templates/manager/dashboard.html:676
 msgid "Browser tidak mendukung GPS."
 msgstr "Browser does not support GPS."
 
+#: app/templates/employee/dashboard.html:1036
+#: app/templates/manager/dashboard.html:677
 msgid "GPS tidak didukung"
 msgstr "GPS not supported"
 
+#: app/templates/employee/dashboard.html:1037
+#: app/templates/manager/dashboard.html:678
 msgid "GPS belum siap. Tunggu sebentar."
 msgstr "GPS not ready. Please wait."
 
+#: app/templates/employee/dashboard.html:1038
+#: app/templates/manager/dashboard.html:679
 msgid "Memproses..."
 msgstr "Processing..."
 
+#: app/templates/employee/dashboard.html:1039
+#: app/templates/manager/dashboard.html:680
 msgid "Memperbarui halaman..."
 msgstr "Refreshing page..."
 
+#: app/templates/employee/dashboard.html:1040
+#: app/templates/manager/dashboard.html:681
 msgid "Koneksi bermasalah. Periksa internet Anda."
 msgstr "Connection error. Check your internet."
 
 # ── employee/history.html ────────────────────────────────────
+#: app/templates/employee/history.html:1 app/templates/employee/history.html:13
 msgid "Riwayat Kehadiran"
 msgstr "Attendance History"
 
-msgid "Hadir"
-msgstr "Present"
-
+#: app/templates/employee/history.html:35
+#: app/templates/employee/history.html:93
+#: app/templates/employee/history.html:151
+#: app/templates/employee/history.html:189
 msgid "Alpa"
 msgstr "Absent"
 
+#: app/templates/employee/history.html:39
+#: app/templates/employee/history.html:96
 msgid "Izin / libur"
 msgstr "Leave / Day Off"
 
+#: app/templates/employee/history.html:48
+#: app/templates/manager/company_calendar.html:78
 msgid "Bulan sebelumnya"
 msgstr "Previous month"
 
+#: app/templates/employee/history.html:62
 msgid "Memuat..."
 msgstr "Loading..."
 
+#: app/templates/employee/history.html:67
+#: app/templates/manager/company_calendar.html:117
 msgid "Bulan berikutnya"
 msgstr "Next month"
 
+#: app/templates/employee/history.html:84 app/templates/employee/leave.html:110
+#: app/templates/manager/dashboard.html:461
+#: app/templates/manager/leaves.html:138
+#: app/templates/manager/shift_schedule.html:80
 msgid "Semua"
 msgstr "All"
 
+#: app/templates/employee/history.html:119
+#: app/templates/employee/leave.html:145
+#: app/templates/manager/company_calendar.html:263
+#: app/templates/manager/corrections.html:166
+#: app/templates/manager/corrections.html:504
+#: app/templates/manager/leaves.html:173 app/templates/manager/leaves.html:335
+#: app/templates/manager/reports.html:665
+#: app/templates/manager/reports.html:684
 msgid "Tanggal"
 msgstr "Date"
 
+#: app/templates/employee/history.html:120
+#: app/templates/employee/leave.html:148
+#: app/templates/manager/dashboard.html:536
+#: app/templates/manager/employees.html:109
+#: app/templates/manager/leaves.html:176 app/templates/manager/leaves.html:338
+#: app/templates/manager/reports.html:668
+#: app/templates/manager/reports.html:688
 msgid "Status"
 msgstr "Status"
 
+#: app/templates/employee/history.html:138
+#: app/templates/employee/history.html:156
 msgid "Memuat data..."
 msgstr "Loading data..."
 
+#: app/templates/employee/history.html:152
+#: app/templates/employee/history.html:190
+#: app/templates/employee/leave.html:160 app/templates/employee/leave.html:203
+#: app/templates/manager/company_calendar.html:64
+#: app/templates/manager/corrections.html:90
+#: app/templates/manager/corrections.html:656
+#: app/templates/manager/dashboard.html:580
+#: app/templates/manager/leaves.html:188 app/templates/manager/leaves.html:239
+#: app/templates/manager/leaves.html:366 app/templates/manager/reports.html:13
+#: app/templates/manager/reports.html:174
+#: app/templates/manager/reports.html:202
+#: app/templates/manager/reports.html:490
+#: app/templates/manager/reports.html:658
 msgid "Libur"
 msgstr "Day Off"
 
-msgid "Sakit"
-msgstr "Sick"
-
+#: app/templates/employee/history.html:155
+#: app/templates/employee/history.html:193
+#: app/templates/manager/corrections.html:92
+#: app/templates/manager/corrections.html:658
+#: app/templates/manager/reports.html:14 app/templates/manager/reports.html:204
+#: app/templates/manager/reports.html:493
+#: app/templates/manager/reports.html:661
 msgid "Remote"
 msgstr "Remote"
 
+#: app/templates/employee/history.html:157
+#: app/templates/employee/history.html:195
+#: app/templates/manager/reports.html:286
+#: app/templates/manager/reports.html:290
 msgid "Tidak ada data"
 msgstr "No data"
 
+#: app/templates/employee/history.html:165
+#: app/templates/manager/company_calendar.html:470
 msgid "Januari"
 msgstr "January"
 
+#: app/templates/employee/history.html:166
+#: app/templates/manager/company_calendar.html:470
 msgid "Februari"
 msgstr "February"
 
+#: app/templates/employee/history.html:167
+#: app/templates/manager/company_calendar.html:470
 msgid "Maret"
 msgstr "March"
 
+#: app/templates/employee/history.html:168
+#: app/templates/manager/company_calendar.html:471
 msgid "April"
 msgstr "April"
 
+#: app/templates/employee/history.html:169
+#: app/templates/manager/company_calendar.html:471
 msgid "Mei"
 msgstr "May"
 
+#: app/templates/employee/history.html:170
+#: app/templates/manager/company_calendar.html:471
 msgid "Juni"
 msgstr "June"
 
+#: app/templates/employee/history.html:171
+#: app/templates/manager/company_calendar.html:472
 msgid "Juli"
 msgstr "July"
 
+#: app/templates/employee/history.html:172
+#: app/templates/manager/company_calendar.html:472
 msgid "Agustus"
 msgstr "August"
 
+#: app/templates/employee/history.html:173
+#: app/templates/manager/company_calendar.html:472
 msgid "September"
 msgstr "September"
 
+#: app/templates/employee/history.html:174
+#: app/templates/manager/company_calendar.html:473
 msgid "Oktober"
 msgstr "October"
 
+#: app/templates/employee/history.html:175
+#: app/templates/manager/company_calendar.html:473
 msgid "November"
 msgstr "November"
 
+#: app/templates/employee/history.html:176
+#: app/templates/manager/company_calendar.html:473
 msgid "Desember"
 msgstr "December"
 
+#: app/templates/employee/history.html:179
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:653
 msgid "Minggu"
 msgstr "Sunday"
 
+#: app/templates/employee/history.html:180
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:647
 msgid "Senin"
 msgstr "Monday"
 
+#: app/templates/employee/history.html:181
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:648
 msgid "Selasa"
 msgstr "Tuesday"
 
+#: app/templates/employee/history.html:182
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:649
 msgid "Rabu"
 msgstr "Wednesday"
 
+#: app/templates/employee/history.html:183
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:650
 msgid "Kamis"
 msgstr "Thursday"
 
+#: app/templates/employee/history.html:184
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:651
 msgid "Jumat"
 msgstr "Friday"
 
+#: app/templates/employee/history.html:185
+#: app/templates/manager/reports.html:24 app/templates/manager/reports.html:652
 msgid "Sabtu"
 msgstr "Saturday"
 
+#: app/templates/employee/history.html:194
 msgid "Tidak ada data untuk ditampilkan"
 msgstr "No data to display"
 
+#: app/templates/employee/history.html:196
 msgid "Belum ada catatan kehadiran untuk bulan ini"
 msgstr "No attendance records for this month"
 
+#: app/templates/employee/history.html:197
+#: app/templates/manager/reports.html:662
 msgid "GPS"
 msgstr "GPS"
 
+#: app/templates/employee/history.html:198
+#: app/templates/manager/corrections.html:97
+#: app/templates/manager/reports.html:664
 msgid "Manual"
 msgstr "Manual"
 
+#: app/templates/employee/history.html:199
 msgid "Dikoreksi"
 msgstr "Corrected"
 
+#: app/templates/employee/history.html:200
 msgid "Sistem"
 msgstr "System"
 
 # ── employee/leave.html ──────────────────────────────────────
+#: app/templates/employee/leave.html:1 app/templates/employee/leave.html:11
+#: app/templates/manager/leaves.html:1
 msgid "Pengajuan Izin"
 msgstr "Leave Request"
 
+#: app/templates/employee/leave.html:13 app/templates/manager/leaves.html:14
 msgid "Ajukan libur mingguan, izin tambahan atau sakit"
 msgstr "Submit weekly leave, extra leave, or sick leave"
 
+#: app/templates/employee/leave.html:30 app/templates/employee/leave.html:246
+#: app/templates/employee/leave.html:264 app/templates/manager/leaves.html:31
+#: app/templates/manager/leaves.html:456
 msgid "Ajukan Izin"
 msgstr "Submit Leave"
 
+#: app/templates/employee/leave.html:52 app/templates/employee/leave.html:314
+#: app/templates/manager/company_calendar.html:18
+#: app/templates/manager/company_calendar.html:239
+#: app/templates/manager/company_calendar.html:489
+#: app/templates/manager/leaves.html:77 app/templates/manager/leaves.html:506
 msgid "Libur Mingguan"
 msgstr "Weekly Day Off"
 
+#: app/templates/employee/leave.html:54 app/templates/manager/leaves.html:79
 msgid "Menggeser hari libur ke hari lain"
 msgstr "Shift your day off to another day"
 
+#: app/templates/employee/leave.html:74 app/templates/employee/leave.html:161
+#: app/templates/employee/leave.html:203 app/templates/employee/leave.html:341
+#: app/templates/manager/leaves.html:99 app/templates/manager/leaves.html:189
+#: app/templates/manager/leaves.html:239 app/templates/manager/leaves.html:367
+#: app/templates/manager/leaves.html:533
 msgid "Izin Tambahan"
 msgstr "Extra Leave"
 
+#: app/templates/employee/leave.html:75
 msgid "Butuh persetujuan manajer"
 msgstr "Requires manager approval"
 
+#: app/templates/employee/leave.html:94 app/templates/manager/leaves.html:121
 msgid "Surat sakit perlu dikirim ke Manajer"
 msgstr "Medical certificate must be sent to Manager"
 
+#: app/templates/employee/leave.html:102
 msgid "Riwayat Pengajuan"
 msgstr "Request History"
 
+#: app/templates/employee/leave.html:118 app/templates/employee/leave.html:186
+#: app/templates/manager/leaves.html:53 app/templates/manager/leaves.html:146
+#: app/templates/manager/leaves.html:214 app/templates/manager/leaves.html:296
+#: app/templates/manager/leaves.html:392
 msgid "Menunggu"
 msgstr "Pending"
 
+#: app/templates/employee/leave.html:126 app/templates/employee/leave.html:187
+#: app/templates/manager/leaves.html:154 app/templates/manager/leaves.html:215
+#: app/templates/manager/leaves.html:307 app/templates/manager/leaves.html:393
 msgid "Disetujui"
 msgstr "Approved"
 
+#: app/templates/employee/leave.html:134 app/templates/employee/leave.html:188
+#: app/templates/manager/leaves.html:162 app/templates/manager/leaves.html:216
+#: app/templates/manager/leaves.html:315 app/templates/manager/leaves.html:394
 msgid "Ditolak"
 msgstr "Rejected"
 
+#: app/templates/employee/leave.html:144 app/templates/manager/leaves.html:172
+#: app/templates/manager/leaves.html:334
 msgid "Jenis"
 msgstr "Type"
 
+#: app/templates/employee/leave.html:147 app/templates/employee/leave.html:426
+#: app/templates/manager/corrections.html:793
+#: app/templates/manager/leaves.html:175 app/templates/manager/leaves.html:337
+#: app/templates/manager/leaves.html:615
 msgid "Alasan"
 msgstr "Reason"
 
+#: app/templates/employee/leave.html:149
 msgid "Catatan Manajer"
 msgstr "Manager Note"
 
+#: app/templates/employee/leave.html:175 app/templates/employee/leave.html:525
+#: app/templates/manager/leaves.html:203 app/templates/manager/leaves.html:381
+#: app/templates/manager/leaves.html:842
+msgid "hari"
+msgstr "days"
+
+#: app/templates/employee/leave.html:189 app/templates/manager/leaves.html:217
+#: app/templates/manager/leaves.html:323 app/templates/manager/leaves.html:395
 msgid "Dibatalkan"
 msgstr "Cancelled"
 
+#: app/templates/employee/leave.html:204 app/templates/employee/leave.html:508
+#: app/templates/manager/leaves.html:240 app/templates/manager/leaves.html:695
 msgid "Batalkan pengajuan"
 msgstr "Cancel request"
 
+#: app/templates/employee/leave.html:219 app/templates/manager/leaves.html:255
 msgid "Batalkan"
 msgstr "Cancel"
 
+#: app/templates/employee/leave.html:244 app/templates/manager/leaves.html:266
 msgid "Belum ada pengajuan"
 msgstr "No requests yet"
 
+#: app/templates/employee/leave.html:246
 msgid "Klik"
 msgstr "Click"
 
+#: app/templates/employee/leave.html:246
 msgid ""
 "untuk\n"
 "        membuat pengajuan baru."
-msgstr ""
+msgstr "to submit a new request."
 "to\n"
 "        create a new request."
 
+#: app/templates/employee/leave.html:268 app/templates/employee/leave.html:489
+#: app/templates/employee/leave.html:532
+#: app/templates/manager/company_calendar.html:185
+#: app/templates/manager/company_calendar.html:346
+#: app/templates/manager/company_calendar.html:410
+#: app/templates/manager/company_calendar.html:483
+#: app/templates/manager/corrections.html:734
+#: app/templates/manager/dashboard.html:107
+#: app/templates/manager/employees.html:278
+#: app/templates/manager/employees.html:523
+#: app/templates/manager/employees.html:912
+#: app/templates/manager/employees.html:1007
+#: app/templates/manager/leaves.html:460 app/templates/manager/leaves.html:676
+#: app/templates/manager/leaves.html:725 app/templates/manager/leaves.html:791
+#: app/templates/manager/leaves.html:854 app/templates/manager/offices.html:222
+#: app/templates/manager/offices.html:360
+msgid "Tutup"
+msgstr "Close"
+
+#: app/templates/employee/leave.html:287 app/templates/manager/leaves.html:479
 msgid "Jenis Izin"
 msgstr "Leave Type"
 
+#: app/templates/employee/leave.html:292 app/templates/manager/leaves.html:484
 msgid "Pilih jenis izin"
 msgstr "Select leave type"
 
+#: app/templates/employee/leave.html:316 app/templates/manager/leaves.html:508
 msgid "Menggeser hari libur"
 msgstr "Shift day off"
 
+#: app/templates/employee/leave.html:342 app/templates/manager/leaves.html:534
 msgid "Perlu persetujuan"
 msgstr "Requires approval"
 
+#: app/templates/employee/leave.html:364 app/templates/manager/leaves.html:556
 msgid "Surat sakit perlu dikirim"
 msgstr "Medical certificate required"
 
+#: app/templates/employee/leave.html:370 app/templates/manager/leaves.html:562
 msgid "Pilih jenis izin terlebih dahulu."
 msgstr "Please select a leave type first."
 
+#: app/templates/employee/leave.html:377 app/templates/manager/leaves.html:568
+#: app/templates/manager/shift_schedule.html:428
 msgid "Tanggal Mulai"
 msgstr "Start Date"
 
+#: app/templates/employee/leave.html:387 app/templates/manager/leaves.html:578
 msgid "Pilih tanggal mulai."
 msgstr "Select a start date."
 
+#: app/templates/employee/leave.html:392 app/templates/manager/leaves.html:583
 msgid "Tanggal Selesai"
 msgstr "End Date"
 
+#: app/templates/employee/leave.html:402 app/templates/manager/leaves.html:593
 msgid "Tanggal selesai tidak valid."
 msgstr "Invalid end date."
 
+#: app/templates/employee/leave.html:428 app/templates/manager/leaves.html:617
 msgid "opsional untuk sakit"
 msgstr "optional for sick leave"
 
+#: app/templates/employee/leave.html:435 app/templates/manager/leaves.html:624
 msgid "Tuliskan alasan pengajuan..."
 msgstr "Write your reason..."
 
+#: app/templates/employee/leave.html:455
 msgid ""
 "Izin tambahan membutuhkan persetujuan manajer sebelum\n"
 "          berlaku."
-msgstr ""
+msgstr "Extra leave requires manager approval before\n          taking effect."
 "Extra leave requires manager approval before\n"
 "          taking effect."
 
+#: app/templates/employee/leave.html:463
+#: app/templates/manager/company_calendar.html:317
+#: app/templates/manager/company_calendar.html:382
+#: app/templates/manager/company_calendar.html:456
+#: app/templates/manager/corrections.html:399
+#: app/templates/manager/corrections.html:694
+#: app/templates/manager/corrections.html:769
+#: app/templates/manager/corrections.html:810
+#: app/templates/manager/employees.html:466
+#: app/templates/manager/employees.html:961
+#: app/templates/manager/employees.html:1021
+#: app/templates/manager/leaves.html:650 app/templates/manager/leaves.html:760
+#: app/templates/manager/leaves.html:828 app/templates/manager/offices.html:333
+#: app/templates/manager/shift_master.html:455
+#: app/templates/manager/shift_master.html:667
+#: app/templates/manager/shift_schedule.html:364
+#: app/templates/manager/shift_schedule.html:532
+#: app/templates/manager/shift_schedule.html:695
 msgid "Batal"
 msgstr "Cancel"
 
+#: app/templates/employee/leave.html:466 app/templates/manager/leaves.html:653
 msgid "Kirim Pengajuan"
 msgstr "Submit Request"
 
+#: app/templates/employee/leave.html:484 app/templates/manager/leaves.html:671
 msgid "Batalkan Pengajuan?"
 msgstr "Cancel Request?"
 
+#: app/templates/employee/leave.html:509 app/templates/manager/leaves.html:696
 msgid "? Tindakan ini tidak dapat diurungkan."
 msgstr "? This action cannot be undone."
 
+#: app/templates/employee/leave.html:513 app/templates/manager/leaves.html:700
 msgid "Jangan"
 msgstr "No, keep it"
 
+#: app/templates/employee/leave.html:515 app/templates/manager/leaves.html:702
 msgid "Ya, Batalkan"
 msgstr "Yes, Cancel"
 
+#: app/templates/employee/leave.html:524 app/templates/manager/leaves.html:841
 msgid "(opsional)"
 msgstr "(optional)"
 
+#: app/templates/employee/leave.html:526 app/templates/manager/leaves.html:843
 msgid "Pengajuan berhasil dikirim."
 msgstr "Request submitted successfully."
 
+#: app/templates/employee/leave.html:527
 msgid "Terjadi kesalahan. Silakan coba lagi."
 msgstr "An error occurred. Please try again."
 
+#: app/templates/employee/leave.html:528
 msgid "Permintaan timeout. Periksa koneksi internet."
 msgstr "Request timed out. Check your internet connection."
 
+#: app/templates/employee/leave.html:529
 msgid "Gagal terhubung ke server."
 msgstr "Failed to connect to server."
 
+#: app/templates/employee/leave.html:531
 msgid "Gagal membatalkan pengajuan."
 msgstr "Failed to cancel request."
 
+#: app/templates/employee/leave.html:533 app/templates/manager/leaves.html:855
 msgid "izin"
 msgstr "leave"
 
-# ── manager/corrections.html ─────────────────────────────────
-msgid "Koreksi Absensi"
-msgstr "Attendance Correction"
-
-msgid "Manajemen"
-msgstr "Management"
-
-msgid "Koreksi Baru"
-msgstr "New Correction"
-
-msgid "Cari nama karyawan…"
-msgstr "Search employee name…"
-
-msgid "Semua Status"
-msgstr "All Statuses"
-
-msgid "Tidak Hadir"
-msgstr "Absent"
-
-msgid "Riwayat Koreksi"
-msgstr "Correction History"
-
-msgid "entri"
-msgstr "entries"
-
-msgid "Sebelum"
-msgstr "Before"
-
-msgid "Sesudah"
-msgstr "After"
-
-msgid "Oleh"
-msgstr "By"
-
-msgid "Detail"
-msgstr "Detail"
-
-msgid "Absen"
-msgstr "Absent"
-
-msgid "Lihat detail"
-msgstr "View detail"
-
-msgid "Belum ada riwayat koreksi."
-msgstr "No correction history yet."
-
-msgid "Tidak ada hasil yang cocok."
-msgstr "No matching results."
-
-msgid "Pilih karyawan"
-msgstr "Select employee"
-
-msgid "Tanggal Absensi"
-msgstr "Attendance Date"
-
-msgid "Cari Data Absensi"
-msgstr "Look Up Attendance"
-
-msgid "Data saat ini"
-msgstr "Current data"
-
-msgid "Check-in Baru"
-msgstr "New Check-in"
-
-msgid "Kosongkan jika tidak diubah"
-msgstr "Leave blank if unchanged"
-
-msgid "Check-out Baru"
-msgstr "New Check-out"
-
-msgid "Status Baru"
-msgstr "New Status"
-
-msgid "otomatis"
-msgstr "auto"
-
-msgid "Tidak diubah"
-msgstr "Unchanged"
-
-msgid "Alasan Koreksi"
-msgstr "Correction Reason"
-
-msgid "Jelaskan alasan koreksi ini…"
-msgstr "Explain the reason for this correction…"
-
-msgid ""
-"Karyawan ini tidak memiliki data absensi pada tanggal\n"
-"            tersebut. Isi formulir di bawah untuk membuat catatan kehadiran\n"
-"            manual."
-msgstr ""
-"This employee has no attendance record for that date.\n"
-"            Fill in the form below to create a manual attendance entry."
-
-msgid "Kosongkan jika belum check-out"
-msgstr "Leave blank if not checked out"
-
-msgid "Alasan / Keterangan"
-msgstr "Reason / Notes"
-
-msgid "Contoh: karyawan lupa check-in, telah hadir secara fisik…"
-msgstr "Example: employee forgot to clock in but was physically present…"
-
-msgid "Terjadi kesalahan."
-msgstr "An error occurred."
-
-msgid "Simpan Koreksi"
-msgstr "Save Correction"
-
-msgid "Buat Absensi Manual"
-msgstr "Create Manual Attendance"
-
-msgid "Detail Koreksi"
-msgstr "Correction Detail"
-
-msgid "Dikoreksi oleh"
-msgstr "Corrected by"
-
-msgid "Waktu koreksi"
-msgstr "Correction time"
-
-msgid "Gagal mengambil data. Periksa koneksi Anda."
-msgstr "Failed to fetch data. Check your connection."
-
-msgid "Gagal mengirim. Periksa koneksi Anda."
-msgstr "Failed to submit. Check your connection."
-
-#, python-brace-format
-msgid "Jam kerja kantor: {start} — toleransi telat {tol} menit"
-msgstr "Office hours: {start} — late tolerance {tol} minutes"
-
-msgid "Status dihitung otomatis"
-msgstr "Status calculated automatically"
-
-#, python-brace-format
-msgid "(terlambat dari jam {start} + {tol}m toleransi)"
-msgstr "(late after {start} + {tol}m tolerance)"
-
-#, python-brace-format
-msgid "(tepat waktu, masuk sebelum {start} + {tol}m)"
-msgstr "(on time, clocked in before {start} + {tol}m)"
-
-msgid "Karyawan, tanggal, jam check-in, dan alasan wajib diisi."
-msgstr "Employee, date, check-in time, and reason are required."
-
-#, python-brace-format
-msgid "Menampilkan {n} entri"
-msgstr "Showing {n} entries"
-
-# ── manager/dashboard.html ───────────────────────────────────
-msgid "Dashboard Manajer"
-msgstr "Manager Dashboard"
-
-msgid "Absensi saya hari ini"
-msgstr "My attendance today"
-
-msgid "Selesai"
-msgstr "Done"
-
-msgid "Check-out"
-msgstr "Check Out"
-
-msgid "Check-in"
-msgstr "Check In"
-
-msgid "Tim hari ini"
-msgstr "Team today"
-
-msgid "Total karyawan"
-msgstr "Total employees"
-
-msgid "Sudah hadir"
-msgstr "Present"
-
-msgid "Belum absen"
-msgstr "Not clocked in"
-
-msgid "Kehadiran hari ini"
-msgstr "Today's attendance"
-
-msgid "Belum"
-msgstr "Pending"
-
-msgid "Belum ada data hari ini"
-msgstr "No data yet today"
-
-msgid "Menunggu persetujuan"
-msgstr "Awaiting approval"
-
-msgid "Setuju"
-msgstr "Approve"
-
-msgid "Tolak"
-msgstr "Reject"
-
-msgid "Setujui pengajuan ini?"
-msgstr "Approve this request?"
-
-msgid "Tolak pengajuan ini?"
-msgstr "Reject this request?"
-
-# ── manager/employees.html ───────────────────────────────────
-msgid ""
-"Dashboard\n"
-"Manajer"
-msgstr ""
-"Manager\n"
-"Dashboard"
-
-msgid "Data Karyawan"
-msgstr "Employee Data"
-
-msgid "Cari nama, email, departemen..."
-msgstr "Search name, email, department..."
-
-msgid "Hapus pencarian"
-msgstr "Clear search"
-
-msgid "Tambah Karyawan"
-msgstr "Add Employee"
-
-msgid "karyawan"
-msgstr "employees"
-
-msgid "ditemukan"
-msgstr "found"
-
-msgid "Departemen"
-msgstr "Department"
-
-msgid "Email"
-msgstr "Email"
-
-msgid "Telepon"
-msgstr "Phone"
-
-msgid "Aksi"
-msgstr "Actions"
-
-msgid "Aktif"
-msgstr "Active"
-
-msgid "Nonaktif"
-msgstr "Inactive"
-
-msgid "Edit data"
-msgstr "Edit data"
-
-msgid "Edit"
-msgstr "Edit"
-
-msgid "Reset password"
-msgstr "Reset password"
-
-msgid "Reset"
-msgstr "Reset"
-
-msgid "Nonaktifkan"
-msgstr "Deactivate"
-
-msgid "Tidak ada karyawan yang cocok dengan"
-msgstr "No employees matching"
-
-msgid "Lihat semua karyawan"
-msgstr "View all employees"
-
-msgid "Belum ada karyawan. Tambah karyawan pertama."
-msgstr "No employees yet. Add the first employee."
-
-msgid "Nama Lengkap"
-msgstr "Full Name"
-
-msgid "Contoh: Budi Santoso"
-msgstr "Example: John Smith"
-
-msgid "Min. 6 karakter"
-msgstr "Min. 6 characters"
-
-msgid "Contoh: Operations"
-msgstr "Example: Operations"
-
-msgid "Nomor Telepon"
-msgstr "Phone Number"
-
-msgid "Kantor Utama"
-msgstr "Primary Office"
-
-msgid "Pilih kantor"
-msgstr "Select office"
-
-msgid "Simpan"
-msgstr "Save"
-
-msgid "Edit Karyawan"
-msgstr "Edit Employee"
-
-msgid "Status Akun"
-msgstr "Account Status"
-
-msgid "Simpan Perubahan"
+#: app/templates/manager/company_calendar.html:1
+#: app/templates/manager/company_calendar.html:9
+#, fuzzy
+msgid "Kalender Perusahaan"
 msgstr "Save Changes"
 
-msgid "Reset Password"
-msgstr "Reset Password"
+#: app/templates/manager/company_calendar.html:11
+msgid "Hari libur nasional, cuti bersama, libur mingguan & libur perusahaan"
+msgstr "National holidays, joint leave, weekly days off & company holidays"
 
-msgid "Reset password untuk"
-msgstr "Reset password for"
+#: app/templates/manager/company_calendar.html:16
+#: app/templates/manager/company_calendar.html:223
+#: app/templates/manager/company_calendar.html:487
+#, fuzzy
+msgid "Libur Nasional"
+msgstr "Weekly Day Off"
 
-msgid "Password Baru"
-msgstr "New Password"
+#: app/templates/manager/company_calendar.html:17
+#: app/templates/manager/company_calendar.html:230
+#: app/templates/manager/company_calendar.html:488
+msgid "Cuti Bersama"
+msgstr "Joint Leave"
 
-msgid "Nonaktifkan Karyawan"
-msgstr "Deactivate Employee"
+#: app/templates/manager/company_calendar.html:19
+#: app/templates/manager/company_calendar.html:213
+#: app/templates/manager/company_calendar.html:490
+#, fuzzy
+msgid "Libur Perusahaan"
+msgstr "Save Changes"
 
-msgid "Yakin ingin menonaktifkan"
-msgstr "Are you sure you want to deactivate"
+#: app/templates/manager/company_calendar.html:39
+#, fuzzy
+msgid "Tambah Libur"
+msgstr "Add"
 
-msgid "Data absensi tidak akan dihapus."
-msgstr "Attendance data will not be deleted."
-
-msgid "Nama, email, password, dan kantor wajib diisi."
-msgstr "Name, email, password, and office are required."
-
-msgid "Nama tidak boleh kosong."
-msgstr "Name cannot be empty."
-
-msgid "Gagal menyimpan."
-msgstr "Failed to save."
-
-msgid "Koneksi bermasalah."
-msgstr "Connection error."
-
-# ── manager/leaves.html ──────────────────────────────────────
-msgid "Izin Saya"
-msgstr "My Leave"
-
-msgid "Pengajuan izin Anda akan berstatus"
-msgstr "Your leave request will have status"
-
-msgid "dan harus disetujui oleh"
-msgstr "and must be approved by"
-
-msgid "manajer lain"
-msgstr "another manager"
-
+#: app/templates/manager/company_calendar.html:62
 msgid ""
-"Anda tidak dapat\n"
-"      menyetujui izin milik sendiri."
-msgstr ""
-"You cannot\n"
-"      approve your own leave request."
+"Hari libur perusahaan yang ditambahkan akan otomatis menandai\n"
+"      absensi karyawan terdampak sebagai"
+msgstr "Company holidays added will automatically mark\n      the attendance of affected employees as"
 
-msgid "Butuh persetujuan manajer lain"
-msgstr "Requires another manager's approval"
-
-msgid "Riwayat Pengajuan Saya"
-msgstr "My Request History"
-
-msgid "Catatan Reviewer"
-msgstr "Reviewer Notes"
-
+#: app/templates/manager/company_calendar.html:64
 msgid ""
-"Izin tambahan membutuhkan persetujuan manajer lain sebelum\n"
-"          berlaku."
-msgstr ""
-"Extra leave requires another manager's approval before\n"
-"          taking effect."
+"Edit & hapus hanya dapat\n"
+"      dilakukan paling lambat pada hari yang bersangkutan."
+msgstr "Edits & deletions can only be\n      made up to and including the date itself."
 
-msgid "Setujui Pengajuan"
-msgstr "Approve Request"
+#: app/templates/manager/company_calendar.html:136
+#: app/templates/manager/company_calendar.html:476
+#: app/templates/manager/reports.html:22
+msgid "Min"
+msgstr "Sun"
 
-msgid "Setujui izin"
-msgstr "Approve leave"
+# ── Hari singkat ─────────────────────────────────────────────
+#: app/templates/manager/company_calendar.html:137
+#: app/templates/manager/company_calendar.html:476
+#: app/templates/manager/reports.html:22
+msgid "Sen"
+msgstr "Mon"
 
-msgid "Catatan"
-msgstr "Notes"
+#: app/templates/manager/company_calendar.html:138
+#: app/templates/manager/company_calendar.html:476
+#: app/templates/manager/reports.html:22
+msgid "Sel"
+msgstr "Tue"
 
-msgid "opsional"
-msgstr "optional"
+#: app/templates/manager/company_calendar.html:139
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Rab"
+msgstr "Wed"
 
-msgid "Catatan untuk pengaju..."
-msgstr "Notes for applicant..."
+#: app/templates/manager/company_calendar.html:140
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Kam"
+msgstr "Thu"
 
-msgid "Ya, Setujui"
-msgstr "Yes, Approve"
+#: app/templates/manager/company_calendar.html:141
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Jum"
+msgstr "Fri"
 
-msgid "Tolak Pengajuan"
-msgstr "Reject Request"
+#: app/templates/manager/company_calendar.html:142
+#: app/templates/manager/company_calendar.html:477
+#: app/templates/manager/reports.html:22
+msgid "Sab"
+msgstr "Sat"
 
-msgid "Tolak izin"
-msgstr "Reject leave"
+#: app/templates/manager/company_calendar.html:151
+#, fuzzy
+msgid "Libur Mendatang"
+msgstr "Weekly Day Off"
 
-msgid "Alasan Penolakan"
-msgstr "Rejection Reason"
+#: app/templates/manager/company_calendar.html:180
+#, fuzzy
+msgid "Tambah Hari Libur"
+msgstr "Shift day off"
 
-msgid "Wajib diisi..."
-msgstr "Required..."
+#: app/templates/manager/company_calendar.html:206
+#, fuzzy
+msgid "Jenis Hari Libur"
+msgstr "Shift day off"
 
-msgid "Ya, Tolak"
-msgstr "Yes, Reject"
+#: app/templates/manager/company_calendar.html:216
+msgid "Khusus perusahaan ini"
+msgstr "This company only"
 
-msgid "Permintaan timeout."
-msgstr "Request timed out."
+#: app/templates/manager/company_calendar.html:224
+#, fuzzy
+msgid "Hari libur negara"
+msgstr "Shift your day off to another day"
 
-msgid "Gagal terhubung."
-msgstr "Connection failed."
+#: app/templates/manager/company_calendar.html:232
+msgid "Ditetapkan pemerintah"
+msgstr "Government-designated"
 
-msgid "Gagal membatalkan."
-msgstr "Failed to cancel."
+#: app/templates/manager/company_calendar.html:240
+#, fuzzy
+msgid "Sabtu, Minggu, dll"
+msgstr "Last Week"
 
-msgid "Pengajuan disetujui."
-msgstr "Request approved."
+#: app/templates/manager/company_calendar.html:249
+#: app/templates/manager/company_calendar.html:366
+#, fuzzy
+msgid "Nama / Keterangan"
+msgstr "Reason / Notes"
 
-msgid "Gagal menyetujui."
-msgstr "Failed to approve."
+#: app/templates/manager/company_calendar.html:254
+msgid "cth: Hari Kemerdekaan, Idul Fitri, dsb"
+msgstr "e.g. Independence Day, Eid al-Fitr, etc."
 
-msgid "Pengajuan ditolak."
-msgstr "Request rejected."
+#: app/templates/manager/company_calendar.html:257
+#: app/templates/manager/company_calendar.html:370
+#, fuzzy
+msgid "Nama wajib diisi."
+msgstr "Reason is required."
 
-msgid "Gagal menolak."
-msgstr "Failed to reject."
-
-msgid "karyawan ini"
-msgstr "this employee"
-
-# ── manager/offices.html ─────────────────────────────────────
-msgid "Terdaftar"
-msgstr "Registered"
-
-msgid "aktif"
-msgstr "active"
-
-msgid "Jam Kerja"
-msgstr "Work Hours"
-
-msgid "Toleransi"
-msgstr "Tolerance"
-
-msgid "menit"
-msgstr "minutes"
-
-msgid "Radius GPS"
-msgstr "GPS Radius"
-
-msgid "Koordinat"
-msgstr "Coordinates"
-
-msgid "Lihat karyawan"
-msgstr "View employees"
-
-msgid "Buka di Google Maps"
-msgstr "Open in Google Maps"
-
-msgid "Edit kantor"
-msgstr "Edit office"
-
-msgid "Aktifkan"
-msgstr "Activate"
-
-msgid "Tambah Kantor Baru"
-msgstr "Add New Office"
-
-msgid "Tambah Kantor"
-msgstr "Add Office"
-
-msgid "Nama Kantor"
-msgstr "Office Name"
-
-msgid "cth. Kantor Utama Jakarta"
-msgstr "e.g. Main Office Jakarta"
-
-msgid "Alamat"
-msgstr "Address"
-
-msgid "Jl. ... No. ..., Jakarta"
-msgstr "Street Address..."
-
-msgid "Lokasi GPS"
-msgstr "GPS Location"
-
-msgid "Negatif = selatan khatulistiwa"
-msgstr "Negative = south of equator"
-
-msgid "Radius Toleransi GPS (meter)"
-msgstr "GPS Tolerance Radius (meters)"
-
-msgid ""
-"Karyawan dianggap hadir jika dalam radius ini dari titik\n"
-"          kantor"
-msgstr ""
-"Employee is considered present if within this radius\n"
-"          from the office location"
-
-msgid "Jam Masuk"
-msgstr "Start Time"
-
-msgid "Jam Pulang"
-msgstr "End Time"
-
-msgid "Toleransi Keterlambatan (menit)"
-msgstr "Late Tolerance (minutes)"
-
-msgid ""
-"0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +\n"
-"          toleransi ini."
-msgstr ""
-"0 = no tolerance. Employee is late after start time +\n"
-"          this tolerance."
-
-msgid "Memuat…"
-msgstr "Loading…"
-
+#: app/templates/manager/company_calendar.html:267
+#: app/templates/manager/offices.html:380
 msgid "Tambah"
 msgstr "Add"
 
+#: app/templates/manager/company_calendar.html:278
+msgid "Berlaku untuk"
+msgstr "Applies to"
+
+#: app/templates/manager/company_calendar.html:286
+msgid "Kantor Tertentu"
+msgstr "Specific Office"
+
+#: app/templates/manager/company_calendar.html:291
+#: app/templates/manager/employees.html:366
+msgid "Pilih kantor"
+msgstr "Select office"
+
+#: app/templates/manager/company_calendar.html:297
+#, fuzzy
+msgid "Pilih kantor terlebih dahulu."
+msgstr "Please select a leave type first."
+
+#: app/templates/manager/company_calendar.html:305
+#: app/templates/manager/company_calendar.html:375
+#: app/templates/manager/employees.html:829
+#: app/templates/manager/leaves.html:339 app/templates/manager/leaves.html:748
+msgid "Catatan"
+msgstr "Notes"
+
+#: app/templates/manager/company_calendar.html:306
+#: app/templates/manager/company_calendar.html:376
+#: app/templates/manager/leaves.html:749
+#: app/templates/manager/shift_schedule.html:331
+#: app/templates/manager/shift_schedule.html:665
+msgid "opsional"
+msgstr "optional"
+
+#: app/templates/manager/company_calendar.html:311
+msgid "Keterangan tambahan..."
+msgstr "Additional notes..."
+
+#: app/templates/manager/company_calendar.html:320
+#, fuzzy
+msgid "Simpan Libur"
+msgstr "Save"
+
+#: app/templates/manager/company_calendar.html:341
+#, fuzzy
+msgid "Edit Hari Libur"
+msgstr "Shift day off"
+
+#: app/templates/manager/company_calendar.html:384
+#: app/templates/manager/employees.html:473
+#: app/templates/manager/offices.html:336
+#: app/templates/manager/shift_schedule.html:383
+msgid "Simpan"
+msgstr "Save"
+
+#: app/templates/manager/company_calendar.html:405
+#, fuzzy
+msgid "Hapus Hari Libur"
+msgstr "Shift day off"
+
+#: app/templates/manager/company_calendar.html:429
+#: app/templates/manager/company_calendar.html:485
+#: app/templates/manager/corrections.html:98
+#: app/templates/manager/corrections.html:814
+#: app/templates/manager/shift_master.html:194
+msgid "Hapus"
+msgstr "Delete"
+
+#: app/templates/manager/company_calendar.html:429
+msgid "pada"
+msgstr "on"
+
+#: app/templates/manager/company_calendar.html:449
+msgid ""
+"Status absensi karyawan pada tanggal ini akan dikembalikan ke\n"
+"          Tidak Hadir."
+msgstr "Employee attendance status for this date will be reset to\n          Absent."
+
+#: app/templates/manager/company_calendar.html:459
+msgid "Ya, Hapus"
+msgstr "Yes, Delete"
+
+#: app/templates/manager/company_calendar.html:479
+#, fuzzy
+msgid "Hari ini"
+msgstr "Team today"
+
+#: app/templates/manager/company_calendar.html:480
+msgid "Tidak ada libur mendatang dalam 60 hari ke depan."
+msgstr "No upcoming holidays in the next 60 days."
+
+#: app/templates/manager/company_calendar.html:481
+#, fuzzy
+msgid "Tidak ada libur pada bulan ini."
+msgstr "No logs for this period."
+
+#: app/templates/manager/company_calendar.html:482
+msgid "Tidak dapat diedit/dihapus — tanggal sudah lewat."
+msgstr "Cannot edit/delete — this date has already passed."
+
+#: app/templates/manager/company_calendar.html:484
+#: app/templates/manager/offices.html:165
+#: app/templates/manager/shift_master.html:175
+msgid "Edit"
+msgstr "Edit"
+
+#: app/templates/manager/company_calendar.html:493
+#, fuzzy
+msgid "Per Kantor"
+msgstr "Edit Office"
+
+#: app/templates/manager/company_calendar.html:494
+#, fuzzy
+msgid "Libur ditambahkan."
+msgstr "Extra Leave"
+
+#: app/templates/manager/company_calendar.html:495
+#, fuzzy
+msgid "Libur diperbarui."
+msgstr "Employee data updated."
+
+#: app/templates/manager/company_calendar.html:496
+msgid "Libur dihapus."
+msgstr "Holiday deleted."
+
+#: app/templates/manager/company_calendar.html:497
+#: app/templates/manager/leaves.html:844 app/templates/manager/offices.html:386
+msgid "Terjadi kesalahan."
+msgstr "An error occurred."
+
+#: app/templates/manager/company_calendar.html:498
+#: app/templates/manager/leaves.html:846
+msgid "Gagal terhubung."
+msgstr "Connection failed."
+
+#: app/templates/manager/company_calendar.html:499
+#, fuzzy
+msgid "Gagal memperbarui."
+msgstr "Failed to save."
+
+#: app/templates/manager/company_calendar.html:500
+#, fuzzy
+msgid "Gagal menghapus."
+msgstr "Failed to reject."
+
+#: app/templates/manager/company_calendar.html:501
+msgid "Tanggal sudah ditambahkan."
+msgstr "Date already added."
+
+# ── manager/corrections.html ─────────────────────────────────
+#: app/templates/manager/corrections.html:1
+#: app/templates/manager/corrections.html:14
+#: app/templates/manager/corrections.html:527
+msgid "Koreksi Absensi"
+msgstr "Attendance Correction"
+
+#: app/templates/manager/corrections.html:13
+#: app/templates/manager/employees.html:11
+#: app/templates/manager/offices.html:12
+msgid "Manajemen"
+msgstr "Management"
+
+#: app/templates/manager/corrections.html:34
+msgid "Scan Duplikat"
+msgstr "Scan Duplicates"
+
+#: app/templates/manager/corrections.html:49
+msgid "Koreksi Baru"
+msgstr "New Correction"
+
+#: app/templates/manager/corrections.html:60
+#: app/templates/manager/corrections.html:152
+msgid "Riwayat Koreksi"
+msgstr "Correction History"
+
+#: app/templates/manager/corrections.html:63
+#, fuzzy
+msgid "Duplikat"
+msgstr "Select office"
+
+#: app/templates/manager/corrections.html:68
+#, fuzzy
+msgid "Absensi Hilang"
+msgstr "daily_attendance"
+
+#: app/templates/manager/corrections.html:82
+#, fuzzy
+msgid "Cari karyawan…"
+msgstr "Search employees"
+
+#: app/templates/manager/corrections.html:85
+#: app/templates/manager/reports.html:486
+msgid "Semua Status"
+msgstr "All Statuses"
+
+#: app/templates/manager/corrections.html:88
+#: app/templates/manager/corrections.html:654
+#: app/templates/manager/reports.html:13 app/templates/manager/reports.html:489
+#: app/templates/manager/reports.html:657
+msgid "Tidak Hadir"
+msgstr "Absent"
+
+#: app/templates/manager/corrections.html:95
+#, fuzzy
+msgid "Semua Aksi"
+msgstr "All"
+
+#: app/templates/manager/corrections.html:99
+msgid "Bulk Hapus"
+msgstr "Bulk Delete"
+
+#: app/templates/manager/corrections.html:100
+#, fuzzy
+msgid "Merge"
+msgstr "March"
+
+#: app/templates/manager/corrections.html:102
+#, fuzzy
+msgid "Filter Lanjutan"
+msgstr "Filter status"
+
+#: app/templates/manager/corrections.html:106
+#, fuzzy
+msgid "Filter"
+msgstr "Filter status"
+
+#: app/templates/manager/corrections.html:121
+#: app/templates/manager/corrections.html:429
+#, fuzzy
+msgid "Dari"
+msgstr "Day"
+
+#: app/templates/manager/corrections.html:125
+#: app/templates/manager/corrections.html:433
+#, fuzzy
+msgid "Sampai"
+msgstr "Save"
+
+#: app/templates/manager/corrections.html:141
+#: app/templates/manager/reports.html:136
+msgid "Terapkan"
+msgstr "Apply"
+
+#: app/templates/manager/corrections.html:144
+#: app/templates/manager/employees.html:194
+msgid "Reset"
+msgstr "Reset"
+
+#: app/templates/manager/corrections.html:155
+#, fuzzy
+msgid "total"
+msgstr "Reject"
+
+#: app/templates/manager/corrections.html:155
+#: app/templates/manager/corrections.html:304
+msgid "Hal."
+msgstr "Page"
+
+#: app/templates/manager/corrections.html:157
+#: app/templates/manager/corrections.html:305
+msgid "entri"
+msgstr "entries"
+
+#: app/templates/manager/corrections.html:167
+#, fuzzy
+msgid "Perubahan"
+msgstr "Save Changes"
+
+#: app/templates/manager/corrections.html:168
+#, fuzzy
+msgid "Status Saat Ini"
+msgstr "Current data"
+
+#: app/templates/manager/corrections.html:169
+#: app/templates/manager/employees.html:110
+#: app/templates/manager/shift_schedule.html:127
+msgid "Aksi"
+msgstr "Actions"
+
+#: app/templates/manager/corrections.html:170
+msgid "Oleh"
+msgstr "By"
+
+#: app/templates/manager/corrections.html:255
+#: app/templates/manager/employees.html:174
+msgid "Detail"
+msgstr "Detail"
+
+#: app/templates/manager/corrections.html:276
+msgid "Belum ada riwayat koreksi."
+msgstr "No correction history yet."
+
+#: app/templates/manager/corrections.html:289
+#, fuzzy
+msgid "Tidak ada hasil yang sesuai filter."
+msgstr "No matching results."
+
+#: app/templates/manager/corrections.html:300
+#: app/templates/manager/reports.html:532
+msgid "Sebelumnya"
+msgstr "Previous"
+
+#: app/templates/manager/corrections.html:312
+#: app/templates/manager/reports.html:536
+#: app/templates/manager/shift_schedule.html:126
+msgid "Berikutnya"
+msgstr "Next"
+
+#: app/templates/manager/corrections.html:338
+msgid "Refresh"
+msgstr "Refresh"
+
+#: app/templates/manager/corrections.html:368
+#, fuzzy
+msgid "Memuat data duplikat…"
+msgstr "Loading data…"
+
+#: app/templates/manager/corrections.html:385
+#, fuzzy
+msgid "Tidak ada duplikat ditemukan pada rentang tanggal ini."
+msgstr "No data for this period."
+
+#: app/templates/manager/corrections.html:415
+msgid "Hapus yang Dipilih"
+msgstr "Delete Selected"
+
+#: app/templates/manager/corrections.html:451
+#, fuzzy
+msgid "Cek Sekarang"
+msgstr "Check in now"
+
+#: app/templates/manager/corrections.html:463
+#: app/templates/manager/reports.html:515
+msgid "Memuat data…"
+msgstr "Loading data…"
+
+#: app/templates/manager/corrections.html:473
+msgid "Tidak ada absensi yang hilang pada rentang tanggal ini."
+msgstr "No missing attendance found for this date range."
+
+#: app/templates/manager/corrections.html:486
+msgid "Pilih rentang tanggal lalu klik Cek Sekarang"
+msgstr "Select a date range and click Check Now"
+
+#: app/templates/manager/corrections.html:496
+#, fuzzy
+msgid "Buat Semua (Absent)"
+msgstr "Not clocked in"
+
+#: app/templates/manager/corrections.html:505
+#: app/templates/manager/reports.html:666
+#: app/templates/manager/reports.html:685
+msgid "Hari"
+msgstr "Day"
+
+#: app/templates/manager/corrections.html:565
+#, fuzzy
+msgid "Ketik nama karyawan…"
+msgstr "Search employee name…"
+
+#: app/templates/manager/corrections.html:587
+msgid "Tanggal Absensi"
+msgstr "Attendance Date"
+
+#: app/templates/manager/corrections.html:612
+#, fuzzy
+msgid "Lihat Duplikat"
+msgstr "View detail"
+
+#: app/templates/manager/corrections.html:622
+msgid "Check-in Baru"
+msgstr "New Check-in"
+
+#: app/templates/manager/corrections.html:624
+#: app/templates/manager/corrections.html:629
+msgid "Kosongkan jika tidak diubah"
+msgstr "Leave blank if unchanged"
+
+#: app/templates/manager/corrections.html:627
+msgid "Check-out Baru"
+msgstr "New Check-out"
+
+#: app/templates/manager/corrections.html:638
+msgid "Status Baru"
+msgstr "New Status"
+
+#: app/templates/manager/corrections.html:651
+msgid "Tidak diubah"
+msgstr "Unchanged"
+
+#: app/templates/manager/corrections.html:665
+msgid "Alasan Koreksi"
+msgstr "Correction Reason"
+
+#: app/templates/manager/corrections.html:671
+msgid "Contoh: Lupa checkout, koreksi jam masuk…"
+msgstr "Example: Forgot to check out, clock-in time correction…"
+
+#: app/templates/manager/corrections.html:681
+msgid "Hapus Log Ini"
+msgstr "Delete This Log"
+
+#: app/templates/manager/corrections.html:707
+msgid "Cari Data Absensi"
+msgstr "Look Up Attendance"
+
+#: app/templates/manager/corrections.html:711
+msgid "Simpan Koreksi"
+msgstr "Save Correction"
+
+#: app/templates/manager/corrections.html:721
+#, fuzzy
+msgid "Detail Log Absensi"
+msgstr "attendance_log"
+
+#: app/templates/manager/corrections.html:728
+#: app/templates/manager/dashboard.html:692
+#: app/templates/manager/offices.html:370
+#: app/templates/manager/offices.html:396
+msgid "Memuat…"
+msgstr "Loading…"
+
+#: app/templates/manager/corrections.html:744
+msgid "Merge Duplikat"
+msgstr "Merge Duplicates"
+
+#: app/templates/manager/corrections.html:751
+msgid ""
+"Pilih log yang akan dipertahankan. Log lainnya akan di-hapus (soft-"
+"delete) dan dicatat di audit trail."
+msgstr "Select the log to keep. The others will be soft-deleted and recorded in the audit trail."
+
+#: app/templates/manager/corrections.html:756
+#, fuzzy
+msgid "Alasan Merge"
+msgstr "Correction Reason"
+
+#: app/templates/manager/corrections.html:762
+msgid "Contoh: Duplikat dari scheduler vs GPS check-in…"
+msgstr "Example: Duplicate from scheduler vs GPS check-in…"
+
+#: app/templates/manager/corrections.html:773
+msgid "Konfirmasi Merge"
+msgstr "Confirm Merge"
+
+#: app/templates/manager/corrections.html:783
+msgid "Konfirmasi Hapus"
+msgstr "Confirm Delete"
+
+#: app/templates/manager/corrections.html:799
+msgid "Masukkan alasan…"
+msgstr "Enter reason…"
+
+# ── manager/dashboard.html ───────────────────────────────────
+#: app/templates/manager/dashboard.html:1
+#: app/templates/manager/dashboard.html:15
+msgid "Dashboard Manajer"
+msgstr "Manager Dashboard"
+
+#: app/templates/manager/dashboard.html:45
+#: app/templates/manager/dashboard.html:690
+#, fuzzy
+msgid "Notifikasi"
+msgstr "deactivate"
+
+#: app/templates/manager/dashboard.html:49
+#: app/templates/manager/dashboard.html:691
+msgid "Tandai semua dibaca"
+msgstr "Mark all as read"
+
+#: app/templates/manager/dashboard.html:127
+msgid "Absensi saya hari ini"
+msgstr "My attendance today"
+
+#: app/templates/manager/dashboard.html:189
+msgid "Alpha – Absensi Ditutup"
+msgstr "Absent – Attendance Closed"
+
+#: app/templates/manager/dashboard.html:203
+msgid "Selesai"
+msgstr "Done"
+
+#: app/templates/manager/dashboard.html:224
+msgid "Check-out"
+msgstr "Check Out"
+
+#: app/templates/manager/dashboard.html:245
+msgid "Check-in"
+msgstr "Check In"
+
+#: app/templates/manager/dashboard.html:254
+msgid "Tim hari ini"
+msgstr "Team today"
+
+#: app/templates/manager/dashboard.html:258
+msgid "Total karyawan"
+msgstr "Total employees"
+
+#: app/templates/manager/dashboard.html:278
+#: app/templates/manager/dashboard.html:424
+#: app/templates/manager/dashboard.html:491
+#: app/templates/manager/dashboard.html:576
+#: app/templates/manager/reports.html:592
+#, fuzzy
+msgid "Alpha"
+msgstr "Absent"
+
+#: app/templates/manager/dashboard.html:282
+msgid "Belum absen"
+msgstr "Not clocked in"
+
+#: app/templates/manager/dashboard.html:290
+msgid ""
+"Catatan: sebagian karyawan mungkin tercatat di lebih dari satu shift\n"
+"    atau berstatus libur (day off)."
+msgstr "Note: some employees may appear in more than one shift\n    or have a day-off status."
+
+#: app/templates/manager/dashboard.html:291
+msgid "Total terverifikasi"
+msgstr "Total verified"
+
+#: app/templates/manager/dashboard.html:297
+#, fuzzy
+msgid "Ringkasan per shift"
+msgstr "SUMMARY"
+
+#: app/templates/manager/dashboard.html:403
+#, fuzzy
+msgid "orang"
+msgstr "Reports"
+
+#: app/templates/manager/dashboard.html:415
+#, fuzzy
+msgid "terlambat"
+msgstr "Late"
+
+#: app/templates/manager/dashboard.html:443
+#: app/templates/manager/dashboard.html:497
+#: app/templates/manager/dashboard.html:591
+msgid "Belum"
+msgstr "Pending"
+
+#: app/templates/manager/dashboard.html:454
+msgid "Kehadiran hari ini"
+msgstr "Today's attendance"
+
+#: app/templates/manager/dashboard.html:511
+#: app/templates/manager/reports.html:500
+#, fuzzy
+msgid "Semua Shift"
+msgstr "All Statuses"
+
+#: app/templates/manager/dashboard.html:533
+#: app/templates/manager/shift_schedule.html:303
+#, fuzzy
+msgid "Shift"
+msgstr "Sick"
+
+#: app/templates/manager/dashboard.html:602
+msgid "Belum ada data hari ini"
+msgstr "No data yet today"
+
+#: app/templates/manager/dashboard.html:616
+msgid "Menunggu persetujuan"
+msgstr "Awaiting approval"
+
+#: app/templates/manager/dashboard.html:633
+msgid "Setuju"
+msgstr "Approve"
+
+#: app/templates/manager/dashboard.html:639
+#: app/templates/manager/leaves.html:424
+msgid "Tolak"
+msgstr "Reject"
+
+#: app/templates/manager/dashboard.html:682
+msgid "Absensi sudah ditutup (lewat jam cutoff shift Anda)."
+msgstr "Attendance is closed (past your shift's cutoff time)."
+
+#: app/templates/manager/dashboard.html:683
+msgid "Setujui pengajuan ini?"
+msgstr "Approve this request?"
+
+#: app/templates/manager/dashboard.html:684
+msgid "Tolak pengajuan ini?"
+msgstr "Reject this request?"
+
+#: app/templates/manager/dashboard.html:685
+#, fuzzy
+msgid "Terjadi kesalahan. Coba lagi."
+msgstr "An error occurred. Please try again."
+
+#: app/templates/manager/dashboard.html:686
+#, python-brace-format
+msgid "Check-out tersedia mulai pukul {time} WIB."
+msgstr "Check-out available from {time}."
+
+#: app/templates/manager/dashboard.html:687
+#, python-brace-format
+msgid "Check-in dibuka pukul {time} WIB"
+msgstr "Check-in opens at {time}"
+
+#: app/templates/manager/dashboard.html:688
+#, python-brace-format
+msgid "Absensi sudah ditutup (cutoff: {cutoff})"
+msgstr "Attendance closed (cutoff: {cutoff})"
+
+#: app/templates/manager/dashboard.html:693
+#, fuzzy
+msgid "Tidak ada notifikasi"
+msgstr "No data"
+
+#: app/templates/manager/dashboard.html:694
+#, fuzzy
+msgid "Gagal memuat notifikasi"
+msgstr "Failed to load data."
+
+# ── manager/employees.html ───────────────────────────────────
+#: app/templates/manager/employees.html:1
+msgid ""
+"Dashboard\n"
+"Manajer"
+msgstr "Manager\nDashboard"
+"Manager\n"
+"Dashboard"
+
+#: app/templates/manager/employees.html:12
+msgid "Data Karyawan"
+msgstr "Employee Data"
+
+#: app/templates/manager/employees.html:47
+msgid "Cari nama, email, departemen..."
+msgstr "Search name, email, department..."
+
+#: app/templates/manager/employees.html:55
+msgid "Hapus pencarian"
+msgstr "Clear search"
+
+#: app/templates/manager/employees.html:88
+#: app/templates/manager/employees.html:273
+msgid "Tambah Karyawan"
+msgstr "Add Employee"
+
+#: app/templates/manager/employees.html:96
+#: app/templates/manager/offices.html:125 app/templates/manager/reports.html:33
+#: app/templates/manager/shift_schedule.html:638
+msgid "karyawan"
+msgstr "employees"
+
+#: app/templates/manager/employees.html:96
+msgid "ditemukan"
+msgstr "found"
+
+#: app/templates/manager/employees.html:105
+#: app/templates/manager/employees.html:342
+#: app/templates/manager/employees.html:654
+#: app/templates/manager/reports.html:683
+msgid "Departemen"
+msgstr "Department"
+
+#: app/templates/manager/employees.html:107
+msgid "Telepon"
+msgstr "Phone"
+
+#: app/templates/manager/employees.html:108
+#: app/templates/manager/employees.html:392
+#: app/templates/manager/employees.html:570
+msgid "Akun Pico"
+msgstr "Pico Account"
+
+#: app/templates/manager/employees.html:148
+#: app/templates/manager/employees.html:683
+#: app/templates/manager/employees.html:823
+#: app/templates/manager/employees.html:1055
+msgid "Aktif"
+msgstr "Active"
+
+#: app/templates/manager/employees.html:150
+#: app/templates/manager/employees.html:1056
+#: app/templates/manager/offices.html:73
+msgid "Nonaktif"
+msgstr "Inactive"
+
+#: app/templates/manager/employees.html:157
+#, fuzzy
+msgid "Detail & Edit"
+msgstr "Correction Detail"
+
+#: app/templates/manager/employees.html:178
+msgid "Reset password"
+msgstr "Reset password"
+
+#: app/templates/manager/employees.html:198
+#: app/templates/manager/employees.html:1028
+#: app/templates/manager/offices.html:172
+msgid "Nonaktifkan"
+msgstr "Deactivate"
+
+#: app/templates/manager/employees.html:245
+msgid "Tidak ada karyawan yang cocok dengan"
+msgstr "No employees matching"
+
+#: app/templates/manager/employees.html:250
+msgid "Lihat semua karyawan"
+msgstr "View all employees"
+
+#: app/templates/manager/employees.html:253
+msgid "Belum ada karyawan. Tambah karyawan pertama."
+msgstr "No employees yet. Add the first employee."
+
+#: app/templates/manager/employees.html:284
+msgid "Informasi Akun"
+msgstr "Account Information"
+
+#: app/templates/manager/employees.html:288
+#: app/templates/manager/employees.html:630
+msgid "Nama Lengkap"
+msgstr "Full Name"
+
+#: app/templates/manager/employees.html:294
+msgid "Contoh: Muhamad Fahrurrozi"
+msgstr "Example: John Smith"
+
+#: app/templates/manager/employees.html:315
+#: app/templates/manager/employees.html:931
+msgid "Min. 6 karakter"
+msgstr "Min. 6 characters"
+
+#: app/templates/manager/employees.html:347
+msgid "Contoh: Operations"
+msgstr "Example: Operations"
+
+#: app/templates/manager/employees.html:352
+#: app/templates/manager/employees.html:664
+msgid "Nomor Telepon"
+msgstr "Phone Number"
+
+#: app/templates/manager/employees.html:363
+#: app/templates/manager/employees.html:622
+msgid "Kantor Utama"
+msgstr "Primary Office"
+
+#: app/templates/manager/employees.html:375
+msgid "Shift Awal"
+msgstr "Initial Shift"
+
+#: app/templates/manager/employees.html:376
+#: app/templates/manager/employees.html:393
+#, fuzzy
+msgid "Opsional"
+msgstr "optional"
+
+#: app/templates/manager/employees.html:379
+#, fuzzy
+msgid "Otomatis (Kantor)"
+msgstr "Office Name"
+
+#: app/templates/manager/employees.html:385
+msgid "Jika tidak dipilih, karyawan otomatis masuk shift Kantor."
+msgstr "If left blank, the employee is automatically placed on the Office default shift."
+
+#: app/templates/manager/employees.html:397
+#: app/templates/manager/employees.html:752
+msgid "Username Pico"
+msgstr "Pico Username"
+
+#: app/templates/manager/employees.html:402
+#: app/templates/manager/employees.html:412
+#: app/templates/manager/employees.html:758
+#, fuzzy
+msgid "Contoh: Alfath"
+msgstr "Example: Operations"
+
+# ── routes.py ────────────────────────────────────────────────
+#: app/templates/manager/employees.html:407
+#: app/templates/manager/employees.html:766
+#, fuzzy
+msgid "Nama Panggilan"
+msgstr "Good morning"
+
+#: app/templates/manager/employees.html:417
+#: app/templates/manager/employees.html:776
+#, fuzzy
+msgid "Jenis Kelamin"
+msgstr "Leave Type"
+
+#: app/templates/manager/employees.html:419
+#: app/templates/manager/employees.html:778
+#, fuzzy
+msgid "Pilih"
+msgstr "April"
+
+#: app/templates/manager/employees.html:420
+#: app/templates/manager/employees.html:779
+msgid "Laki-laki"
+msgstr "Male"
+
+#: app/templates/manager/employees.html:421
+#: app/templates/manager/employees.html:780
+msgid "Perempuan"
+msgstr "Female"
+
+#: app/templates/manager/employees.html:422
+#: app/templates/manager/employees.html:781
+msgid "Lainnya"
+msgstr "Other"
+
+#: app/templates/manager/employees.html:426
+#: app/templates/manager/employees.html:785
+msgid "Tinggi Badan (cm)"
+msgstr "Height (cm)"
+
+#: app/templates/manager/employees.html:438
+#: app/templates/manager/employees.html:797
+msgid "Panjang Lengan (cm)"
+msgstr "Arm Length (cm)"
+
+#: app/templates/manager/employees.html:450
+#: app/templates/manager/employees.html:809
+msgid "Panjang Kaki (cm)"
+msgstr "Leg Length (cm)"
+
+#: app/templates/manager/employees.html:549
+msgid "Akun"
+msgstr "Account"
+
+#: app/templates/manager/employees.html:590
+#, fuzzy
+msgid "Rekening"
+msgstr "Monday"
+
+#: app/templates/manager/employees.html:612
+msgid "Login Terakhir"
+msgstr "Last Login"
+
+# ── manager/offices.html ─────────────────────────────────────
+#: app/templates/manager/employees.html:617
+#: app/templates/manager/offices.html:16
+msgid "Terdaftar"
+msgstr "Registered"
+
+#: app/templates/manager/employees.html:644
+#, fuzzy
+msgid "Kode Karyawan"
+msgstr "Edit Employee"
+
+#: app/templates/manager/employees.html:675
+msgid "Status Akun"
+msgstr "Account Status"
+
+#: app/templates/manager/employees.html:695
+#: app/templates/manager/employees.html:846
+#: app/templates/manager/employees.html:1068
+#: app/templates/manager/offices.html:382
+msgid "Simpan Perubahan"
+msgstr "Save Changes"
+
+#: app/templates/manager/employees.html:736
+msgid ""
+"Karyawan ini belum memiliki akun Pico. Isi username di bawah untuk\n"
+"        membuat akun baru."
+msgstr "This employee does not have a Pico account yet. Enter a username below\n        to create a new account."
+
+#: app/templates/manager/employees.html:746
+#, fuzzy
+msgid "Headset Aktif"
+msgstr "On Time"
+
+#: app/templates/manager/employees.html:762
+msgid "Pastikan username sesuai dengan akun platform Pico."
+msgstr "Make sure the username matches the Pico platform account."
+
+#: app/templates/manager/employees.html:821
+#, fuzzy
+msgid "Status Akun Pico"
+msgstr "Account Status"
+
+#: app/templates/manager/employees.html:824
+#, fuzzy
+msgid "Tidak Aktif"
+msgstr "Absent"
+
+# ── I18N reports.js ──────────────────────────────────────────
+#: app/templates/manager/employees.html:825
+#, fuzzy
+msgid "Resign"
+msgstr "Corrections"
+
+#: app/templates/manager/employees.html:884
+#, fuzzy
+msgid "Belum ada rekening terdaftar."
+msgstr "Email is already registered."
+
+#: app/templates/manager/employees.html:887
+msgid ""
+"Rekening ditambahkan dan dikelola sendiri oleh karyawan melalui\n"
+"        halaman profil mereka. Manajer hanya dapat memverifikasi rekening."
+msgstr "Bank accounts are added and managed by employees via their profile page.\n        Managers can only verify accounts."
+
+#: app/templates/manager/employees.html:907
+#: app/templates/manager/employees.html:968
+msgid "Reset Password"
+msgstr "Reset Password"
+
+#: app/templates/manager/employees.html:920
+msgid "Reset password untuk"
+msgstr "Reset password for"
+
+#: app/templates/manager/employees.html:924
+msgid "Password Baru"
+msgstr "New Password"
+
+#: app/templates/manager/employees.html:1002
+msgid "Nonaktifkan Karyawan"
+msgstr "Deactivate Employee"
+
+#: app/templates/manager/employees.html:1015
+msgid "Yakin ingin menonaktifkan"
+msgstr "Are you sure you want to deactivate"
+
+#: app/templates/manager/employees.html:1016
+msgid "Data absensi tidak akan dihapus."
+msgstr "Attendance data will not be deleted."
+
+#: app/templates/manager/employees.html:1057
+msgid "Nama, email, password, dan kantor wajib diisi."
+msgstr "Name, email, password, and office are required."
+
+#: app/templates/manager/employees.html:1059
+msgid "Nama tidak boleh kosong."
+msgstr "Name cannot be empty."
+
+#: app/templates/manager/employees.html:1061
+msgid "Gagal menyimpan."
+msgstr "Failed to save."
+
+#: app/templates/manager/employees.html:1062
+msgid "Koneksi bermasalah."
+msgstr "Connection error."
+
+#: app/templates/manager/employees.html:1064
+#, fuzzy
+msgid "Perubahan berhasil disimpan."
+msgstr "Request submitted successfully."
+
+#: app/templates/manager/employees.html:1066
+#, fuzzy
+msgid "Utama"
+msgstr "Add"
+
+#: app/templates/manager/employees.html:1067
+msgid "Terverifikasi"
+msgstr "Verified"
+
+#: app/templates/manager/employees.html:1069
+msgid "Buat Akun Pico"
+msgstr "Create Pico Account"
+
+# ── manager/leaves.html ──────────────────────────────────────
+#: app/templates/manager/leaves.html:12
+msgid "Izin Saya"
+msgstr "My Leave"
+
+#: app/templates/manager/leaves.html:52
+msgid "Pengajuan izin Anda akan berstatus"
+msgstr "Your leave request will have status"
+
+#: app/templates/manager/leaves.html:53
+msgid "dan harus disetujui oleh"
+msgstr "and must be approved by"
+
+#: app/templates/manager/leaves.html:54
+msgid "manajer lain"
+msgstr "another manager"
+
+#: app/templates/manager/leaves.html:54
+msgid ""
+"Anda tidak dapat\n"
+"      menyetujui izin milik sendiri."
+msgstr "You cannot\n      approve your own leave request."
+"You cannot\n"
+"      approve your own leave request."
+
+#: app/templates/manager/leaves.html:101
+msgid "Butuh persetujuan manajer lain"
+msgstr "Requires another manager's approval"
+
+#: app/templates/manager/leaves.html:130
+msgid "Riwayat Pengajuan Saya"
+msgstr "My Request History"
+
+#: app/templates/manager/leaves.html:177
+msgid "Catatan Reviewer"
+msgstr "Reviewer Notes"
+
+# ── employee/leave.html ──────────────────────────────────────
+#: app/templates/manager/leaves.html:275
+#, fuzzy
+msgid "Pengajuan Izin Tim"
+msgstr "Leave Request"
+
+#: app/templates/manager/leaves.html:277
+#, fuzzy
+msgid "Tinjau dan setujui pengajuan izin karyawan"
+msgstr "You cannot approve your own leave request."
+
+#: app/templates/manager/leaves.html:288 app/templates/manager/reports.html:484
+msgid "Filter status"
+msgstr "Filter status"
+
+#: app/templates/manager/leaves.html:414
+#, fuzzy
+msgid "Setujui pengajuan"
+msgstr "Approve Request"
+
+#: app/templates/manager/leaves.html:416
+#, fuzzy
+msgid "Setujui"
+msgstr "Approve"
+
+#: app/templates/manager/leaves.html:422
+#, fuzzy
+msgid "Tolak pengajuan"
+msgstr "Reject Request"
+
+#: app/templates/manager/leaves.html:437
+#, fuzzy
+msgid "Belum ada pengajuan izin dari karyawan"
+msgstr "No requests yet"
+
+#: app/templates/manager/leaves.html:643
+msgid ""
+"Izin tambahan membutuhkan persetujuan manajer lain sebelum\n"
+"          berlaku."
+msgstr "Extra leave requires another manager's approval before\n          taking effect."
+"Extra leave requires another manager's approval before\n"
+"          taking effect."
+
+#: app/templates/manager/leaves.html:720
+msgid "Setujui Pengajuan"
+msgstr "Approve Request"
+
+#: app/templates/manager/leaves.html:744
+msgid "Setujui izin"
+msgstr "Approve leave"
+
+#: app/templates/manager/leaves.html:754
+msgid "Catatan untuk pengaju..."
+msgstr "Notes for applicant..."
+
+#: app/templates/manager/leaves.html:770
+msgid "Ya, Setujui"
+msgstr "Yes, Approve"
+
+#: app/templates/manager/leaves.html:787
+msgid "Tolak Pengajuan"
+msgstr "Reject Request"
+
+#: app/templates/manager/leaves.html:810
+msgid "Tolak izin"
+msgstr "Reject leave"
+
+#: app/templates/manager/leaves.html:814
+msgid "Alasan Penolakan"
+msgstr "Rejection Reason"
+
+#: app/templates/manager/leaves.html:819
+msgid "Wajib diisi..."
+msgstr "Required..."
+
+#: app/templates/manager/leaves.html:831
+msgid "Ya, Tolak"
+msgstr "Yes, Reject"
+
+#: app/templates/manager/leaves.html:845
+msgid "Permintaan timeout."
+msgstr "Request timed out."
+
+#: app/templates/manager/leaves.html:848
+msgid "Gagal membatalkan."
+msgstr "Failed to cancel."
+
+#: app/templates/manager/leaves.html:849
+msgid "Pengajuan disetujui."
+msgstr "Request approved."
+
+#: app/templates/manager/leaves.html:850
+msgid "Gagal menyetujui."
+msgstr "Failed to approve."
+
+#: app/templates/manager/leaves.html:851
+msgid "Pengajuan ditolak."
+msgstr "Request rejected."
+
+#: app/templates/manager/leaves.html:852
+msgid "Gagal menolak."
+msgstr "Failed to reject."
+
+#: app/templates/manager/leaves.html:853
+msgid "karyawan ini"
+msgstr "this employee"
+
+#: app/templates/manager/offices.html:26
+msgid "aktif"
+msgstr "active"
+
+#: app/templates/manager/offices.html:80 app/templates/manager/offices.html:298
+#: app/templates/manager/shift_master.html:106
+msgid "Jam Kerja"
+msgstr "Work Hours"
+
+#: app/templates/manager/offices.html:87
+msgid "Toleransi"
+msgstr "Tolerance"
+
+#: app/templates/manager/offices.html:89
+msgid "menit"
+msgstr "minutes"
+
+#: app/templates/manager/offices.html:94
+msgid "Radius GPS"
+msgstr "GPS Radius"
+
+#: app/templates/manager/offices.html:100
+msgid "Koordinat"
+msgstr "Coordinates"
+
+#: app/templates/manager/offices.html:112
+msgid "Lihat karyawan"
+msgstr "View employees"
+
+#: app/templates/manager/offices.html:132
+msgid "Buka di Google Maps"
+msgstr "Open in Google Maps"
+
+#: app/templates/manager/offices.html:152
+msgid "Edit kantor"
+msgstr "Edit office"
+
+#: app/templates/manager/offices.html:179
+msgid "Aktifkan"
+msgstr "Activate"
+
+#: app/templates/manager/offices.html:198
+msgid "Tambah Kantor Baru"
+msgstr "Add New Office"
+
+#: app/templates/manager/offices.html:217
+#: app/templates/manager/offices.html:379
+msgid "Tambah Kantor"
+msgstr "Add Office"
+
+#: app/templates/manager/offices.html:230
+msgid "Nama Kantor"
+msgstr "Office Name"
+
+#: app/templates/manager/offices.html:236
+msgid "cth. Kantor Utama Jakarta"
+msgstr "e.g. Main Office Jakarta"
+
+#: app/templates/manager/offices.html:241
+msgid "Alamat"
+msgstr "Address"
+
+#: app/templates/manager/offices.html:246
+msgid "Jl. ... No. ..., Jakarta"
+msgstr "Street Address..."
+
+#: app/templates/manager/offices.html:250
+msgid "Lokasi GPS"
+msgstr "GPS Location"
+
+#: app/templates/manager/offices.html:264
+msgid "Negatif = selatan khatulistiwa"
+msgstr "Negative = south of equator"
+
+#: app/templates/manager/offices.html:282
+msgid "Radius Toleransi GPS (meter)"
+msgstr "GPS Tolerance Radius (meters)"
+
+#: app/templates/manager/offices.html:293
+msgid ""
+"Karyawan dianggap hadir jika dalam radius ini dari titik\n"
+"          kantor"
+msgstr "An employee is considered present if within this radius\n          from the office location"
+"Employee is considered present if within this radius\n"
+"          from the office location"
+
+#: app/templates/manager/offices.html:302
+#: app/templates/manager/reports.html:667
+#: app/templates/manager/reports.html:686
+msgid "Jam Masuk"
+msgstr "Start Time"
+
+#: app/templates/manager/offices.html:308
+msgid "Jam Pulang"
+msgstr "End Time"
+
+#: app/templates/manager/offices.html:315
+msgid "Toleransi Keterlambatan (menit)"
+msgstr "Late Tolerance (minutes)"
+
+#: app/templates/manager/offices.html:326
+msgid ""
+"0 = tidak ada toleransi. Karyawan terlambat setelah jam masuk +\n"
+"          toleransi ini."
+msgstr "0 = no tolerance. Employee is late after start time +\n          this tolerance."
+"0 = no tolerance. Employee is late after start time +\n"
+"          this tolerance."
+
+#: app/templates/manager/offices.html:381
 msgid "Edit Kantor"
 msgstr "Edit Office"
 
+#: app/templates/manager/offices.html:383
 msgid "Menyimpan…"
 msgstr "Saving…"
 
+#: app/templates/manager/offices.html:385
 msgid "Koordinat latitude/longitude wajib diisi."
 msgstr "Latitude/longitude coordinates are required."
 
+#: app/templates/manager/offices.html:387
 msgid "Koneksi gagal. Coba lagi."
 msgstr "Connection failed. Try again."
 
+#: app/templates/manager/offices.html:392
 #, python-brace-format
 msgid "Yakin ingin {action} kantor ini?"
 msgstr "Are you sure you want to {action} this office?"
 
+#: app/templates/manager/offices.html:393
 msgid "nonaktifkan"
 msgstr "deactivate"
 
+#: app/templates/manager/offices.html:394
 msgid "aktifkan"
 msgstr "activate"
 
+#: app/templates/manager/offices.html:395
 msgid "Gagal mengubah status kantor."
 msgstr "Failed to change office status."
 
+#: app/templates/manager/offices.html:397
 msgid "Gagal memuat data."
 msgstr "Failed to load data."
 
+#: app/templates/manager/offices.html:398
 msgid "Karyawan — "
 msgstr "Employees — "
 
+#: app/templates/manager/offices.html:399
 msgid "Belum ada karyawan yang di-assign ke kantor ini."
 msgstr "No employees assigned to this office yet."
 
 # ══════════════════════════════════════════════════════════════
 # manager/reports.html + reports.js
-# ══════════════════════════════════════════════════════════════
-
+#: app/templates/manager/reports.html:31
 msgid "Laporan Kehadiran"
 msgstr "Attendance Report"
 
-msgid "Ekspor CSV Ringkasan"
-msgstr "Export Summary CSV"
+#: app/templates/manager/reports.html:55
+msgid "Backup SQL"
+msgstr "SQL Backup"
 
+#: app/templates/manager/reports.html:62
+#: app/templates/manager/shift_schedule.html:125
 msgid "Periode"
 msgstr "Period"
 
-msgid "Minggu Ini"
-msgstr "This Week"
-
-msgid "Minggu Lalu"
-msgstr "Last Week"
-
-msgid "Bulan Ini"
-msgstr "This Month"
-
-msgid "Bulan Lalu"
-msgstr "Last Month"
-
+#: app/templates/manager/reports.html:101
 msgid "Rentang cepat"
 msgstr "Quick ranges"
 
+#: app/templates/manager/reports.html:104
+msgid "Minggu Ini"
+msgstr "This Week"
+
+#: app/templates/manager/reports.html:107
+msgid "Minggu Lalu"
+msgstr "Last Week"
+
+#: app/templates/manager/reports.html:110
+msgid "Bulan Ini"
+msgstr "This Month"
+
+#: app/templates/manager/reports.html:113
+msgid "Bulan Lalu"
+msgstr "Last Month"
+
+#: app/templates/manager/reports.html:126
+#: app/templates/manager/shift_schedule.html:582
 msgid "Semua Kantor"
 msgstr "All Offices"
 
-msgid "Terapkan"
-msgstr "Apply"
-
+#: app/templates/manager/reports.html:170
 msgid "dalam periode ini"
 msgstr "in this period"
 
+#: app/templates/manager/reports.html:171
 msgid "Tingkat Kehadiran"
 msgstr "Attendance Rate"
 
+#: app/templates/manager/reports.html:171
 msgid "hadir + terlambat"
 msgstr "present + late"
 
+#: app/templates/manager/reports.html:172
+#: app/templates/manager/reports.html:588
 msgid "Hadir Tepat Waktu"
 msgstr "On Time"
 
+#: app/templates/manager/reports.html:172
+#: app/templates/manager/reports.html:173
+#: app/templates/manager/reports.html:174
+#: app/templates/manager/reports.html:175
+#: app/templates/manager/reports.html:176
 msgid "total hari-orang"
 msgstr "total person-days"
 
-msgid "Rata-rata Jam"
+#: app/templates/manager/reports.html:173
+#, fuzzy
+msgid ""
+"Tidak\n"
+"  Hadir"
+msgstr "Absent"
+
+#: app/templates/manager/reports.html:174
+#, fuzzy
+msgid ""
+"total\n"
+"  hari-orang"
+msgstr "total person-days"
+
+#: app/templates/manager/reports.html:176
+#, fuzzy
+msgid ""
+"Rata-rata\n"
+"  Jam"
 msgstr "Avg. Hours"
 
+#: app/templates/manager/reports.html:177
 msgid "per hari hadir"
 msgstr "per day present"
 
+#: app/templates/manager/reports.html:196
 msgid "Heatmap Kehadiran"
 msgstr "Attendance Heatmap"
 
+#: app/templates/manager/reports.html:197
 msgid "Pola kehadiran per orang per hari — hover untuk detail"
 msgstr "Attendance pattern per person per day — hover for details"
 
+#: app/templates/manager/reports.html:199
 msgid "Legenda status"
 msgstr "Status legend"
 
+#: app/templates/manager/reports.html:201
+#, fuzzy
+msgid ""
+"Tidak\n"
+"      Hadir"
+msgstr "Absent"
+
+#: app/templates/manager/reports.html:219
 msgid "Heatmap kehadiran"
 msgstr "Attendance heatmap"
 
+#: app/templates/manager/reports.html:282
 msgid "Akhir pekan"
 msgstr "Weekend"
 
+#: app/templates/manager/reports.html:314
 msgid "Absensi Per Karyawan"
 msgstr "Attendance Per Employee"
 
+#: app/templates/manager/reports.html:316
+#: app/templates/manager/reports.html:678
 msgid "Rincian harian: jam masuk, keluar, durasi, sumber data"
 msgstr "Daily detail: check-in, check-out, duration, data source"
 
+#: app/templates/manager/reports.html:323
 msgid "Pilih tampilan"
 msgstr "Select view"
 
+#: app/templates/manager/reports.html:347
 msgid "Log"
 msgstr "Log"
 
+#: app/templates/manager/reports.html:369
 msgid "Harian"
 msgstr "Daily"
 
+#: app/templates/manager/reports.html:393
+#: app/templates/manager/reports.html:579
 msgid "Ekspor CSV"
 msgstr "Export CSV"
 
+#: app/templates/manager/reports.html:428
 msgid "Ekspor Format Log"
 msgstr "Export Log Format"
 
+#: app/templates/manager/reports.html:450
 msgid "Ekspor Format Harian"
 msgstr "Export Daily Format"
 
+#: app/templates/manager/reports.html:475
+#: app/templates/manager/reports.html:567
 msgid "Cari nama atau departemen…"
 msgstr "Search name or department…"
 
+#: app/templates/manager/reports.html:478
+#: app/templates/manager/reports.html:570
 msgid "Cari karyawan"
 msgstr "Search employees"
 
-msgid "Filter status"
+#: app/templates/manager/reports.html:498
+#, fuzzy
+msgid "Filter shift"
 msgstr "Filter status"
 
-msgid "Memuat data…"
-msgstr "Loading data…"
+#: app/templates/manager/reports.html:501
+#, fuzzy
+msgid "Management / Kantor"
+msgstr "Office Name"
 
-msgid "Sebelumnya"
-msgstr "Previous"
+#: app/templates/manager/reports.html:502
+msgid "Shift 1 (Produksi 1)"
+msgstr "Shift 1 (Production 1)"
 
-msgid "Berikutnya"
-msgstr "Next"
+#: app/templates/manager/reports.html:503
+msgid "Shift 2 (Produksi 2)"
+msgstr "Shift 2 (Production 2)"
 
-# ── Hari singkat ─────────────────────────────────────────────
-msgid "Sen"
-msgstr "Mon"
+#: app/templates/manager/reports.html:504
+msgid "Shift 3 (Inventaris 1)"
+msgstr "Shift 3 (Inventory 1)"
 
-msgid "Sel"
-msgstr "Tue"
+#: app/templates/manager/reports.html:505
+msgid "Shift 4 (Inventaris 2)"
+msgstr "Shift 4 (Inventory 2)"
 
-msgid "Rab"
-msgstr "Wed"
+#: app/templates/manager/reports.html:506
+msgid "Shift 5 (Inventaris 3)"
+msgstr "Shift 5 (Inventory 3)"
 
-msgid "Kam"
-msgstr "Thu"
+#: app/templates/manager/reports.html:507
+msgid "Shift 6 (Security)"
+msgstr "Shift 6 (Security)"
 
-msgid "Jum"
-msgstr "Fri"
+#: app/templates/manager/reports.html:555
+#, fuzzy
+msgid "Rekap Kehadiran"
+msgstr "Attendance heatmap"
 
-msgid "Sab"
-msgstr "Sat"
+#: app/templates/manager/reports.html:556
+msgid "Ringkasan total per karyawan untuk periode ini"
+msgstr "Total summary per employee for this period"
 
-msgid "Min"
-msgstr "Sun"
+#: app/templates/manager/reports.html:587
+#: app/templates/manager/reports.html:682
+msgid "Nama"
+msgstr "Name"
 
-# ── I18N reports.js ──────────────────────────────────────────
-msgid "Koreksi"
-msgstr "Correction"
+#: app/templates/manager/reports.html:592
+#, fuzzy
+msgid "Tidak Hadir / Alpha"
+msgstr "Absent"
 
-msgid "Hari"
-msgstr "Day"
+#: app/templates/manager/reports.html:627
+#, fuzzy
+msgid "Total"
+msgstr "Reject"
 
+#: app/templates/manager/reports.html:669
+#: app/templates/manager/reports.html:689
 msgid "Jam Keluar"
 msgstr "Check-Out Time"
 
+#: app/templates/manager/reports.html:671
+#: app/templates/manager/reports.html:691
 msgid "Sumber"
 msgstr "Source"
 
-msgid "Menit Terlambat"
-msgstr "Late Minutes"
-
-msgid "Durasi (menit)"
-msgstr "Duration (minutes)"
-
-msgid "Dikoreksi Oleh"
-msgstr "Corrected By"
-
+#: app/templates/manager/reports.html:672
 msgid "Tidak ada log pada periode ini."
 msgstr "No logs for this period."
 
+#: app/templates/manager/reports.html:673
 msgid "Tidak ada data pada periode ini."
 msgstr "No data for this period."
 
+#: app/templates/manager/reports.html:674
 msgid "Tidak ada karyawan yang cocok dengan filter."
 msgstr "No employees match the filter."
 
+#: app/templates/manager/reports.html:675
 #, python-brace-format
 msgid "{emp} karyawan · {total} log"
 msgstr "{emp} employees · {total} logs"
 
+#: app/templates/manager/reports.html:676
 #, python-brace-format
 msgid "{start}–{end} dari {total} karyawan"
 msgstr "{start}–{end} of {total} employees"
 
+#: app/templates/manager/reports.html:680
 msgid "Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari"
 msgstr "Pivot view: each column is one employee, each row is one day"
 
+#: app/templates/manager/reports.html:687
+msgid "Menit Terlambat"
+msgstr "Late Minutes"
+
+#: app/templates/manager/reports.html:690
+msgid "Durasi (menit)"
+msgstr "Duration (minutes)"
+
+#: app/templates/manager/reports.html:692
+msgid "Dikoreksi Oleh"
+msgstr "Corrected By"
+
+#: app/templates/manager/reports.html:694
 msgid "RINGKASAN"
 msgstr "SUMMARY"
 
+#: app/templates/manager/reports.html:695
 msgid "log_absensi"
 msgstr "attendance_log"
 
+#: app/templates/manager/reports.html:696
 msgid "absensi_harian"
 msgstr "daily_attendance"
 
-msgid "Nama"
-msgstr "Name"
+#: app/templates/manager/shift_master.html:12
+#: app/templates/manager/shift_schedule.html:22
+#, fuzzy
+msgid "Manager"
+msgstr "another manager"
 
-# ══════════════════════════════════════════════════
-# auth/login.html — string yang belum diterjemahkan
-# ══════════════════════════════════════════════════
+#: app/templates/manager/shift_master.html:28
+#, fuzzy
+msgid "Tambah Shift"
+msgstr "Add"
 
-msgid "Masuk — Absensi"
-msgstr "Sign In — Attendance"
+#: app/templates/manager/shift_master.html:50
+msgid "Status Auto-Absent Scheduler"
+msgstr "Auto-Absent Scheduler Status"
 
-msgid "Selamat datang"
-msgstr "Welcome back"
+#: app/templates/manager/shift_master.html:70
+msgid ""
+"Jam scheduler diperbarui otomatis setiap kali konfigurasi shift\n"
+"        disimpan."
+msgstr "The scheduler time updates automatically each time the shift configuration is saved."
 
-msgid "Masuk dengan akun yang diberikan oleh manajer Anda."
-msgstr "Sign in with the account provided by your manager."
+#: app/templates/manager/shift_master.html:114
+#, fuzzy
+msgid "Window Check-in"
+msgstr "Check In"
 
-msgid "Kata Sandi"
-msgstr "Password"
+#: app/templates/manager/shift_master.html:124
+#: app/templates/manager/shift_master.html:262
+#: app/templates/manager/shift_master.html:536
+#, fuzzy
+msgid "Batas Check-in"
+msgstr "Check In"
 
-msgid "nama@perusahaan.com"
-msgstr "name@company.com"
+#: app/templates/manager/shift_master.html:130
+#, fuzzy
+msgid "Window Check-out"
+msgstr "Check Out"
 
-msgid "Ingat saya"
-msgstr "Remember me"
+#: app/templates/manager/shift_master.html:140
+#, fuzzy
+msgid "Toleransi Terlambat"
+msgstr "Late Minutes"
 
-msgid "Lupa kata sandi?"
-msgstr "Forgot password?"
+#: app/templates/manager/shift_master.html:152
+#, python-format
+msgid "Scheduler aktif: %(time)s WIB"
+msgstr "Scheduler active: %(time)s"
 
-msgid "Masuk"
-msgstr "Sign In"
+#: app/templates/manager/shift_master.html:153
+#, python-format
+msgid ""
+"Scheduler: %(sched)s WIB\n"
+"        · DB: %(db)s WIB"
+msgstr "Scheduler: %(sched)s\n        · DB: %(db)s"
 
-msgid "Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda."
-msgstr "Need help? Contact your <strong>IT manager</strong>."
+#: app/templates/manager/shift_master.html:155
+msgid "Scheduler tidak terdeteksi"
+msgstr "Scheduler not detected"
 
-msgid "Sistem Absensi Digital"
-msgstr "Digital Attendance System"
+#: app/templates/manager/shift_master.html:217
+msgid "Belum ada data shift. Klik \"Tambah Shift\" untuk memulai."
+msgstr "No shift data yet. Click \"Add Shift\" to get started."
+
+#: app/templates/manager/shift_master.html:228
+#, fuzzy
+msgid "Edit Shift"
+msgstr "Edit data"
+
+#: app/templates/manager/shift_master.html:236
+#: app/templates/manager/shift_master.html:510
+msgid "Nama Shift"
+msgstr "Shift Name"
+
+#: app/templates/manager/shift_master.html:248
+#: app/templates/manager/shift_master.html:522
+#, fuzzy
+msgid "Jam Mulai"
+msgstr "End Time"
+
+#: app/templates/manager/shift_master.html:255
+#: app/templates/manager/shift_master.html:529
+#, fuzzy
+msgid "Jam Selesai"
+msgstr "Done"
+
+#: app/templates/manager/shift_master.html:268
+#: app/templates/manager/shift_master.html:542
+#, fuzzy
+msgid "Toleransi Terlambat (mnt)"
+msgstr "Late Tolerance (minutes)"
+
+#: app/templates/manager/shift_master.html:285
+#: app/templates/manager/shift_master.html:556
+#, fuzzy
+msgid "Buka Check-in Sebelum (mnt)"
+msgstr "Previous month"
+
+#: app/templates/manager/shift_master.html:287
+msgid "Berapa menit sebelum jam kerja, check-in sudah bisa dilakukan."
+msgstr "How many minutes before the shift start time check-in becomes available."
+
+#: app/templates/manager/shift_master.html:320
+#: app/templates/manager/shift_master.html:571
+#, fuzzy
+msgid "Toleransi Check-out Setelah (mnt)"
+msgstr "Late Tolerance (minutes)"
+
+#: app/templates/manager/shift_master.html:322
+msgid "Berapa menit setelah jam selesai, check-out masih diperbolehkan."
+msgstr "How many minutes after the shift end time check-out is still allowed."
+
+#: app/templates/manager/shift_master.html:351
+#: app/templates/manager/shift_master.html:585
+msgid "Warna Label"
+msgstr "Label Color"
+
+#: app/templates/manager/shift_master.html:399
+#: app/templates/manager/shift_master.html:634
+msgid "Shift melewati tengah malam"
+msgstr "Shift crosses midnight"
+
+#: app/templates/manager/shift_master.html:418
+msgid ""
+"Batas Check-in = jam terakhir karyawan bisa absen; lewat jam\n"
+"          ini sistem mencatat \"Tidak Hadir\". Buka Check-in = seberapa "
+"awal\n"
+"          sistem menerima absensi masuk. Toleransi Check-out = berapa "
+"lama\n"
+"          setelah jam selesai absensi pulang masih bisa dilakukan."
+msgstr "Check-in Deadline = the last time an employee can clock in; past this\n          the system records \"Absent\". Open Check-in = how early\n          the system accepts check-in. Check-out Grace Period = how long\n          after the shift ends check-out is still permitted."
+
+#: app/templates/manager/shift_master.html:441
+msgid ""
+"Mengubah Batas Check-in akan memperbarui jadwal auto-absent\n"
+"          otomatis."
+msgstr "Changing the Check-in Deadline will automatically update the auto-absent schedule."
+
+#: app/templates/manager/shift_master.html:478
+#, fuzzy
+msgid "Simpan & Perbarui Scheduler"
+msgstr "Save Changes"
+
+#: app/templates/manager/shift_master.html:488
+#, fuzzy
+msgid "Tambah Shift Baru"
+msgstr "Add New Office"
+
+#: app/templates/manager/shift_master.html:496
+msgid "Tipe Shift"
+msgstr "Shift Type"
+
+#: app/templates/manager/shift_master.html:653
+msgid ""
+"Shift baru akan diterapkan ke semua kantor aktif secara\n"
+"          otomatis."
+msgstr "New shifts will be applied to all active offices automatically."
+
+#: app/templates/manager/shift_master.html:690
+msgid "Simpan Shift Baru"
+msgstr "Save New Shift"
+
+#: app/templates/manager/shift_schedule.html:23
+msgid "Jadwal Shift"
+msgstr "Shift Schedule"
+
+#: app/templates/manager/shift_schedule.html:44
+msgid "Assign Massal"
+msgstr "Bulk Assign"
+
+#: app/templates/manager/shift_schedule.html:102
+#, fuzzy
+msgid "Daftar Karyawan & Shift"
+msgstr "Employee Data"
+
+#: app/templates/manager/shift_schedule.html:124
+#, fuzzy
+msgid "Shift Aktif"
+msgstr "active"
+
+#: app/templates/manager/shift_schedule.html:176
+#, fuzzy
+msgid "Window check-in"
+msgstr "Check In"
+
+#: app/templates/manager/shift_schedule.html:186
+#, fuzzy
+msgid "Window check-out"
+msgstr "Check Out"
+
+#: app/templates/manager/shift_schedule.html:202
+#, fuzzy
+msgid "sekarang"
+msgstr "Check in now"
+
+#: app/templates/manager/shift_schedule.html:224
+#, fuzzy
+msgid "mulai"
+msgstr "July"
+
+#: app/templates/manager/shift_schedule.html:250
+#, fuzzy
+msgid "Atur Periode"
+msgstr "Period"
+
+#: app/templates/manager/shift_schedule.html:257
+#, fuzzy
+msgid "Belum ada karyawan."
+msgstr "Edit Employee"
+
+#: app/templates/manager/shift_schedule.html:273
+#, fuzzy
+msgid "Atur Periode Shift"
+msgstr "in this period"
+
+#: app/templates/manager/shift_schedule.html:306
+#: app/templates/manager/shift_schedule.html:641
+msgid "Pilih shift..."
+msgstr "Select shift..."
+
+#: app/templates/manager/shift_schedule.html:314
+#: app/templates/manager/shift_schedule.html:648
+msgid "Berlaku Mulai"
+msgstr "Effective From"
+
+#: app/templates/manager/shift_schedule.html:323
+#: app/templates/manager/shift_schedule.html:657
+msgid "Berlaku Sampai"
+msgstr "Effective Until"
+
+#: app/templates/manager/shift_schedule.html:351
+msgid ""
+"Default 2 minggu. Kosongkan \"Berlaku Sampai\" untuk jadwal tanpa\n"
+"          batas."
+msgstr "Default is 2 weeks. Leave \"Effective Until\" blank for an open-ended schedule."
+
+#: app/templates/manager/shift_schedule.html:413
+msgid ""
+"Pertukaran bersifat sementara. Setelah tanggal akhir, karyawan\n"
+"        kembali ke jadwal aslinya."
+msgstr "The swap is temporary. After the end date, employees revert to their original schedules."
+
+#: app/templates/manager/shift_schedule.html:434
+#, fuzzy
+msgid "Tanggal Akhir"
+msgstr "Start Date"
+
+#: app/templates/manager/shift_schedule.html:467
+#, fuzzy
+msgid "Karyawan A"
+msgstr "Employees — "
+
+#: app/templates/manager/shift_schedule.html:474
+#: app/templates/manager/shift_schedule.html:507
+#, fuzzy
+msgid "Ketik nama karyawan..."
+msgstr "Search employee name…"
+
+#: app/templates/manager/shift_schedule.html:500
+#, fuzzy
+msgid "Karyawan B"
+msgstr "Employees — "
+
+#: app/templates/manager/shift_schedule.html:518
+msgid "Preview pertukaran:"
+msgstr "Swap preview:"
+
+#: app/templates/manager/shift_schedule.html:551
+#, fuzzy
+msgid "Tukar Sekarang"
+msgstr "Check in now"
+
+#: app/templates/manager/shift_schedule.html:563
+msgid "Assign Shift Massal"
+msgstr "Bulk Shift Assignment"
+
+#: app/templates/manager/shift_schedule.html:573
+#, fuzzy
+msgid "Cari nama / departemen..."
+msgstr "Search name, email, department..."
+
+#: app/templates/manager/shift_schedule.html:596
+#: app/templates/manager/shift_schedule.html:636
+msgid "Terpilih:"
+msgstr "Selected:"
+
+#: app/templates/manager/shift_schedule.html:600
+#, fuzzy
+msgid "Belum ada karyawan dipilih."
+msgstr "Employee data updated."
+
+#: app/templates/manager/shift_schedule.html:615
+#, fuzzy
+msgid "Pilih semua"
+msgstr "All"
+
+#: app/templates/manager/shift_schedule.html:621
+#, fuzzy
+msgid "Shift Saat Ini"
+msgstr "Current data"
+
+#: app/templates/manager/shift_schedule.html:686
+msgid ""
+"Jadwal yang tumpang-tindih akan dipotong otomatis. Default 2\n"
+"        minggu. Kosongkan \"Berlaku Sampai\" untuk jadwal tanpa batas."
+msgstr "Overlapping schedules will be trimmed automatically. Default is 2 weeks. Leave \"Effective Until\" blank for an open-ended schedule."
+
+#: app/templates/manager/shift_schedule.html:714
+#, fuzzy
+msgid "Simpan Semua"
+msgstr "Save Changes"
+
+#~ msgid "Anda sudah check-out hari ini."
+#~ msgstr "You have already checked out today."
+
+#~ msgid "Anda belum check-in hari ini."
+#~ msgstr "You have not checked in today."
+
+#~ msgid "Check-out berhasil. Durasi kerja %(jam)sj %(menit)sm."
+#~ msgstr "Checked out. Work duration %(jam)sh %(menit)sm."
+
+#~ msgid "Field wajib: %(fields)s"
+#~ msgstr "Required fields: %(fields)s"
+
+#~ msgid "Pengajuan izin berhasil dikirim. Menunggu persetujuan manajer lain."
+#~ msgstr "Leave request submitted. Awaiting approval from another manager."
+
+#~ msgid "Data absensi %(name)s pada %(date)s tidak ditemukan."
+#~ msgstr "Attendance record for %(name)s on %(date)s not found."
+
+#~ msgid "Hadir bulan ini"
+#~ msgstr "Present this month"
+
+#~ msgid "Izin disetujui"
+#~ msgstr "Approved leave"
+
+#~ msgid "Sebelum"
+#~ msgstr "Before"
+
+#~ msgid "Sesudah"
+#~ msgstr "After"
+
+#~ msgid "Absen"
+#~ msgstr "Absent"
+
+#~ msgid "otomatis"
+#~ msgstr "auto"
+
+#~ msgid "Jelaskan alasan koreksi ini…"
+#~ msgstr "Explain the reason for this correction…"
+
+#~ msgid ""
+#~ "Karyawan ini tidak memiliki data absensi pada tanggal\n"
+#~ "            tersebut. Isi formulir di "
+#~ "bawah untuk membuat catatan kehadiran\n"
+#~ "            manual."
+#~ msgstr ""
+#~ "This employee has no attendance record for that date.\n"
+#~ "            Fill in the form below to create a manual attendance entry."
+
+#~ msgid "Kosongkan jika belum check-out"
+#~ msgstr "Leave blank if not checked out"
+
+#~ msgid "Contoh: karyawan lupa check-in, telah hadir secara fisik…"
+#~ msgstr "Example: employee forgot to clock in but was physically present…"
+
+#~ msgid "Buat Absensi Manual"
+#~ msgstr "Create Manual Attendance"
+
+#~ msgid "Dikoreksi oleh"
+#~ msgstr "Corrected by"
+
+#~ msgid "Waktu koreksi"
+#~ msgstr "Correction time"
+
+#~ msgid "Gagal mengambil data. Periksa koneksi Anda."
+#~ msgstr "Failed to fetch data. Check your connection."
+
+#~ msgid "Gagal mengirim. Periksa koneksi Anda."
+#~ msgstr "Failed to submit. Check your connection."
+
+#~ msgid "Jam kerja kantor: {start} — toleransi telat {tol} menit"
+#~ msgstr "Office hours: {start} — late tolerance {tol} minutes"
+
+#~ msgid "Status dihitung otomatis"
+#~ msgstr "Status calculated automatically"
+
+#~ msgid "(terlambat dari jam {start} + {tol}m toleransi)"
+#~ msgstr "(late after {start} + {tol}m tolerance)"
+
+#~ msgid "(tepat waktu, masuk sebelum {start} + {tol}m)"
+#~ msgstr "(on time, clocked in before {start} + {tol}m)"
+
+#~ msgid "Karyawan, tanggal, jam check-in, dan alasan wajib diisi."
+#~ msgstr "Employee, date, check-in time, and reason are required."
+
+#~ msgid "Menampilkan {n} entri"
+#~ msgstr "Showing {n} entries"
+
+#~ msgid "Sudah hadir"
+#~ msgstr "Present"
+
+#~ msgid "Contoh: Budi Santoso"
+#~ msgstr "Example: John Smith"
+
+#~ msgid "Ekspor CSV Ringkasan"
+#~ msgstr "Export Summary CSV"
+
+#~ msgid "Butuh bantuan? Hubungi <strong>manajer IT</strong> Anda."
+#~ msgstr "Need help? Contact your <strong>IT manager</strong>."
 
