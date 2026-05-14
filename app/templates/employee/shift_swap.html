@@ -1,0 +1,698 @@
+{% extends "base.html" %} {% block title %}Tukar Shift{% endblock %} {% block
+head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/shift_schedule.css') }}"
+/>
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/shift_swap.css') }}"
+/>
+{% endblock %} {% block content %} {# ── Page header
+──────────────────────────────────────────────────────────── #}
+<div class="page-header">
+  <h1 class="page-title">Tukar Shift</h1>
+  <p class="page-subtitle">
+    Ajukan permintaan tukar shift sementara dengan rekan kerjamu
+  </p>
+</div>
+
+{# ── Hero: shift saya saat ini ──────────────────────────────────────────────
+#}
+<div class="swap-hero">
+  <div class="swap-hero-icon">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  </div>
+  <div>
+    <div class="swap-hero-label">Shift saya saat ini</div>
+    {% if my_shift %}
+    <div class="swap-hero-value">
+      <span class="shift-chip shift-chip--{{ my_shift.shift_type }}"
+        >{{ my_shift.name }}</span
+      >
+      <span
+        style="font-size: 0.8rem; color: var(--text-muted); font-weight: 500"
+      >
+        {{ my_shift.time_range_label }}
+      </span>
+    </div>
+    {% else %}
+    <div
+      class="swap-hero-value"
+      style="color: var(--text-faint); font-weight: 500"
+    >
+      Belum di-assign
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ── Flash messages ─────────────────────────────────────────────────────────
+#} {% with messages = get_flashed_messages(with_categories=true) %} {% for cat,
+msg in messages %}
+<div class="alert alert-{{ cat }}" style="margin-bottom: 0.75rem">
+  {{ msg }}
+</div>
+{% endfor %} {% endwith %} {# ── Tabs
+─────────────────────────────────────────────────────────────────── #} {% set
+pending_in = received | selectattr('status', 'equalto', 'pending') | list |
+length %} {% set pending_out = sent | selectattr('status', 'equalto', 'pending')
+| list | length %}
+<div class="swap-tabs">
+  <button class="swap-tab active" onclick="switchTab('sent', this)">
+    Pengajuan Saya {% if pending_out %}<span class="swap-tab-badge"
+      >{{ pending_out }}</span
+    >{% endif %}
+  </button>
+  <button class="swap-tab" onclick="switchTab('received', this)">
+    Permintaan Masuk {% if pending_in %}<span class="swap-tab-badge"
+      >{{ pending_in }}</span
+    >{% endif %}
+  </button>
+</div>
+
+{# ════════════════════════════════════════════════════════════════════════════
+Tab: Pengajuan Saya
+════════════════════════════════════════════════════════════════════════════ #}
+<div id="tab-sent">
+  {% if not sent %}
+  <div class="swap-empty">
+    <svg
+      width="44"
+      height="44"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.4"
+    >
+      <path d="M8 7h12M8 12h8M8 17h5" />
+      <path d="M3 7l1.5 1.5L6 7M3 12l1.5 1.5L6 12" />
+    </svg>
+    <div class="swap-empty-title">Belum ada pengajuan</div>
+    <div class="swap-empty-sub">
+      Klik tombol + untuk membuat pengajuan baru.
+    </div>
+  </div>
+  {% else %} {% for s in sent %}
+  <div class="swap-card">
+    <div class="swap-card-header">
+      <div class="swap-card-person">
+        <div class="swap-card-name">{{ s.target.full_name }}</div>
+        <div class="swap-card-dept">{{ s.target.department or '—' }}</div>
+      </div>
+      <span class="swap-status-badge swap-status--{{ s.status }}"
+        >{{ s.status_label }}</span
+      >
+    </div>
+
+    <div class="swap-exchange">
+      {# Baris 1: tanggal mulai – selesai #}
+      <span class="swap-exch-label">Tanggal</span>
+      <div class="swap-exch-row">
+        <span class="swap-date-pill">{{ s.swap_date | format_date }}</span>
+        {% if s.swap_end_date and s.swap_end_date != s.swap_date %}
+        <span class="swap-arrow">–</span>
+        <span class="swap-date-pill">{{ s.swap_end_date | format_date }}</span>
+        {% endif %} {% if s.duration_days and s.duration_days > 1 %}
+        <span class="swap-duration-pill">{{ s.duration_days }} hari kerja</span>
+        {% endif %}
+      </div>
+
+      {# Baris 2: shift kamu → shift rekan #}
+      <span class="swap-exch-label">Kamu</span>
+      <div class="swap-exch-row">
+        {% if s.requester_shift %}
+        <span
+          class="shift-chip shift-chip--{{ s.requester_shift.shift_type }}"
+          style="font-size: 10px; padding: 1px 7px"
+          >{{ s.requester_shift.name }}</span
+        >
+        {% else %}<span style="color: var(--text-faint)">—</span>{% endif %}
+        <span class="swap-arrow">⇄</span>
+        {% if s.target_shift %}
+        <span
+          class="shift-chip shift-chip--{{ s.target_shift.shift_type }}"
+          style="font-size: 10px; padding: 1px 7px"
+          >{{ s.target_shift.name }}</span
+        >
+        {% else %}<span style="color: var(--text-faint)">—</span>{% endif %}
+      </div>
+
+      {# Baris 3: shift rekan → shift kamu #}
+      <span class="swap-exch-label">{{ s.target.first_name }}</span>
+      <div class="swap-exch-row">
+        {% if s.target_shift %}
+        <span
+          class="shift-chip shift-chip--{{ s.target_shift.shift_type }}"
+          style="font-size: 10px; padding: 1px 7px"
+          >{{ s.target_shift.name }}</span
+        >
+        {% else %}<span style="color: var(--text-faint)">—</span>{% endif %}
+        <span class="swap-arrow">⇄</span>
+        {% if s.requester_shift %}
+        <span
+          class="shift-chip shift-chip--{{ s.requester_shift.shift_type }}"
+          style="font-size: 10px; padding: 1px 7px"
+          >{{ s.requester_shift.name }}</span
+        >
+        {% else %}<span style="color: var(--text-faint)">—</span>{% endif %}
+      </div>
+    </div>
+
+    {% if s.status == 'accepted' and s.duration_days %}
+    <div class="swap-revert-notice">
+      <svg
+        width="11"
+        height="11"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+      >
+        <polyline points="1 4 1 10 7 10" />
+        <path d="M3.51 15a9 9 0 1 0 .49-3.72" />
+      </svg>
+      Jadwal kembali otomatis ke rotasi normal setelah {{ s.duration_days }}
+      hari kerja
+    </div>
+    {% endif %} {% if s.requester_note %}
+    <div class="swap-note">📝 {{ s.requester_note }}</div>
+    {% endif %} {% if s.target_note and s.status in ('accepted', 'rejected') %}
+    <div class="swap-note swap-note--reply">
+      💬 <strong>{{ s.target.first_name }}:</strong> {{ s.target_note }}
+    </div>
+    {% endif %}
+
+    <div class="swap-card-meta">
+      Diajukan {{ s.created_at | format_date }} {% if s.resolved_at %} ·
+      Direspons {{ s.resolved_at | format_date }}{% endif %}
+    </div>
+
+    {% if s.status == 'pending' %}
+    <div class="swap-actions">
+      <form
+        method="POST"
+        action="{{ url_for('employee.shift_swap_cancel', swap_id=s.id) }}"
+        style="flex: 1"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button
+          type="submit"
+          class="swap-btn swap-btn--cancel"
+          style="width: 100%"
+          onclick="return confirm('Batalkan pengajuan tukar shift ini?');"
+        >
+          Batalkan
+        </button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %} {% endif %}
+</div>
+
+{# ════════════════════════════════════════════════════════════════════════════
+Tab: Permintaan Masuk
+════════════════════════════════════════════════════════════════════════════ #}
+<div id="tab-received" style="display: none">
+  {% if not received %}
+  <div class="swap-empty">
+    <svg
+      width="44"
+      height="44"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.4"
+    >
+      <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+    </svg>
+    <div class="swap-empty-title">Tidak ada permintaan masuk</div>
+  </div>
+  {% else %} {% for r in received %}
+  <div
+    class="swap-card {% if r.status == 'pending' %}swap-card--incoming{% endif %}"
+  >
+    <div class="swap-card-header">
+      <div class="swap-card-person">
+        <div class="swap-card-name">{{ r.requester.full_name }}</div>
+        <div class="swap-card-dept">{{ r.requester.department or '—' }}</div>
+      </div>
+      <span class="swap-status-badge swap-status--{{ r.status }}"
+        >{{ r.status_label }}</span
+      >
+    </div>
+
+    <div class="swap-exchange">
+      <span class="swap-exch-label">Tanggal</span>
+      <div class="swap-exch-row">
+        <span class="swap-date-pill">{{ r.swap_date | format_date }}</span>
+        {% if r.duration_days and r.duration_days > 1 %}
+        <span class="swap-duration-pill">{{ r.duration_days }} hari kerja</span>
+        {% endif %}
+      </div>
+
+      <span class="swap-exch-label">{{ r.requester.first_name }}</span>
+      <div class="swap-exch-row">
+        {% if r.requester_shift %}
+        <span
+          class="shift-chip shift-chip--{{ r.requester_shift.shift_type }}"
+          style="font-size: 10px; padding: 1px 7px"
+          >{{ r.requester_shift.name }}</span
+        >
+        {% else %}<span style="color: var(--text-faint)">—</span>{% endif %}
+        <span class="swap-arrow">⇄</span>
+        <span style="font-size: 0.7rem; color: var(--text-muted)"
+          >shift kamu</span
+        >
+      </div>
+
+      <span class="swap-exch-label">Kamu</span>
+      <div class="swap-exch-row">
+        {% if r.target_shift %}
+        <span
+          class="shift-chip shift-chip--{{ r.target_shift.shift_type }}"
+          style="font-size: 10px; padding: 1px 7px"
+          >{{ r.target_shift.name }}</span
+        >
+        {% else %}<span style="color: var(--text-faint)">—</span>{% endif %}
+        <span class="swap-arrow">⇄</span>
+        <span style="font-size: 0.7rem; color: var(--text-muted)"
+          >shift {{ r.requester.first_name }}</span
+        >
+      </div>
+    </div>
+
+    {% if r.duration_days %}
+    <div class="swap-revert-notice">
+      <svg
+        width="11"
+        height="11"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+      >
+        <polyline points="1 4 1 10 7 10" />
+        <path d="M3.51 15a9 9 0 1 0 .49-3.72" />
+      </svg>
+      Setelah {{ r.duration_days }} hari kerja, jadwal kembali ke rotasi normal
+    </div>
+    {% endif %} {% if r.requester_note %}
+    <div class="swap-note">📝 {{ r.requester_note }}</div>
+    {% endif %}
+
+    <div class="swap-card-meta">Diminta {{ r.created_at | format_date }}</div>
+
+    {% if r.status == 'pending' %}
+    <div class="swap-actions">
+      <button
+        class="swap-btn swap-btn--accept"
+        onclick="openRespond(
+                  '{{ r.id }}','accept',
+                  '{{ r.requester.full_name | e }}',
+                  '{{ (r.requester_shift.name if r.requester_shift else '') | e }}',
+                  '{{ r.swap_date }}',
+                  '{{ (r.target_shift.name if r.target_shift else '') | e }}',
+                  '{{ r.swap_end_date or r.swap_date }}',
+                  {{ r.duration_days or 1 }})"
+      >
+        ✓ Terima
+      </button>
+      <button
+        class="swap-btn swap-btn--reject"
+        onclick="openRespond(
+                  '{{ r.id }}','reject',
+                  '{{ r.requester.full_name | e }}',
+                  '{{ (r.requester_shift.name if r.requester_shift else '') | e }}',
+                  '{{ r.swap_date }}',
+                  '{{ (r.target_shift.name if r.target_shift else '') | e }}',
+                  '{{ r.swap_end_date or r.swap_date }}',
+                  {{ r.duration_days or 1 }})"
+      >
+        ✕ Tolak
+      </button>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %} {% endif %}
+</div>
+
+{# ── FAB ────────────────────────────────────────────────────────────────────
+#}
+<button
+  class="swap-fab"
+  onclick="openRequestModal()"
+  aria-label="Buat Pengajuan Baru"
+>
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+</button>
+
+{# ════════════════════════════════════════════════════════════════════════════
+MODAL: Buat Pengajuan Baru
+════════════════════════════════════════════════════════════════════════════ #}
+<div
+  class="swap-modal-overlay"
+  id="requestModalOverlay"
+  onclick="closeRequestModalOnBg(event)"
+>
+  <div
+    class="swap-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="requestModalHeading"
+  >
+    <div class="swap-modal-title">
+      <span id="requestModalHeading">Ajukan Tukar Shift</span>
+      <button
+        class="swap-modal-close"
+        onclick="closeRequestModal()"
+        aria-label="Tutup"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form
+      method="POST"
+      action="{{ url_for('employee.shift_swap_request') }}"
+      id="swapReqForm"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="target_id" id="inputTargetId" />
+
+      {# ── Tanggal mulai tukar (WAJIB) ── #}
+      <div
+        class="form-group"
+        id="inputSwapDate-wrapper"
+        style="margin-bottom: 0.9rem"
+      >
+        <label class="form-label" for="inputSwapDate">
+          Tanggal mulai tukar <span class="required-star">*</span>
+        </label>
+        <input
+          type="date"
+          name="swap_date"
+          id="inputSwapDate"
+          class="form-input"
+          min="{{ today }}"
+          required
+          aria-required="true"
+        />
+        <div class="form-error-msg">Tanggal wajib diisi.</div>
+      </div>
+
+      {# ── Tanggal selesai tukar ── #}
+      <div
+        class="form-group"
+        id="inputSwapEnd-wrapper"
+        style="margin-bottom: 0.9rem"
+      >
+        <label class="form-label" for="inputSwapEnd">
+          Tanggal selesai tukar <span class="required-star">*</span>
+          <span
+            style="
+              font-size: 0.7rem;
+              font-weight: 400;
+              color: var(--text-faint);
+            "
+          >
+            (maks. 7 hari dari tanggal mulai)
+          </span>
+        </label>
+        <input
+          type="date"
+          name="swap_end_date"
+          id="inputSwapEnd"
+          class="form-input"
+          min="{{ today }}"
+          max="{{ today }}"
+          required
+          aria-required="true"
+          oninput="onSwapEndChange()"
+        />
+        <div class="form-error-msg">Tanggal selesai wajib diisi.</div>
+
+        {# Kalkulasi durasi otomatis #}
+        <div class="swap-dur-calc" id="durCalc" style="display: none">
+          <div class="swap-dur-calc-inner">
+            <span id="durCalcText">—</span>
+          </div>
+        </div>
+      </div>
+
+      {# Hidden: duration_days dihitung oleh JS #}
+      <input
+        type="hidden"
+        name="duration_days"
+        id="inputDurationDays"
+        value="1"
+      />
+
+      {# ── Rekan yang diajak tukar (WAJIB) ── #}
+      <div
+        class="form-group"
+        id="searchEmpWrapper"
+        style="margin-bottom: 0.9rem"
+      >
+        <label class="form-label" for="searchEmp">
+          Rekan yang diajak tukar <span class="required-star">*</span>
+        </label>
+        <div style="position: relative">
+          <input
+            type="text"
+            id="searchEmp"
+            class="form-input"
+            placeholder="Ketik nama karyawan…"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            oninput="searchCandidates(this.value)"
+          />
+          <span
+            style="
+              position: absolute;
+              right: 0.75rem;
+              top: 50%;
+              transform: translateY(-50%);
+              color: var(--text-faint);
+              pointer-events: none;
+            "
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+          </span>
+        </div>
+
+        <div
+          class="swap-search-results"
+          id="searchResults"
+          role="listbox"
+          style="display: none"
+        ></div>
+
+        <div id="selectedEmpChip" style="display: none">
+          <span class="swap-emp-chip">
+            <span id="selectedEmpName"></span>
+            <button
+              type="button"
+              class="swap-emp-chip-remove"
+              onclick="clearSelectedEmp()"
+              aria-label="Hapus"
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+
+        <div class="form-error-msg">
+          Pilih rekan yang ingin diajak tukar shift.
+        </div>
+      </div>
+
+      {# ── Preview pertukaran ── #}
+      <div
+        id="swapPreview"
+        class="sched-swap-preview"
+        style="display: none"
+        data-my-shift-type="{{ my_shift.shift_type if my_shift else '' }}"
+        data-my-shift-name="{{ my_shift.name if my_shift else '?' }}"
+      >
+        <div class="sched-swap-preview-label">Preview pertukaran</div>
+        <div class="sched-preview-row">
+          <span class="sched-preview-name" id="previewMyName">Kamu</span>
+          <span id="previewMyShift">—</span>
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+          <span id="previewTargetShift">—</span>
+        </div>
+        <div class="sched-preview-row">
+          <span class="sched-preview-name" id="previewTargetName">Rekan</span>
+          <span id="previewTargetShiftOrig">—</span>
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+          <span id="previewMyShiftTarget">—</span>
+        </div>
+      </div>
+
+      {# ── Catatan ── #}
+      <div class="form-group" style="margin: 0.7rem 0 1rem">
+        <label class="form-label" for="swapNote">
+          Catatan
+          <span
+            style="
+              font-size: 0.7rem;
+              font-weight: 400;
+              color: var(--text-faint);
+            "
+            >(opsional)</span
+          >
+        </label>
+        <textarea
+          name="note"
+          id="swapNote"
+          class="form-input"
+          rows="2"
+          placeholder="Alasan atau keterangan tambahan…"
+        ></textarea>
+      </div>
+
+      <button
+        type="submit"
+        class="btn btn-primary btn-full"
+        style="padding: 0.72rem"
+        id="submitSwapBtn"
+        disabled
+      >
+        Kirim Pengajuan
+      </button>
+    </form>
+  </div>
+</div>
+
+{# ════════════════════════════════════════════════════════════════════════════
+MODAL: Respond (Terima / Tolak)
+════════════════════════════════════════════════════════════════════════════ #}
+<div
+  class="respond-modal-overlay"
+  id="respondModalOverlay"
+  onclick="closeRespondModalOnBg(event)"
+>
+  <div
+    class="respond-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="respondModalTitle"
+  >
+    <div class="swap-modal-title">
+      <span id="respondModalTitle">Konfirmasi</span>
+      <button
+        class="swap-modal-close"
+        onclick="closeRespondModal()"
+        aria-label="Tutup"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div
+      id="respondModalBody"
+      style="
+        font-size: 0.84rem;
+        color: var(--text-secondary);
+        margin-bottom: 1rem;
+        background: var(--bg);
+        border-radius: var(--radius-sm);
+        padding: 0.65rem 0.8rem;
+        line-height: 1.6;
+      "
+    ></div>
+
+    <form method="POST" id="respondForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" id="respondAction" />
+
+      <div class="form-group" style="margin-bottom: 0.85rem">
+        <label class="form-label" for="respondNote">Catatan (opsional)</label>
+        <textarea
+          name="note"
+          id="respondNote"
+          class="form-input"
+          rows="2"
+          placeholder="Catatan untuk pengaju…"
+        ></textarea>
+      </div>
+
+      <div style="display: flex; gap: 0.45rem">
+        <button
+          type="button"
+          onclick="closeRespondModal()"
+          class="btn btn-outline"
+          style="flex: 1; padding: 0.65rem"
+        >
+          Kembali
+        </button>
+        <button
+          type="submit"
+          id="respondSubmitBtn"
+          class="btn btn-primary"
+          style="flex: 1; padding: 0.65rem"
+        >
+          Konfirmasi
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/shift_swap.js') }}"></script>
+{% endblock %}
