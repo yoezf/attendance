@@ -13,6 +13,7 @@
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let _activeOffice = "";
+let _activeShift = ""; // filter kartu shift
 let _setEmp = null;
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
@@ -32,8 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
         .querySelectorAll(".tab[data-office]")
         .forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      _activeOffice = btn.dataset.office;
-      filterTable(_activeOffice);
+      filterTable(btn.dataset.office);
     });
   });
 
@@ -60,13 +60,17 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.addEventListener("click", () => closeModal(btn.dataset.close));
   });
 
-  // Swap dropdowns
+  // Swap date range listeners
+  document.getElementById("swap-start-date")?.addEventListener("change", () => {
+    const startVal = document.getElementById("swap-start-date").value;
+    const endEl = document.getElementById("swap-end-date");
+    if (endEl) endEl.min = startVal;
+    if (endEl && endEl.value && endEl.value < startVal) endEl.value = startVal;
+    _updateSwapRevertHint();
+  });
   document
-    .getElementById("swap-user-a")
-    ?.addEventListener("change", onSwapChange);
-  document
-    .getElementById("swap-user-b")
-    ?.addEventListener("change", onSwapChange);
+    .getElementById("swap-end-date")
+    ?.addEventListener("change", _updateSwapRevertHint);
 
   // Submit buttons
   document
@@ -88,12 +92,44 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ─── Filter tabel ──────────────────────────────────────────────────────────
-function filterTable(officeId) {
+function filterTable(officeId, shiftType) {
+  // officeId / shiftType — undefined berarti pakai state yang sedang aktif
+  if (officeId !== undefined) _activeOffice = officeId;
+  if (shiftType !== undefined) _activeShift = shiftType;
+
   document.querySelectorAll("#shift-tbody tr[data-emp-id]").forEach((row) => {
-    const match = !officeId || row.dataset.officeId === officeId;
-    row.style.display = match ? "" : "none";
+    const matchOffice =
+      !_activeOffice || row.dataset.officeId === _activeOffice;
+    const matchShift = !_activeShift || row.dataset.shiftType === _activeShift;
+    row.style.display = matchOffice && matchShift ? "" : "none";
   });
-  updateStats(officeId);
+
+  // Pill filter shift
+  const pill = document.getElementById("shift-filter-pill");
+  const label = document.getElementById("shift-filter-label");
+  if (pill && label) {
+    if (_activeShift) {
+      const shiftMeta = _allUniqueShifts().find(
+        (s) => s.shift_type === _activeShift,
+      );
+      const name =
+        _activeShift === "unassigned"
+          ? "Belum di-assign"
+          : shiftMeta?.type_label || _activeShift;
+      label.textContent = name;
+      pill.style.display = "inline-flex";
+    } else {
+      pill.style.display = "none";
+    }
+  }
+
+  // Sync active state kartu
+  document.querySelectorAll(".ss-stat-card").forEach((c) => {
+    const isActive = _activeShift && c.dataset.shiftType === _activeShift;
+    c.classList.toggle("ss-stat-card--active", !!isActive);
+  });
+
+  updateStats(_activeOffice);
   updateVisibleCount();
 }
 
@@ -177,6 +213,21 @@ function _renderStatCards() {
     <span class="ss-stat-time">&nbsp;</span>
   `;
   grid.appendChild(unCard);
+
+  // ── Klik kartu → filter tabel ───────────────────────────────────────────
+  grid.querySelectorAll(".ss-stat-card").forEach((card) => {
+    card.style.cursor = "pointer";
+    card.addEventListener("click", () => {
+      const st = card.dataset.shiftType || "unassigned";
+      // Toggle: klik ulang → reset filter
+      filterTable(undefined, _activeShift === st ? "" : st);
+    });
+  });
+
+  // Clear button di pill
+  document
+    .getElementById("shift-filter-clear")
+    ?.addEventListener("click", () => filterTable(undefined, ""));
 }
 
 /**
@@ -283,7 +334,7 @@ function openSetModal(emp) {
     });
   }
 
-  // Default: Senin depan → +2 minggu
+  // Default: Senin depan → Minggu (1 minggu penuh, Senin–Minggu)
   // dow: 0=Minggu,1=Sen,2=Sel,...,6=Sab
   // Minggu → +1 hari, Senin → +7 hari (minggu depan), selain itu → sisa ke Senin berikutnya
   const today = new Date();
@@ -291,11 +342,11 @@ function openSetModal(emp) {
   const toMonday = dow === 0 ? 1 : dow === 1 ? 7 : 8 - dow;
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + toMonday);
-  const twoWeeksLater = new Date(nextMonday);
-  twoWeeksLater.setDate(nextMonday.getDate() + 13);
+  const nextSunday = new Date(nextMonday);
+  nextSunday.setDate(nextMonday.getDate() + 6); // Senin + 6 = Minggu
 
   document.getElementById("set-eff-from").value = isoDate(nextMonday);
-  document.getElementById("set-eff-until").value = isoDate(twoWeeksLater);
+  document.getElementById("set-eff-until").value = isoDate(nextSunday);
 
   openModal("modal-set");
 }
@@ -340,46 +391,134 @@ async function submitSet() {
 }
 
 // =============================================================================
-//  Modal: Tukar Shift
+//  Modal: Tukar Shift  (v2 — Searchable Employee Picker + Tanggal Akhir)
 // =============================================================================
 
-function openSwapModal() {
-  ["swap-user-a", "swap-user-b"].forEach((selId) => {
-    const sel = document.getElementById(selId);
-    sel.innerHTML = '<option value="">Pilih karyawan...</option>';
-    EMP_DATA.forEach((e) => {
-      const opt = document.createElement("option");
-      opt.value = e.id;
-      opt.textContent = e.shift
-        ? `${e.full_name}  —  ${e.shift.type_label}`
-        : `${e.full_name}  —  (belum di-assign)`;
-      sel.appendChild(opt);
+// ─── State swap ────────────────────────────────────────────────────────────
+const _swap = { empA: null, empB: null };
+
+// ─── Searchable picker ──────────────────────────────────────────────────────
+/**
+ * Buat searchable employee picker untuk Karyawan A/B.
+ * @param {string} which - "a" atau "b"
+ */
+function _initSwapPicker(which) {
+  const inputEl = document.getElementById(`swap-search-${which}`);
+  const hiddenEl = document.getElementById(`swap-user-${which}`);
+  const dropdownEl = document.getElementById(`swap-dropdown-${which}`);
+  const infoEl = document.getElementById(`swap-${which}-info`);
+  if (!inputEl) return;
+
+  let _open = false;
+
+  function _render(q) {
+    const query = (q || "").toLowerCase().trim();
+    const otherUid =
+      which === "a"
+        ? document.getElementById("swap-user-b")?.value
+        : document.getElementById("swap-user-a")?.value;
+
+    const results = EMP_DATA.filter((e) => {
+      if (e.id === otherUid) return false; // jangan tampilkan yg sudah dipilih
+      if (!query) return true;
+      return (
+        e.full_name.toLowerCase().includes(query) ||
+        (e.department || "").toLowerCase().includes(query) ||
+        (e.shift?.type_label || "").toLowerCase().includes(query)
+      );
+    }).slice(0, 12);
+
+    dropdownEl.innerHTML = "";
+
+    if (results.length === 0) {
+      dropdownEl.innerHTML = `<div class="swap-dd-empty">Tidak ada karyawan ditemukan.</div>`;
+      return;
+    }
+
+    results.forEach((e) => {
+      const item = document.createElement("div");
+      item.className = "swap-dd-item";
+      const shiftBadge = e.shift
+        ? `<span class="swap-dd-badge" style="background:${e.shift.color_hex}22;color:${e.shift.color_hex};">${e.shift.type_label}</span>`
+        : `<span class="swap-dd-badge" style="color:var(--text-faint);">—</span>`;
+      item.innerHTML = `
+        <div class="swap-dd-avatar">${e.initials}</div>
+        <div class="swap-dd-info">
+          <div class="swap-dd-name">${e.full_name}</div>
+          <div class="swap-dd-dept">${e.department || ""}</div>
+        </div>
+        ${shiftBadge}`;
+      item.addEventListener("mousedown", (ev) => {
+        ev.preventDefault(); // jangan blur dulu
+        _selectEmp(e);
+      });
+      dropdownEl.appendChild(item);
     });
+  }
+
+  function _selectEmp(e) {
+    hiddenEl.value = e.id;
+    inputEl.value = e.full_name;
+    if (which === "a") _swap.empA = e;
+    else _swap.empB = e;
+    _closeDropdown();
+    _updateSwapPreview();
+    infoEl.textContent = e.shift
+      ? `Shift saat ini: ${e.shift.type_label} · ${e.shift.time_range}`
+      : "Belum di-assign";
+  }
+
+  function _openDropdown() {
+    _render(inputEl.value);
+    dropdownEl.style.display = "block";
+    _open = true;
+  }
+
+  function _closeDropdown() {
+    dropdownEl.style.display = "none";
+    _open = false;
+  }
+
+  inputEl.addEventListener("input", () => {
+    // Clear hidden value kalau user ngetik ulang
+    hiddenEl.value = "";
+    if (which === "a") _swap.empA = null;
+    else _swap.empB = null;
+    infoEl.textContent = "";
+    _render(inputEl.value);
+    dropdownEl.style.display = "block";
+    _open = true;
+    _updateSwapPreview();
   });
 
-  document.getElementById("swap-error").style.display = "none";
-  document.getElementById("swap-preview").style.display = "none";
-  document.getElementById("swap-a-info").textContent = "";
-  document.getElementById("swap-b-info").textContent = "";
+  inputEl.addEventListener("focus", () => {
+    _render(inputEl.value);
+    dropdownEl.style.display = "block";
+    _open = true;
+  });
 
-  openModal("modal-swap");
+  inputEl.addEventListener("blur", () => {
+    // Delay agar mousedown pada item sempat jalan
+    setTimeout(() => {
+      _closeDropdown();
+      // Kalau user blur tanpa pilih dari dropdown, reset
+      if (!hiddenEl.value) {
+        inputEl.value = "";
+        if (which === "a") _swap.empA = null;
+        else _swap.empB = null;
+        infoEl.textContent = "";
+        _updateSwapPreview();
+      }
+    }, 150);
+  });
 }
 
-function onSwapChange() {
-  const uidA = document.getElementById("swap-user-a").value;
-  const uidB = document.getElementById("swap-user-b").value;
-  const empA = EMP_DATA.find((e) => e.id === uidA);
-  const empB = EMP_DATA.find((e) => e.id === uidB);
-
-  document.getElementById("swap-a-info").textContent = empA?.shift
-    ? `Shift saat ini: ${empA.shift.type_label} · ${empA.shift.time_range}`
-    : "";
-  document.getElementById("swap-b-info").textContent = empB?.shift
-    ? `Shift saat ini: ${empB.shift.type_label} · ${empB.shift.time_range}`
-    : "";
-
+// ─── Preview pertukaran ─────────────────────────────────────────────────────
+function _updateSwapPreview() {
+  const empA = _swap.empA;
+  const empB = _swap.empB;
   const preview = document.getElementById("swap-preview");
-  if (empA && empB && empA.shift && empB.shift && uidA !== uidB) {
+  if (empA && empB && empA.shift && empB.shift && empA.id !== empB.id) {
     document.getElementById("swap-preview-rows").innerHTML = `
     <div class="sched-preview-row">
       <span class="sched-preview-name">${empA.full_name}</span>
@@ -399,14 +538,98 @@ function onSwapChange() {
   }
 }
 
+// ─── Hint tanggal akhir ─────────────────────────────────────────────────────
+function _updateSwapRevertHint() {
+  const startVal = document.getElementById("swap-start-date")?.value;
+  const endVal = document.getElementById("swap-end-date")?.value;
+  const el = document.getElementById("swap-revert-hint-text");
+  if (!el) return;
+  if (startVal && endVal) {
+    const start = new Date(startVal);
+    const end = new Date(endVal);
+    const diff = Math.round((end - start) / 86400000) + 1;
+    if (diff > 0) {
+      el.textContent = `Karyawan kembali ke jadwal normal setelah ${diff} hari (setelah ${endVal}).`;
+    } else {
+      el.textContent = "Tanggal akhir harus setelah tanggal mulai.";
+    }
+  } else if (startVal) {
+    el.textContent = "Pilih tanggal akhir.";
+  } else {
+    el.textContent = "Pilih tanggal mulai dan akhir.";
+  }
+}
+
+function openSwapModal() {
+  // Reset state
+  _swap.empA = null;
+  _swap.empB = null;
+
+  // Reset inputs
+  ["a", "b"].forEach((w) => {
+    const si = document.getElementById(`swap-search-${w}`);
+    const hi = document.getElementById(`swap-user-${w}`);
+    const ii = document.getElementById(`swap-${w}-info`);
+    const dd = document.getElementById(`swap-dropdown-${w}`);
+    if (si) si.value = "";
+    if (hi) hi.value = "";
+    if (ii) ii.textContent = "";
+    if (dd) dd.style.display = "none";
+  });
+
+  // Default dates: hari ini s/d 6 hari ke depan
+  const today = new Date();
+  const todayIso = isoDate(today);
+  const endDefault = new Date(today);
+  endDefault.setDate(today.getDate() + 6);
+  const endIso = isoDate(endDefault);
+
+  const startEl = document.getElementById("swap-start-date");
+  const endEl = document.getElementById("swap-end-date");
+  if (startEl) {
+    startEl.value = todayIso;
+    startEl.min = todayIso;
+  }
+  if (endEl) {
+    endEl.value = endIso;
+    endEl.min = todayIso;
+  }
+
+  _updateSwapRevertHint();
+  document.getElementById("swap-error").style.display = "none";
+  document.getElementById("swap-preview").style.display = "none";
+
+  // Init pickers (aman dipanggil berulang)
+  _initSwapPicker("a");
+  _initSwapPicker("b");
+
+  openModal("modal-swap");
+}
+
+// ─── Submit ─────────────────────────────────────────────────────────────────
 async function submitSwap() {
-  const uidA = document.getElementById("swap-user-a").value;
-  const uidB = document.getElementById("swap-user-b").value;
+  const uidA = document.getElementById("swap-user-a")?.value || "";
+  const uidB = document.getElementById("swap-user-b")?.value || "";
+  const startDate = document.getElementById("swap-start-date")?.value || "";
+  const endDate = document.getElementById("swap-end-date")?.value || "";
   const errEl = document.getElementById("swap-error");
   const spinEl = document.getElementById("swap-spin");
   const btnEl = document.getElementById("btn-swap-submit");
 
   errEl.style.display = "none";
+
+  if (!startDate) {
+    showError(errEl, "Pilih tanggal mulai.");
+    return;
+  }
+  if (!endDate) {
+    showError(errEl, "Pilih tanggal akhir.");
+    return;
+  }
+  if (endDate < startDate) {
+    showError(errEl, "Tanggal akhir harus setelah tanggal mulai.");
+    return;
+  }
   if (!uidA || !uidB) {
     showError(errEl, "Pilih kedua karyawan.");
     return;
@@ -416,14 +639,22 @@ async function submitSwap() {
     return;
   }
 
+  // Hitung duration_days dari selisih tanggal
+  const msPerDay = 86400000;
+  const diffDays =
+    Math.round((new Date(endDate) - new Date(startDate)) / msPerDay) + 1;
+  const durationDays = Math.max(1, Math.min(diffDays, 365));
+
   setLoading(btnEl, spinEl, true);
   try {
     const res = await apiFetch("/manager/shift-schedule/swap", {
       user_id_a: uidA,
       user_id_b: uidB,
+      swap_date: startDate,
+      duration_days: durationDays,
     });
     if (!res.ok) {
-      showError(errEl, res.json.message || "Gagal menukar shift.");
+      showError(errEl, res.json?.message || "Gagal menukar shift.");
       return;
     }
     closeModal("modal-swap");
@@ -488,17 +719,17 @@ function openBulkModal() {
   _renderBulkTable();
   _renderBulkChips();
 
-  // Default dates: Senin depan → +2 minggu
+  // Default dates: Senin depan → Minggu (1 minggu penuh, Senin–Minggu)
   const today = new Date();
   const dow = today.getDay();
   const toMonday = dow === 0 ? 1 : (8 - dow) % 7 || 7;
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + toMonday);
-  const twoWeeksLater = new Date(nextMonday);
-  twoWeeksLater.setDate(nextMonday.getDate() + 13);
+  const nextSunday = new Date(nextMonday);
+  nextSunday.setDate(nextMonday.getDate() + 6); // Senin + 6 = Minggu
 
   document.getElementById("bulk-eff-from").value = isoDate(nextMonday);
-  document.getElementById("bulk-eff-until").value = isoDate(twoWeeksLater);
+  document.getElementById("bulk-eff-until").value = isoDate(nextSunday);
 
   openModal("modal-bulk");
 }

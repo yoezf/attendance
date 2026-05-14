@@ -1213,6 +1213,10 @@ textarea:focus {
 }
 .mgr-checkin-section {
   margin-bottom: 0.5rem;
+  /* Prevent the section from reflowing when the note text appears/disappears
+     or when flex children wrap at different breakpoints.
+     Value = strip padding (1.2rem top+bottom) + strip content (~44px) + note (~1.4rem) */
+  min-height: calc(44px + 1.2rem + 1.4rem + 0.55rem); /* label + strip + note */
 }
 .mgr-checkin-section-label {
   font-size: 0.7rem;
@@ -1233,10 +1237,13 @@ textarea:focus {
   border-radius: var(--radius-sm);
   padding: 0.6rem 1rem;
   box-shadow: var(--shadow-xs);
-  flex-wrap: wrap;
+  /* FIXED: ganti flex-wrap:wrap → nowrap agar strip tidak tumbuh saat isi berubah.
+     Elemen anak pakai min-width:0 agar bisa shrink jika layar sempit. */
+  flex-wrap: nowrap;
   width: 100%;
   box-sizing: border-box;
-  min-height: 0;
+  min-height: 52px; /* tinggi terkecil yang stabil untuk semua state tombol */
+  overflow: hidden;
 }
 
 /* GPS pill — vertically centered */
@@ -1377,17 +1384,40 @@ textarea:focus {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* FIX: SVG inside checkin/checkout buttons must be explicitly sized.
+   Without this the browser falls back to the SVG intrinsic default
+   (300×150 px) which inflates the button and the entire strip. */
+.btn-mgr-checkin svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
 .btn-mgr-in {
   background: var(--brand);
   color: white;
+  /* Fixed height so the strip never shifts between states */
+  min-height: 44px;
 }
 .btn-mgr-out {
   background: var(--success);
   color: white;
+  min-height: 44px;
 }
 .btn-mgr-done {
   background: var(--border);
   color: var(--text-muted);
+  min-height: 44px;
+}
+
+/* FIX: btn-mgr-checkout lacked its own color; it inherits btn-mgr-checkin
+   base styles but needs the checkout colour (success/green).
+   This mirrors btn-mgr-out which is used in the employee dashboard. */
+.btn-mgr-checkout {
+  background: var(--success);
+  color: white;
+  min-height: 44px;
 }
 
 /* ── Alpha / absent state button ───────────────────────────── */
@@ -1413,8 +1443,14 @@ textarea:focus {
 .mgr-checkin-section > .checkin-note {
   font-size: 0.7rem;
   color: var(--text-faint);
-  margin: 0.35rem 0 0 0.2rem;
-  min-height: 1rem;
+  /* margin: 0 agar tidak menambah ruang yang tidak terduga */
+  margin: 0.25rem 0 0 0.2rem;
+  /* height selalu direservasi — mencegah section tumbuh saat JS mengisi teks */
+  min-height: 1.2rem;
+  line-height: 1.2rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* ── Stat cards ── */
@@ -1923,6 +1959,10 @@ textarea:focus {
     padding: 1rem;
     flex-direction: column;
     align-items: stretch;
+    /* Mobile: strip boleh wrap/column, tapi section punya min-height agar
+       konten di bawah tidak melompat saat state tombol berganti */
+    min-height: auto;
+    overflow: visible;
   }
   .mgr-gps-status {
     align-self: center;

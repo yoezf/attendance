@@ -84,6 +84,7 @@ from .models import (
     EquipmentAssignment,
     ProductionProject,
     ProductionPerformance,
+    ShiftSwapRequest,
 )
 
 # Constants
@@ -1071,9 +1072,6 @@ def _do_checkout(user, lat, lng):
     """
     from sqlalchemy.exc import IntegrityError
     from .models import db, AttendanceLog
-    from .routes import (
-        now_wib, today_wib, get_user_shift, resolve_shift_date, _
-    )
  
     today     = today_wib()
     now       = now_wib()
@@ -1537,7 +1535,459 @@ def employee_offices_json():
     ]
     return jsonify({"offices": offices})
 
+# =============================================================================
+#  Employee — Shift Swap
+# =============================================================================
+ 
+@employee_bp.route("/shift-swap")
+@login_required
+def shift_swap():
+    """
+    Halaman utama tukar shift.
+    Menampilkan:
+      - Tab "Pengajuan Saya"  : swap yang current_user buat (sebagai A)
+      - Tab "Permintaan Masuk": swap yang ditujukan ke current_user (sebagai B)
+    """
+    from .models import ShiftSwapRequest
+ 
+    sent = (
+        ShiftSwapRequest.query
+        .filter_by(requester_id=current_user.id)
+        .order_by(ShiftSwapRequest.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    received = (
+        ShiftSwapRequest.query
+        .filter_by(target_id=current_user.id)
+        .order_by(ShiftSwapRequest.created_at.desc())
+        .limit(50)
+        .all()
+    )
+ 
+    # Shift karyawan saat ini (untuk info panel atas)
+    my_shift = get_user_shift(current_user)
+ 
+    return render_template(
+        "employee/shift_swap.html",
+        sent=sent,
+        received=received,
+        my_shift=my_shift,
+        today=today_wib(),
+    )
+ 
+ 
+@employee_bp.route("/shift-swap/request", methods=["POST"])
+@login_required
+def shift_swap_request():
+    """
+    Buat pengajuan tukar shift baru.
 
+    Form fields:
+      target_id     : UUID user B
+      swap_date     : tanggal mulai tukar (YYYY-MM-DD)
+      duration_days : jumlah hari kerja (1–7), dihitung otomatis dari
+                      selisih tanggal mulai–selesai oleh JS di frontend
+      note          : catatan opsional dari A
+
+    Kedua pihak menukar shift di tanggal yang sama. Setelah durasi selesai,
+    WorkSchedule override akan expire dan jadwal kembali ke rotasi normal
+    yang ditetapkan manajer (Assign Massal / Atur Periode).
+
+    Rotasi otomatis berlaku karena override punya effective_until = hari kerja ke-N.
+    Untuk Shift 1 dan Shift 2 Produksi, jadwal normal sesudah itu
+    mengikuti WorkSchedule yang berlaku (hasil Assign Massal atau Atur Periode).
+    """
+    from .models import ShiftSwapRequest
+    from sqlalchemy.exc import IntegrityError
+
+    target_id     = request.form.get("target_id",     "").strip()
+    swap_date_s   = request.form.get("swap_date",     "").strip()
+    duration_s    = request.form.get("duration_days", "1").strip()
+    note          = request.form.get("note",          "").strip()
+
+    # ── Validasi input ────────────────────────────────────────────────────────
+    if not target_id or not swap_date_s:
+        flash("Target dan tanggal wajib diisi.", "error")
+        return redirect(url_for("employee.shift_swap"))
+
+    try:
+        swap_date = date.fromisoformat(swap_date_s)
+        # Karyawan bisa memilih sendiri durasi 1–7 hari kerja.
+        # Nilai dikirim oleh JS (dihitung dari selisih tanggal mulai & selesai).
+        # Clamp ke range valid; jika tidak bisa di-parse, fallback ke 1.
+        try:
+            duration_days = max(1, min(7, int(duration_s)))
+        except (ValueError, TypeError):
+            duration_days = 1
+    except (ValueError, TypeError):
+        flash("Format tanggal tidak valid.", "error")
+        return redirect(url_for("employee.shift_swap"))
+
+    if swap_date < today_wib():
+        flash("Tanggal swap tidak boleh di masa lalu.", "error")
+        return redirect(url_for("employee.shift_swap"))
+
+    if target_id == current_user.id:
+        flash("Tidak bisa mengajukan tukar shift dengan diri sendiri.", "error")
+        return redirect(url_for("employee.shift_swap"))
+
+    target_user = User.query.filter_by(
+        id=target_id, is_active=True, deleted_at=None
+    ).first()
+    if not target_user or target_user.role != "employee":
+        flash("Karyawan target tidak ditemukan.", "error")
+        return redirect(url_for("employee.shift_swap"))
+
+    # ── Cek pengajuan pending yang sudah ada ──────────────────────────────────
+    existing = ShiftSwapRequest.query.filter_by(
+        requester_id=current_user.id,
+        target_id=target_id,
+        swap_date=swap_date,
+        status="pending",
+    ).first()
+    if existing:
+        flash("Sudah ada pengajuan pending untuk tanggal dan karyawan yang sama.", "warning")
+        return redirect(url_for("employee.shift_swap"))
+
+    # ── Resolve shift masing-masing di swap_date (tanggal sama) ──────────────
+    swap_dt   = datetime.combine(swap_date, dtime(0, 0), tzinfo=WIB)
+    req_shift = get_user_shift(current_user, at=swap_dt)
+    tgt_shift = get_user_shift(target_user,  at=swap_dt)
+
+    # ── Buat pengajuan ────────────────────────────────────────────────────────
+    swap_req = ShiftSwapRequest(
+        id                 = str(__import__("uuid").uuid4()),
+        requester_id       = current_user.id,
+        requester_shift_id = req_shift.id if req_shift else None,
+        swap_date          = swap_date,
+        target_id          = target_id,
+        target_shift_id    = tgt_shift.id if tgt_shift else None,
+        target_date        = swap_date,          # selalu sama
+        duration_days      = duration_days,
+        requester_note     = note or None,
+        status             = "pending",
+    )
+    db.session.add(swap_req)
+
+    # ── Notifikasi ke B ───────────────────────────────────────────────────────
+    req_shift_label = req_shift.name if req_shift else "Shift tidak diketahui"
+    dur_label       = f"{duration_days} hari kerja" if duration_days > 1 else "1 hari"
+    db.session.add(Notification(
+        id       = str(__import__("uuid").uuid4()),
+        user_id  = target_id,
+        type     = "shift_swap_request",
+        title    = "Pengajuan Tukar Shift",
+        body     = (
+            f"{current_user.full_name} mengajukan tukar shift pada "
+            f"{format_date_id(swap_date)} ({req_shift_label}) selama {dur_label}."
+        ),
+        channel  = "in_app",
+        ref_type = "shift_swap_request",
+        ref_id   = swap_req.id,
+    ))
+
+    try:
+        db.session.commit()
+        flash(
+            f"Pengajuan tukar shift berhasil dikirim ke {target_user.full_name}. "
+            "Menunggu konfirmasi.",
+            "success",
+        )
+    except IntegrityError:
+        db.session.rollback()
+        flash("Terjadi kesalahan saat menyimpan pengajuan. Coba lagi.", "error")
+
+    return redirect(url_for("employee.shift_swap"))
+ 
+ 
+@employee_bp.route("/shift-swap/candidates")
+@login_required
+def shift_swap_candidates():
+    """
+    AJAX endpoint: cari karyawan yang bisa diajak tukar shift.
+    Query params:
+      q         : search nama/kode karyawan (opsional)
+      swap_date : tanggal swap sisi A (untuk tampilkan shift B di tanggal itu)
+
+    Returns JSON: [ { id, full_name, department, shift_name, shift_type }, ... ]
+
+    PENTING: Route ini harus terdaftar SEBELUM route /<swap_id>/... agar Werkzeug
+    tidak salah menganggap literal "candidates" sebagai nilai <swap_id>.
+    """
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        return jsonify({"error": "AJAX only"}), 400
+
+    q        = request.args.get("q",         "").strip()
+    date_str = request.args.get("swap_date", "").strip()
+
+    try:
+        target_date = date.fromisoformat(date_str) if date_str else today_wib()
+    except ValueError:
+        target_date = today_wib()
+
+    try:
+        # Karyawan aktif selain diri sendiri, di kantor yang sama
+        uo = UserOffice.query.filter_by(user_id=current_user.id, is_primary=True).first()
+        if not uo:
+            return jsonify([])
+
+        query = (
+            User.query
+            .join(UserOffice, UserOffice.user_id == User.id)
+            .filter(
+                UserOffice.office_id == uo.office_id,
+                User.id != current_user.id,
+                User.role == "employee",
+                User.is_active == True,
+                User.deleted_at == None,
+            )
+        )
+        if q:
+            query = query.filter(
+                db.or_(
+                    User.full_name.ilike(f"%{q}%"),
+                    User.employee_code.ilike(f"%{q}%"),
+                )
+            )
+
+        employees = query.order_by(User.full_name).limit(30).all()
+
+        target_dt = datetime.combine(target_date, dtime(0, 0), tzinfo=WIB)
+        result = []
+        for emp in employees:
+            shift = get_user_shift(emp, at=target_dt)
+            result.append({
+                "id":         emp.id,
+                "full_name":  emp.full_name,
+                "department": emp.department or "",
+                "shift_name": shift.name             if shift else "Belum di-assign",
+                "shift_type": shift.shift_type       if shift else "",
+                "shift_time": shift.time_range_label if shift else "",
+            })
+
+        return jsonify(result)
+
+    except Exception as exc:
+        from flask import current_app
+        current_app.logger.error(f"[shift_swap_candidates] error: {exc}", exc_info=True)
+        return jsonify({"error": "server_error", "detail": str(exc)}), 500
+
+
+@employee_bp.route("/shift-swap/<swap_id>/respond", methods=["POST"])
+@login_required
+def shift_swap_respond(swap_id: str):
+    """
+    B merespons pengajuan: accept atau reject.
+ 
+    Form fields:
+      action  : 'accept' | 'reject'
+      note    : catatan opsional dari B
+    """
+    from .models import ShiftSwapRequest
+    from sqlalchemy.exc import IntegrityError
+ 
+    swap_req = ShiftSwapRequest.query.filter_by(
+        id=swap_id, target_id=current_user.id
+    ).first_or_404()
+ 
+    if not swap_req.is_pending:
+        flash("Pengajuan ini sudah tidak bisa direspons.", "warning")
+        return redirect(url_for("employee.shift_swap"))
+ 
+    action = request.form.get("action", "").strip()
+    note   = request.form.get("note",   "").strip()
+ 
+    if action not in ("accept", "reject"):
+        flash("Aksi tidak valid.", "error")
+        return redirect(url_for("employee.shift_swap"))
+ 
+    now = now_wib()
+ 
+    if action == "reject":
+        swap_req.status      = "rejected"
+        swap_req.target_note = note or None
+        swap_req.resolved_at = now
+ 
+        # Notif ke A
+        db.session.add(Notification(
+            id       = str(__import__("uuid").uuid4()),
+            user_id  = swap_req.requester_id,
+            type     = "shift_swap_rejected",
+            title    = "Pengajuan Tukar Shift Ditolak",
+            body     = (
+                f"{current_user.full_name} menolak pengajuan tukar shift "
+                f"pada {format_date_id(swap_req.swap_date)}."
+                + (f" Catatan: {note}" if note else "")
+            ),
+            channel  = "in_app",
+            ref_type = "shift_swap_request",
+            ref_id   = swap_req.id,
+        ))
+        db.session.commit()
+        flash("Pengajuan tukar shift berhasil ditolak.", "info")
+        return redirect(url_for("employee.shift_swap"))
+ 
+    # ── ACCEPT ────────────────────────────────────────────────────────────────
+    # 1. Hitung effective_until berdasarkan duration_days (lewati weekend/libur)
+    # 2. Buat WorkSchedule override untuk A (pakai shift B, mulai swap_date)
+    # 3. Buat WorkSchedule override untuk B (pakai shift A, mulai swap_date)
+    # 4. Setelah effective_until, override expired → jadwal kembali ke rotasi normal
+    # 5. Notif ke A dan semua manajer terkait
+
+    req_user = User.query.get(swap_req.requester_id)
+    tgt_user = current_user
+
+    # Hitung effective_until: swap_date + duration_days hari kerja (Mon–Fri)
+    duration_days = getattr(swap_req, "duration_days", 1) or 1
+
+    def _add_work_days(start: date, n_days: int) -> date:
+        """Tambah n_days hari kerja (Senin–Jumat) dari start."""
+        if n_days <= 1:
+            return start
+        d, added = start, 0
+        while added < (n_days - 1):
+            d = d + timedelta(days=1)
+            if d.weekday() < 5:   # 0=Mon … 4=Fri
+                added += 1
+        return d
+
+    eff_until = _add_work_days(swap_req.swap_date, duration_days)
+
+    # Office masing-masing pihak
+    req_uo = UserOffice.query.filter_by(user_id=req_user.id, is_primary=True).first()
+    tgt_uo = UserOffice.query.filter_by(user_id=tgt_user.id, is_primary=True).first()
+    req_office_id = req_uo.office_id if req_uo else None
+    tgt_office_id = tgt_uo.office_id if tgt_uo else None
+
+    ws_req = WorkSchedule(
+        id             = str(__import__("uuid").uuid4()),
+        user_id        = swap_req.requester_id,
+        office_id      = req_office_id or tgt_office_id,
+        shift_id       = swap_req.target_shift_id,    # A dapat shift B
+        work_days      = list(range(0, 5)),            # Mon–Fri (override berlaku setiap hari kerja)
+        day_off_day    = [],
+        effective_from = swap_req.swap_date,
+        effective_until= eff_until,
+        note           = f"[SWAP {duration_days}d] Tukar shift dengan {tgt_user.full_name} — swap_req={swap_req.id}",
+        created_by     = tgt_user.id,
+    )
+    ws_tgt = WorkSchedule(
+        id             = str(__import__("uuid").uuid4()),
+        user_id        = swap_req.target_id,
+        office_id      = tgt_office_id or req_office_id,
+        shift_id       = swap_req.requester_shift_id,  # B dapat shift A
+        work_days      = list(range(0, 5)),
+        day_off_day    = [],
+        effective_from = swap_req.swap_date,
+        effective_until= eff_until,
+        note           = f"[SWAP {duration_days}d] Tukar shift dengan {req_user.full_name} — swap_req={swap_req.id}",
+        created_by     = tgt_user.id,
+    )
+    db.session.add_all([ws_req, ws_tgt])
+    db.session.flush()
+ 
+    swap_req.status             = "accepted"
+    swap_req.target_note        = note or None
+    swap_req.resolved_at        = now
+    swap_req.req_override_ws_id = ws_req.id
+    swap_req.tgt_override_ws_id = ws_tgt.id
+
+    req_shift_label = swap_req.requester_shift.name if swap_req.requester_shift else "—"
+    tgt_shift_label = swap_req.target_shift.name   if swap_req.target_shift   else "—"
+    dur_label       = f"{duration_days} hari kerja" if duration_days > 1 else "1 hari"
+
+    # Notif ke A: diterima + info auto-revert
+    db.session.add(Notification(
+        id       = str(__import__("uuid").uuid4()),
+        user_id  = swap_req.requester_id,
+        type     = "shift_swap_accepted",
+        title    = "Pengajuan Tukar Shift Diterima ✓",
+        body     = (
+            f"{tgt_user.full_name} menyetujui tukar shift. "
+            f"Kamu akan bertugas {tgt_shift_label} mulai {format_date_id(swap_req.swap_date)} "
+            f"selama {dur_label}. Setelah itu jadwal kembali ke rotasi normal otomatis."
+        ),
+        channel  = "in_app",
+        ref_type = "shift_swap_request",
+        ref_id   = swap_req.id,
+    ))
+ 
+    # Notif ke semua manajer di kantor yang terlibat
+    office_ids = {req_office_id, tgt_office_id} - {None}
+    if office_ids:
+        manager_uos = (
+            UserOffice.query
+            .join(User, User.id == UserOffice.user_id)
+            .filter(
+                UserOffice.office_id.in_(office_ids),
+                User.role == "manager",
+                User.is_active == True,
+                User.deleted_at == None,
+            )
+            .all()
+        )
+        for muo in manager_uos:
+            db.session.add(Notification(
+                id       = str(__import__("uuid").uuid4()),
+                user_id  = muo.user_id,
+                type     = "shift_swap_info",
+                title    = "Info: Tukar Shift Disetujui",
+                body     = (
+                    f"{req_user.full_name} ({req_shift_label}) ↔ "
+                    f"{tgt_user.full_name} ({tgt_shift_label}) "
+                    f"mulai {format_date_id(swap_req.swap_date)} selama {dur_label} — sudah berlaku."
+                ),
+                channel  = "in_app",
+                ref_type = "shift_swap_request",
+                ref_id   = swap_req.id,
+            ))
+ 
+    try:
+        db.session.commit()
+        flash(
+            f"Tukar shift disetujui. {req_user.full_name} dan {tgt_user.full_name} "
+            f"menukar shift mulai {format_date_id(swap_req.swap_date)} selama {dur_label}. "
+            "Jadwal kembali otomatis setelah masa tukar selesai.",
+            "success",
+        )
+    except IntegrityError:
+        db.session.rollback()
+        flash("Terjadi kesalahan saat menyimpan. Coba lagi.", "error")
+ 
+    return redirect(url_for("employee.shift_swap"))
+ 
+ 
+@employee_bp.route("/shift-swap/<swap_id>/cancel", methods=["POST"])
+@login_required
+def shift_swap_cancel(swap_id: str):
+    """A membatalkan pengajuan (hanya selama masih pending)."""
+    from .models import ShiftSwapRequest
+ 
+    swap_req = ShiftSwapRequest.query.filter_by(
+        id=swap_id, requester_id=current_user.id
+    ).first_or_404()
+ 
+    if not swap_req.is_pending:
+        flash("Hanya pengajuan berstatus 'Menunggu' yang bisa dibatalkan.", "warning")
+        return redirect(url_for("employee.shift_swap"))
+ 
+    swap_req.status      = "cancelled"
+    swap_req.resolved_at = now_wib()
+ 
+    # Hapus notif pending yang sudah dikirim ke B (opsional, tandai read)
+    Notification.query.filter_by(
+        ref_type="shift_swap_request",
+        ref_id=swap_req.id,
+        user_id=swap_req.target_id,
+        is_read=False,
+    ).update({"is_read": True})
+ 
+    db.session.commit()
+    flash("Pengajuan tukar shift berhasil dibatalkan.", "info")
+    return redirect(url_for("employee.shift_swap"))
+ 
+ 
 # =============================================================================
 #  Employee — Rekening Bank / E-Wallet
 # =============================================================================
@@ -1809,12 +2259,26 @@ def dashboard():
         .limit(10)
         .all()
     )
+    # ── type_label & date_label dihitung di sini karena LeaveRequest model
+    # tidak memiliki properti tersebut (AttributeError jika dipanggil langsung).
+    # Gunakan _() agar teks masuk ke katalog terjemahan Flask-Babel.
+    _LEAVE_TYPE_LABELS = {
+        "sick":      _("Sakit"),
+        "day_off":   _("Izin"),
+        "extra_off": _("Cuti"),
+    }
+
+    def _leave_date_label(lv) -> str:
+        if lv.start_date == lv.end_date:
+            return format_date_id(lv.start_date)
+        return f"{format_date_id(lv.start_date)} – {format_date_id(lv.end_date)}"
+
     pending_leaves = [
         {
             "id":         leave.id,
             "name":       leave.user.full_name,
-            "type_label": leave.type_label,
-            "date_label": leave.date_label,
+            "type_label": _LEAVE_TYPE_LABELS.get(leave.leave_type, leave.leave_type),
+            "date_label": _leave_date_label(leave),
         }
         for leave in pending_leave_objs
     ]
@@ -1914,14 +2378,6 @@ def employees():
 @login_required
 @role_required(ROLE_MANAGER)
 def employee_create():
-    from flask import request, jsonify
-    from flask_login import current_user
-    from .models import (
-        db, User, Office, UserOffice, WorkSchedule, Shift,
-        PicoAccount, ROLE_EMPLOYEE
-    )
-    from .routes import generate_password_hash, write_audit, now_wib, today_wib, _
- 
     data     = request.get_json(silent=True) or {}
     required = ["full_name", "email", "password", "office_id"]
     missing  = [k for k in required if not data.get(k)]
@@ -2035,11 +2491,6 @@ def employee_update(user_id):
  
     Ganti route PUT /manager/employees/<user_id> dengan fungsi ini.
     """
-    from flask import request, jsonify
-    from flask_login import current_user
-    from .models import db, User
-    from .routes import write_audit, now_wib, _
- 
     user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
  
     # [BUG-7 FIX] Terima JSON atau form data
@@ -3082,19 +3533,38 @@ def shift_schedule_set():
 @role_required(ROLE_MANAGER)
 def shift_schedule_swap():
     """
-    Tukar shift antara dua karyawan (efektif seketika, permanen).
+    Tukar shift antara dua karyawan (sementara, dengan durasi, bukan permanen).
 
-    Body JSON: { "user_id_a": "<uuid>", "user_id_b": "<uuid>" }
+    Body JSON:
+      {
+        "user_id_a":     "<uuid>",
+        "user_id_b":     "<uuid>",
+        "swap_date":     "YYYY-MM-DD",   # tanggal mulai (default: hari ini)
+        "duration_days": 1..7           # hari kerja (default: 1, maks: 7)
+      }
+
+    Pola kerja:
+      • Buat WorkSchedule override untuk A (shift B, mulai swap_date s/d eff_until)
+      • Buat WorkSchedule override untuk B (shift A, mulai swap_date s/d eff_until)
+      • Setelah effective_until, override expire → jadwal kembali ke rotasi normal
+        yang berlaku sesuai Assign Massal / Atur Periode.
+      • Hanya Shift 1 dan Shift 2 Produksi yang mengikuti rotasi otomatis
+        (ditentukan jadwal manajer, bukan oleh mekanisme swap ini).
 
     Validasi:
       • Keduanya harus karyawan aktif.
-      • Keduanya harus dari kantor yang sama.
-      • Keduanya harus punya WorkSchedule aktif.
+      • Keduanya harus punya WorkSchedule aktif di swap_date.
       • Shift keduanya harus berbeda.
     """
     data  = request.get_json(silent=True) or {}
-    uid_a = (data.get("user_id_a") or "").strip()
-    uid_b = (data.get("user_id_b") or "").strip()
+    uid_a         = (data.get("user_id_a") or "").strip()
+    uid_b         = (data.get("user_id_b") or "").strip()
+    swap_date_s   = (data.get("swap_date") or "").strip()
+    # Manajer juga bisa memilih durasi 1–7 hari kerja secara bebas.
+    try:
+        duration_days = max(1, min(7, int(data.get("duration_days", 1) or 1)))
+    except (ValueError, TypeError):
+        duration_days = 1
 
     if not uid_a or not uid_b:
         return jsonify({"message": _("user_id_a dan user_id_b wajib diisi.")}), 400
@@ -3106,54 +3576,106 @@ def shift_schedule_swap():
 
     today_date = today_wib()
 
-    def _active_sched(uid):
+    try:
+        swap_date = date.fromisoformat(swap_date_s) if swap_date_s else today_date
+    except ValueError:
+        swap_date = today_date
+
+    if swap_date < today_date:
+        return jsonify({"message": _("Tanggal mulai tidak boleh di masa lalu.")}), 400
+
+    def _active_sched_at(uid, on_date):
         return WorkSchedule.query.filter(
             WorkSchedule.user_id        == uid,
-            WorkSchedule.effective_from <= today_date,
+            WorkSchedule.effective_from <= on_date,
             db.or_(
                 WorkSchedule.effective_until == None,   # noqa: E711
-                WorkSchedule.effective_until >= today_date,
+                WorkSchedule.effective_until >= on_date,
             ),
         ).order_by(WorkSchedule.effective_from.desc()).first()
 
-    sched_a = _active_sched(uid_a)
-    sched_b = _active_sched(uid_b)
+    sched_a = _active_sched_at(uid_a, swap_date)
+    sched_b = _active_sched_at(uid_b, swap_date)
 
     if not sched_a or not sched_b:
-        return jsonify({"message": _("Salah satu karyawan tidak memiliki jadwal aktif.")}), 404
+        return jsonify({"message": _("Salah satu karyawan tidak memiliki jadwal aktif di tanggal tersebut.")}), 404
 
-    # Validasi office dihapus — karyawan antar gedung boleh tukar shift.
     if sched_a.shift_id == sched_b.shift_id:
         return jsonify({"message": _("Kedua karyawan sudah berada di shift yang sama.")}), 400
 
-    # Swap shift_id
-    old_a, old_b     = sched_a.shift_id, sched_b.shift_id
-    sched_a.shift_id = old_b
-    sched_b.shift_id = old_a
+    # Hitung effective_until
+    def _add_work_days(start: date, n: int) -> date:
+        if n <= 1:
+            return start
+        d, added = start, 0
+        while added < (n - 1):
+            d += timedelta(days=1)
+            if d.weekday() < 5:
+                added += 1
+        return d
+
+    eff_until = _add_work_days(swap_date, duration_days)
+
+    old_a, old_b = sched_a.shift_id, sched_b.shift_id
+
+    # Buat override sementara (bukan potong permanen)
+    uo_a = UserOffice.query.filter_by(user_id=uid_a, is_primary=True).first()
+    uo_b = UserOffice.query.filter_by(user_id=uid_b, is_primary=True).first()
+
+    db.session.add(WorkSchedule(
+        id              = str(__import__("uuid").uuid4()),
+        user_id         = uid_a,
+        office_id       = (uo_a.office_id if uo_a else None) or sched_a.office_id,
+        shift_id        = old_b,          # A dapat shift B
+        work_days       = list(range(0, 5)),
+        day_off_day     = [],
+        effective_from  = swap_date,
+        effective_until = eff_until,
+        note            = f"[MGR-SWAP {duration_days}d] ↔ {user_b.full_name} — {swap_date.isoformat()}",
+        created_by      = current_user.id,
+    ))
+    db.session.add(WorkSchedule(
+        id              = str(__import__("uuid").uuid4()),
+        user_id         = uid_b,
+        office_id       = (uo_b.office_id if uo_b else None) or sched_b.office_id,
+        shift_id        = old_a,          # B dapat shift A
+        work_days       = list(range(0, 5)),
+        day_off_day     = [],
+        effective_from  = swap_date,
+        effective_until = eff_until,
+        note            = f"[MGR-SWAP {duration_days}d] ↔ {user_a.full_name} — {swap_date.isoformat()}",
+        created_by      = current_user.id,
+    ))
 
     write_audit(
-        "work_schedule.shift_swap",
+        "work_schedule.shift_swap_temp",
         table     = "work_schedules",
         record_id = sched_a.id,
         old_data  = {"user_a_shift": str(old_a) if old_a else None,
                      "user_b_shift": str(old_b) if old_b else None},
         new_data  = {"user_a_shift": str(old_b) if old_b else None,
                      "user_b_shift": str(old_a) if old_a else None,
+                     "swap_date":    swap_date.isoformat(),
+                     "eff_until":    eff_until.isoformat(),
+                     "duration_days": duration_days,
                      "swapped_with": uid_b},
     )
     db.session.commit()
 
-    shift_a = get_user_shift(user_a)
-    shift_b = get_user_shift(user_b)
-
+    dur_label = f"{duration_days} hari kerja" if duration_days > 1 else "1 hari"
     return jsonify({
         "status":  "ok",
         "message": _(
-            "Shift %(a)s ↔ %(b)s berhasil ditukar.",
+            "Shift %(a)s ↔ %(b)s ditukar selama %(dur)s mulai %(tgl)s. "
+            "Jadwal kembali otomatis setelah masa tukar selesai.",
             a=user_a.full_name, b=user_b.full_name,
+            dur=dur_label, tgl=swap_date.isoformat(),
         ),
-        "user_a": {"id": uid_a, "shift_label": shift_a.type_label if shift_a else "—"},
-        "user_b": {"id": uid_b, "shift_label": shift_b.type_label if shift_b else "—"},
+        "user_a": {"id": uid_a},
+        "user_b": {"id": uid_b},
+        "swap_date":    swap_date.isoformat(),
+        "eff_until":    eff_until.isoformat(),
+        "duration_days": duration_days,
     })
 
 
@@ -3492,6 +4014,207 @@ def manager_leave_cancel(leave_id):
     return jsonify({"status": "ok", "message": _("Pengajuan dibatalkan.")})
 
 
+# =============================================================================
+#  Manager — Corrections  (FIXED — semua bug diperbaiki)
+# =============================================================================
+
+def _dayoff_to_dict(d):
+    return {
+        "id":           d.id,
+        "date":         str(d.date),
+        "name":         d.name,
+        "dayoff_type":  d.dayoff_type if hasattr(d, "dayoff_type") else "perusahaan",
+        "applies_to":   d.applies_to,
+        "office_id":    d.office_id,
+        "scope_label":  (_("Semua Karyawan") if d.applies_to == "all"
+                         else (d.office.name if d.office else "—")),
+        "note":         d.note or "",
+        "declarer":     (d.declarer.full_name if d.declarer else ""),
+    }
+
+@manager_bp.route("/company-calendar")
+@login_required
+@role_required(ROLE_MANAGER)
+def company_calendar():
+    """
+    Halaman Kalender Perusahaan — menggantikan /company-dayoffs lama.
+    Mengirim SEMUA dayoff (tahun sekarang ± 1) agar JS bisa render bebas.
+    """
+    current_year = today_wib().year
+    all_offices  = Office.query.filter_by(is_active=True).order_by(Office.name).all()
+ 
+    year_from = current_year - 1
+    year_to   = current_year + 2
+ 
+    dayoffs = (
+        CompanyDayOff.query
+        .filter(
+            db.extract("year", CompanyDayOff.date) >= year_from,
+            db.extract("year", CompanyDayOff.date) <= year_to,
+        )
+        .order_by(CompanyDayOff.date.asc())
+        .all()
+    )
+ 
+    dayoffs_json = json.dumps([_dayoff_to_dict(d) for d in dayoffs],
+                              ensure_ascii=False)
+ 
+    today_str = today_wib().isoformat()
+ 
+    return render_template(
+        "manager/company_calendar.html",
+        all_offices     = all_offices,
+        dayoffs_json    = dayoffs_json,
+        selected_year   = current_year,
+        available_years = list(range(year_from, year_to + 1)),
+        today_str       = today_str,
+    )
+ 
+ 
+# ── Backward-compat redirect /manager/company-dayoffs → /manager/kalender ────
+@manager_bp.route("/company-dayoffs")
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs():
+    from flask import redirect, url_for
+    return redirect(url_for("manager.company_calendar"))
+ 
+ 
+# ── POST /manager/company-dayoffs  (create — tidak berubah, tambah dayoff_type) ──
+@manager_bp.route("/company-dayoffs", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_create():
+    data        = request.get_json(silent=True) or {}
+    name        = (data.get("name") or "").strip()
+    dates_raw   = data.get("dates") or []
+    applies_to  = data.get("applies_to", "all")
+    office_id   = (data.get("office_id") or "").strip() or None
+    note        = (data.get("note") or "").strip() or None
+    dayoff_type = (data.get("dayoff_type") or "perusahaan").strip()
+ 
+    VALID_TYPES = ("nasional", "bersama", "mingguan", "perusahaan")
+ 
+    if not name:
+        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
+    if not dates_raw:
+        return jsonify({"message": _("Pilih minimal satu tanggal.")}), 400
+    if applies_to not in ("all", "office"):
+        return jsonify({"message": _("applies_to tidak valid.")}), 400
+    if dayoff_type not in VALID_TYPES:
+        dayoff_type = "perusahaan"
+    if applies_to == "office":
+        if not office_id:
+            return jsonify({"message": _("Pilih kantor untuk libur per-kantor.")}), 400
+        if not Office.query.get(office_id):
+            return jsonify({"message": _("Kantor tidak ditemukan.")}), 400
+ 
+    created_objs = []
+    skipped      = []
+    for ds in dates_raw:
+        try:
+            d = date.fromisoformat(ds)
+        except ValueError:
+            continue
+        if CompanyDayOff.query.filter(
+            CompanyDayOff.date       == d,
+            CompanyDayOff.applies_to == applies_to,
+            CompanyDayOff.office_id  == office_id,
+        ).first():
+            skipped.append(ds)
+            continue
+        obj = CompanyDayOff(
+            date        = d,
+            name        = name,
+            applies_to  = applies_to,
+            dayoff_type = dayoff_type,
+            office_id   = office_id if applies_to == "office" else None,
+            declared_by = current_user.id,
+            note        = note,
+        )
+        db.session.add(obj)
+        created_objs.append(obj)
+ 
+    if not created_objs:
+        return jsonify({"message": _("Semua tanggal yang dipilih sudah terdaftar.")}), 409
+ 
+    for obj in created_objs:
+        _apply_company_dayoff_to_attendance(obj.date, applies_to, office_id)
+ 
+    write_audit("company_dayoff.create", table="company_day_offs",
+                new_data={"name": name, "dates": [str(o.date) for o in created_objs],
+                          "applies_to": applies_to, "dayoff_type": dayoff_type})
+    db.session.commit()
+ 
+    msg = _("%(n)s hari libur berhasil ditambahkan.", n=len(created_objs))
+    if skipped:
+        msg += " " + _("%(n)s tanggal dilewati (sudah ada).", n=len(skipped))
+ 
+    return jsonify({
+        "status":  "ok",
+        "message": msg,
+        "created": [str(o.date) for o in created_objs],
+        # Kirim back objek baru agar FE bisa update state tanpa reload
+        "dayoffs": [_dayoff_to_dict(o) for o in created_objs],
+    })
+ 
+ 
+# ── DELETE /manager/company-dayoffs/<id>  (validasi deadline hari H) ──────────
+@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["DELETE"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_delete(dayoff_id):
+    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
+ 
+    # Batas: hanya boleh hapus s.d. hari H (tanggal libur itu sendiri)
+    today = today_wib()
+    if dayoff.date < today:
+        return jsonify({
+            "message": _("Tidak dapat menghapus — hari libur ini sudah lewat (%(d)s).",
+                         d=str(dayoff.date))
+        }), 403
+ 
+    _revert_company_dayoff_attendance(dayoff)
+    write_audit("company_dayoff.delete", table="company_day_offs", record_id=dayoff.id,
+                old_data={"name": dayoff.name, "date": str(dayoff.date)})
+    db.session.delete(dayoff)
+    db.session.commit()
+    return jsonify({"status": "ok", "message": _("Hari libur berhasil dihapus.")})
+ 
+ 
+# ── PUT /manager/company-dayoffs/<id>  (validasi deadline hari H) ─────────────
+@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def company_dayoffs_update(dayoff_id):
+    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
+ 
+    # Batas: hanya boleh edit s.d. hari H (tanggal libur itu sendiri)
+    today = today_wib()
+    if dayoff.date < today:
+        return jsonify({
+            "message": _("Tidak dapat mengedit — hari libur ini sudah lewat (%(d)s).",
+                         d=str(dayoff.date))
+        }), 403
+ 
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+ 
+    if not name:
+        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
+ 
+    dayoff.name = name
+    dayoff.note = (data.get("note") or "").strip() or None
+    write_audit("company_dayoff.update", table="company_day_offs", record_id=dayoff.id,
+                new_data={"name": dayoff.name})
+    db.session.commit()
+ 
+    return jsonify({
+        "status":  "ok",
+        "message": _("Hari libur diperbarui."),
+        # Kembalikan objek terupdate agar FE update state tanpa reload
+        "dayoff":  _dayoff_to_dict(dayoff),
+    })
 
 
 # =============================================================================
@@ -3796,17 +4519,6 @@ def corrections_missing_dates():
 @role_required(ROLE_MANAGER)
 def attendance_log_lookup():
      
-    from flask import request, jsonify
-    from flask_login import current_user
-    from .models import (
-        db, User, UserOffice, AttendanceLog, Shift,
-        ROLE_EMPLOYEE
-    )
-    from .routes import (
-        get_user_shift, today_wib, WIB, ROLE_EMPLOYEE,
-        _serialize_log
-    )
- 
     user_id_str = request.args.get("user_id", "").strip()
     date_str    = request.args.get("date",    "").strip()
  
@@ -4933,7 +5645,7 @@ def backup_sql():
         if isinstance(val, _time):
             return "'" + val.strftime("%H:%M:%S") + "'"
         if isinstance(val, (dict, list)):
-            return "'" + _json.dumps(val, ensure_ascii=False).replace("'", "''") + "'"
+            return "'" + json.dumps(val, ensure_ascii=False).replace("'", "''") + "'"
         # String / Enum / UUID / Text
         return "'" + str(val).replace("'", "''") + "'"
 
@@ -6025,134 +6737,6 @@ def performance_data():
     return jsonify({"rows": rows, "page": page, "per_page": per_page,
                     "total": pagination.total, "pages": pagination.pages})
 
-
-# =============================================================================
-#  Manager — Company Day Offs
-# =============================================================================
-
-@manager_bp.route("/company-dayoffs")
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs():
-    year_str = request.args.get("year", "")
-    try:
-        year = int(year_str)
-    except ValueError:
-        year = today_wib().year
-
-    current_year = today_wib().year
-    all_offices  = Office.query.filter_by(is_active=True).order_by(Office.name).all()
-    dayoffs = (
-        CompanyDayOff.query
-        .filter(db.extract("year", CompanyDayOff.date) == year)
-        .order_by(CompanyDayOff.date.asc())
-        .all()
-    )
-
-    return render_template(
-        "manager/company_dayoffs.html",
-        dayoffs         = dayoffs,
-        all_offices     = all_offices,
-        selected_year   = year,
-        available_years = list(range(current_year - 1, current_year + 3)),
-    )
-
-
-@manager_bp.route("/company-dayoffs", methods=["POST"])
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs_create():
-    data       = request.get_json(silent=True) or {}
-    name       = (data.get("name") or "").strip()
-    dates_raw  = data.get("dates") or []
-    applies_to = data.get("applies_to", "all")
-    office_id  = (data.get("office_id") or "").strip() or None
-    note       = (data.get("note") or "").strip() or None
-
-    if not name:
-        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
-    if not dates_raw:
-        return jsonify({"message": _("Pilih minimal satu tanggal.")}), 400
-    if applies_to not in ("all", "office"):
-        return jsonify({"message": _("applies_to tidak valid.")}), 400
-    if applies_to == "office":
-        if not office_id:
-            return jsonify({"message": _("Pilih kantor untuk libur per-kantor.")}), 400
-        if not Office.query.get(office_id):
-            return jsonify({"message": _("Kantor tidak ditemukan.")}), 400
-
-    created = []
-    skipped = []
-    for ds in dates_raw:
-        try:
-            d = date.fromisoformat(ds)
-        except ValueError:
-            continue
-        if CompanyDayOff.query.filter(
-            CompanyDayOff.date       == d,
-            CompanyDayOff.applies_to == applies_to,
-            CompanyDayOff.office_id  == office_id,
-        ).first():
-            skipped.append(ds)
-            continue
-        db.session.add(CompanyDayOff(
-            date        = d,
-            name        = name,
-            applies_to  = applies_to,
-            office_id   = office_id if applies_to == "office" else None,
-            declared_by = current_user.id,
-            note        = note,
-        ))
-        created.append(ds)
-
-    if not created:
-        return jsonify({"message": _("Semua tanggal yang dipilih sudah terdaftar.")}), 409
-
-    for ds in created:
-        _apply_company_dayoff_to_attendance(date.fromisoformat(ds), applies_to, office_id)
-
-    write_audit("company_dayoff.create", table="company_day_offs",
-                new_data={"name": name, "dates": created, "applies_to": applies_to})
-    db.session.commit()
-
-    msg = _("%(n)s hari libur berhasil ditambahkan.", n=len(created))
-    if skipped:
-        msg += " " + _("%(n)s tanggal dilewati (sudah ada).", n=len(skipped))
-    return jsonify({"status": "ok", "message": msg, "created": created})
-
-
-@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["DELETE"])
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs_delete(dayoff_id):
-    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
-    _revert_company_dayoff_attendance(dayoff)
-    write_audit("company_dayoff.delete", table="company_day_offs", record_id=dayoff.id,
-                old_data={"name": dayoff.name, "date": str(dayoff.date)})
-    db.session.delete(dayoff)
-    db.session.commit()
-    return jsonify({"status": "ok", "message": _("Hari libur berhasil dihapus.")})
-
-
-@manager_bp.route("/company-dayoffs/<dayoff_id>", methods=["PUT"])
-@login_required
-@role_required(ROLE_MANAGER)
-def company_dayoffs_update(dayoff_id):
-    dayoff = CompanyDayOff.query.get_or_404(dayoff_id)
-    data   = request.get_json(silent=True) or {}
-    name   = (data.get("name") or "").strip()
-
-    if not name:
-        return jsonify({"message": _("Nama hari libur wajib diisi.")}), 400
-
-    dayoff.name = name
-    dayoff.note = (data.get("note") or "").strip() or None
-    write_audit("company_dayoff.update", table="company_day_offs", record_id=dayoff.id,
-                new_data={"name": dayoff.name})
-    db.session.commit()
-    return jsonify({"status": "ok", "message": _("Hari libur diperbarui.")})
-
-
 # =============================================================================
 #  Blueprint: executive
 # =============================================================================
@@ -6525,6 +7109,137 @@ def mark_absent_at_cutoff(shift_type=None):
     return count
  
 
+def auto_rotate_production_shifts():
+    """
+    Rotasi otomatis shift_1 (Produksi 1) ↔ shift_2 (Produksi 2) setiap awal minggu.
+
+    Dipanggil oleh APScheduler setiap Senin jam 00:01 WIB.
+
+    Aturan:
+      • Hanya karyawan dengan schedule aktif shift_1 atau shift_2 yang diproses.
+      • Karyawan shift_1 → pindah shift_2, dan sebaliknya.
+      • Jika tidak ada pasangan di kantor yang sama → skip karyawan itu.
+      • Pola "potong & buat baru": schedule lama di-set effective_until = kemarin,
+        schedule baru dibuat mulai hari ini (Senin) s/d Minggu depan.
+      • Tidak menyentuh shift lain (management, shift_3–6).
+      • Skenario A: rotasi tetap jalan walau ada swap manual sebelumnya.
+
+    Returns:
+        int — jumlah karyawan yang berhasil dirotasi.
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    now         = now_wib()
+    today       = now.date()           # Senin dini hari
+    yesterday   = today - timedelta(days=1)   # Minggu kemarin
+    next_sunday = today + timedelta(days=6)   # Minggu depan
+
+    count = 0
+
+    # ── 1. Kumpulkan karyawan aktif dengan schedule shift_1 atau shift_2 ──────
+    employees = User.query.filter_by(
+        role      = ROLE_EMPLOYEE,
+        is_active = True,
+        deleted_at = None,
+    ).all()
+
+    to_rotate = []  # list of (user, current_schedule, current_shift)
+
+    for emp in employees:
+        sched = WorkSchedule.query.filter(
+            WorkSchedule.user_id        == emp.id,
+            WorkSchedule.effective_from <= today,
+            db.or_(
+                WorkSchedule.effective_until == None,   # noqa: E711
+                WorkSchedule.effective_until >= today,
+            ),
+        ).order_by(WorkSchedule.effective_from.desc()).first()
+
+        if not sched or not sched.shift_id:
+            continue
+
+        shift = Shift.query.filter_by(id=sched.shift_id, is_active=True).first()
+        if not shift or shift.shift_type not in ("shift_1", "shift_2"):
+            continue
+
+        to_rotate.append((emp, sched, shift))
+
+    if not to_rotate:
+        current_app.logger.info(
+            "[auto_rotate] Tidak ada karyawan shift_1/shift_2 aktif — skip."
+        )
+        return 0
+
+    # ── 2. Helper: cari shift pasangan di kantor yang sama ───────────────────
+    def _get_partner_shift(current_shift):
+        target_type = "shift_2" if current_shift.shift_type == "shift_1" else "shift_1"
+        return Shift.query.filter_by(
+            office_id  = current_shift.office_id,
+            shift_type = target_type,
+            is_active  = True,
+        ).first()
+
+    # ── 3. Proses rotasi per karyawan ────────────────────────────────────────
+    for emp, sched, current_shift in to_rotate:
+        try:
+            partner_shift = _get_partner_shift(current_shift)
+
+            if partner_shift is None:
+                current_app.logger.warning(
+                    f"[auto_rotate] Tidak ada partner shift untuk "
+                    f"user={emp.id} shift={current_shift.shift_type} "
+                    f"office={current_shift.office_id} — skip."
+                )
+                continue
+
+            if sched.effective_from >= today:
+                # Schedule mulai hari ini → update langsung, tidak ada histori yang perlu dijaga
+                sched.shift_id        = partner_shift.id
+                sched.effective_until = next_sunday
+                sched.note            = f"[AUTO-ROTATE] Rotasi otomatis {today.isoformat()}"
+            else:
+                # Schedule lama → potong kemarin, buat record baru mulai hari ini
+                sched.effective_until = yesterday
+
+                db.session.add(WorkSchedule(
+                    user_id         = emp.id,
+                    office_id       = sched.office_id,
+                    shift_id        = partner_shift.id,
+                    work_days       = sched.work_days,
+                    day_off_day     = sched.day_off_day,
+                    effective_from  = today,
+                    effective_until = next_sunday,
+                    note            = f"[AUTO-ROTATE] Rotasi otomatis {today.isoformat()}",
+                    created_by      = None,  # system job, bukan user
+                ))
+
+            db.session.commit()
+            count += 1
+
+            current_app.logger.info(
+                f"[auto_rotate] {emp.full_name}: "
+                f"{current_shift.shift_type} → {partner_shift.shift_type} "
+                f"({today.isoformat()} s/d {next_sunday.isoformat()})"
+            )
+
+        except IntegrityError:
+            db.session.rollback()
+            current_app.logger.warning(
+                f"[auto_rotate] IntegrityError user={emp.id} — diabaikan."
+            )
+        except Exception as exc:
+            db.session.rollback()
+            current_app.logger.error(
+                f"[auto_rotate] Error user={emp.id}: {exc}"
+            )
+
+    current_app.logger.info(
+        f"[auto_rotate] Selesai — {count} karyawan dirotasi "
+        f"({today.isoformat()} s/d {next_sunday.isoformat()})."
+    )
+    return count
+
+
 def _notify_managers_absent(
     employee: User,
     work_date: date,
@@ -6532,16 +7247,15 @@ def _notify_managers_absent(
 ) -> None:
     """Kirim notifikasi ke semua manager aktif saat karyawan ditandai absent."""
     shift_info = f" [{shift.type_label}]" if shift else ""
+    date_str   = work_date.strftime('%d/%m/%Y')
     for mgr in User.query.filter_by(role=ROLE_MANAGER, is_active=True, deleted_at=None).all():
         db.session.add(Notification(
             user_id  = mgr.id,
             type     = "absent_alert",
-            title    = f"{employee.full_name} tidak hadir{shift_info}",
-            body     = (
-                f"{employee.full_name} belum absensi pada "
-                f"{work_date.strftime('%d/%m/%Y')}{shift_info} "
-                f"dan ditandai Tidak Hadir."
-            ),
+            title    = _("%(name)s tidak hadir%(shift)s",
+                         name=employee.full_name, shift=shift_info),
+            body     = _("%(name)s belum absensi pada %(date)s%(shift)s dan ditandai Tidak Hadir.",
+                         name=employee.full_name, date=date_str, shift=shift_info),
             channel  = "in_app",
             ref_type = "attendance",
         ))
@@ -6589,7 +7303,6 @@ def _build_trend(offices: list, days: int = 30) -> list[dict]:
 
 def _apply_company_dayoff_to_attendance(work_date, applies_to, office_id):
     from .models import db, User, UserOffice, AttendanceLog, CompanyDayOff
-    from .routes import _get_affected_employees, get_user_shift, WIB, now_wib
  
     for emp in _get_affected_employees(applies_to, office_id):
         # [BUG-3 FIX] Konversi created_at dengan aman

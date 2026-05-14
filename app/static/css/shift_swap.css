@@ -1,0 +1,616 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   shift_swap.css  —  Halaman Tukar Shift
+   Selaras penuh dengan main.css (--brand, --radius, --shadow, --text-*)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Hero ────────────────────────────────────────────────────────────────── */
+.swap-hero {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow-xs);
+}
+.swap-hero-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-light);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.swap-hero-label {
+  font-size: 0.69rem;
+  font-weight: 500;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.2rem;
+}
+.swap-hero-value {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.swap-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem;
+  box-shadow: var(--shadow-xs);
+}
+.swap-tab {
+  flex: 1;
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    background var(--transition),
+    color var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-family: inherit;
+}
+.swap-tab:hover {
+  background: var(--brand-xlight);
+  color: var(--brand);
+}
+.swap-tab.active {
+  background: var(--brand);
+  color: #fff;
+}
+.swap-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 99px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0 4px;
+}
+.swap-tab.active .swap-tab-badge {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* ── Card ────────────────────────────────────────────────────────────────── */
+.swap-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.6rem;
+  box-shadow: var(--shadow-xs);
+}
+.swap-card--incoming {
+  border-left: 3px solid var(--brand);
+}
+
+.swap-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+.swap-card-person {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.swap-card-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swap-card-dept {
+  font-size: 0.7rem;
+  color: var(--text-faint);
+}
+
+/* Status badges */
+.swap-status-badge {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+.swap-status--pending {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.swap-status--accepted {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.swap-status--rejected {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.swap-status--cancelled,
+.swap-status--expired {
+  background: var(--bg);
+  color: var(--text-faint);
+}
+
+/* ── Exchange grid: tanggal, shift kamu, shift rekan ─────────────────────── */
+.swap-exchange {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 0.3rem;
+  column-gap: 0.65rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg);
+  border-radius: var(--radius-xs);
+  font-size: 0.78rem;
+  margin-bottom: 0.5rem;
+}
+.swap-exch-label {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.swap-exch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.swap-date-pill {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 0.1rem 0.45rem;
+  font-size: 0.71rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.swap-duration-pill {
+  background: var(--brand-light);
+  border: 1px solid var(--brand-mid);
+  color: var(--brand-dark);
+  border-radius: var(--radius-xs);
+  padding: 0.1rem 0.45rem;
+  font-size: 0.69rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.swap-arrow {
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+
+/* ── Auto-revert notice ──────────────────────────────────────────────────── */
+.swap-revert-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.71rem;
+  color: var(--success);
+  background: var(--success-bg);
+  border-radius: var(--radius-xs);
+  padding: 0.3rem 0.6rem;
+  margin-bottom: 0.45rem;
+  font-weight: 500;
+}
+
+/* ── Note ────────────────────────────────────────────────────────────────── */
+.swap-note {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: var(--bg);
+  border-radius: var(--radius-xs);
+  padding: 0.35rem 0.6rem;
+  margin-bottom: 0.4rem;
+  line-height: 1.5;
+}
+.swap-note--reply {
+  background: var(--warning-bg);
+}
+
+/* Meta / timestamp */
+.swap-card-meta {
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  margin-top: 0.35rem;
+}
+
+/* ── Action buttons ──────────────────────────────────────────────────────── */
+.swap-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+.swap-btn {
+  flex: 1;
+  padding: 0.52rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  transition:
+    opacity var(--transition),
+    transform 0.1s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+}
+.swap-btn:active {
+  transform: scale(0.97);
+}
+.swap-btn:hover {
+  opacity: 0.85;
+}
+.swap-btn--accept {
+  background: var(--success);
+  color: #fff;
+}
+.swap-btn--reject {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid #fca5a5;
+}
+.swap-btn--cancel {
+  background: var(--bg);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.swap-empty {
+  text-align: center;
+  padding: 3rem 1rem 2rem;
+  color: var(--text-faint);
+}
+.swap-empty svg {
+  opacity: 0.2;
+  margin: 0 auto 0.75rem;
+  display: block;
+}
+.swap-empty-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+.swap-empty-sub {
+  font-size: 0.75rem;
+}
+
+/* ── FAB ─────────────────────────────────────────────────────────────────── */
+.swap-fab {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+  right: 1.15rem;
+  z-index: 50;
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 18px rgba(79, 110, 247, 0.38);
+  cursor: pointer;
+  transition:
+    transform var(--transition),
+    box-shadow var(--transition);
+}
+.swap-fab:hover {
+  transform: scale(1.07);
+  box-shadow: 0 6px 22px rgba(79, 110, 247, 0.48);
+}
+.swap-fab:active {
+  transform: scale(0.95);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MODAL
+   ══════════════════════════════════════════════════════════════════════════ */
+.swap-modal-overlay,
+.respond-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 17, 23, 0.45);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  overflow-y: auto;
+}
+.swap-modal-overlay.open,
+.respond-modal-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.swap-modal,
+.respond-modal {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 1.35rem 1.25rem;
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  transform: scale(0.96) translateY(10px);
+  transition: transform 0.22s ease;
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 1px rgba(0, 0, 0, 0.04);
+  scrollbar-width: thin;
+}
+.swap-modal-overlay.open .swap-modal,
+.respond-modal-overlay.open .respond-modal {
+  transform: scale(1) translateY(0);
+}
+
+.swap-modal-title {
+  font-size: 0.97rem;
+  font-weight: 700;
+  margin-bottom: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-primary);
+}
+.swap-modal-close {
+  background: var(--bg);
+  border: none;
+  cursor: pointer;
+  color: var(--text-faint);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  transition:
+    background var(--transition),
+    color var(--transition);
+  flex-shrink: 0;
+}
+.swap-modal-close:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Required star */
+.required-star {
+  color: #ef4444;
+  margin-left: 2px;
+}
+
+/* Input error */
+.form-input.is-error {
+  border-color: #ef4444 !important;
+  background: #fff5f5 !important;
+}
+.form-error-msg {
+  font-size: 0.7rem;
+  color: var(--danger);
+  margin-top: 0.2rem;
+  display: none;
+}
+.form-error-msg.visible {
+  display: block;
+}
+
+/* ── Durasi kalkulasi otomatis ───────────────────────────────────────────── */
+.swap-dur-calc {
+  margin-top: 0.4rem;
+}
+.swap-dur-calc-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--brand-light);
+  border: 1px solid var(--brand-mid);
+  color: var(--brand-dark);
+  border-radius: var(--radius-xs);
+  padding: 0.28rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.swap-dur-calc-inner svg {
+  flex-shrink: 0;
+}
+
+/* ── Employee search ─────────────────────────────────────────────────────── */
+.swap-search-results {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 0.3rem;
+  box-shadow: var(--shadow-md);
+  scrollbar-width: thin;
+  background: var(--bg-card);
+}
+.swap-search-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.swap-search-item:hover {
+  background: var(--brand-xlight);
+}
+.swap-search-item + .swap-search-item {
+  border-top: 1px solid var(--border-light);
+}
+.swap-search-item.selected {
+  background: var(--brand-light);
+}
+.swap-search-item-info {
+  flex: 1;
+  min-width: 0;
+}
+.swap-search-item-name {
+  font-weight: 600;
+  font-size: 0.83rem;
+  color: var(--text-primary);
+}
+.swap-search-item-sub {
+  font-size: 0.7rem;
+  color: var(--text-faint);
+  margin-top: 1px;
+}
+.swap-search-empty,
+.swap-search-loading {
+  padding: 0.8rem 0.75rem;
+  text-align: center;
+  font-size: 0.77rem;
+  color: var(--text-faint);
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Employee chip ───────────────────────────────────────────────────────── */
+.swap-emp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--brand-light);
+  border: 1px solid var(--brand-mid);
+  color: var(--brand-dark);
+  border-radius: 99px;
+  padding: 0.28rem 0.55rem 0.28rem 0.7rem;
+  font-size: 0.79rem;
+  font-weight: 600;
+  margin-top: 0.35rem;
+  max-width: 100%;
+}
+.swap-emp-chip-remove {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--brand);
+  font-size: 0.72rem;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition);
+  padding: 0;
+}
+.swap-emp-chip-remove:hover {
+  background: var(--brand-mid);
+  color: #fff;
+}
+
+/* ── Swap preview ────────────────────────────────────────────────────────── */
+.sched-swap-preview {
+  background: var(--brand-xlight);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.9rem;
+  margin: 0.7rem 0;
+}
+.sched-swap-preview-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.45rem;
+}
+.sched-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-size: 0.77rem;
+  padding: 0.22rem 0;
+}
+.sched-preview-row + .sched-preview-row {
+  border-top: 1px dashed var(--border);
+}
+.sched-preview-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 55px;
+}
+
+/* ── Mobile ──────────────────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .swap-modal,
+  .respond-modal {
+    max-width: 100%;
+    border-radius: 14px;
+  }
+  .swap-modal-overlay,
+  .respond-modal-overlay {
+    padding: 0.65rem;
+  }
+  .swap-btn {
+    padding: 0.58rem 0.5rem;
+    font-size: 0.79rem;
+  }
+  .swap-exchange {
+    font-size: 0.75rem;
+  }
+  .swap-duration-options {
+    gap: 0.35rem;
+  }
+}

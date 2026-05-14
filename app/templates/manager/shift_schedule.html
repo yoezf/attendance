@@ -96,7 +96,19 @@ JavaScript) ──────────────────────�
   #}
   <div class="mgr-table-card">
     <div class="mgr-table-header">
-      <span class="mgr-table-title">{{ _('Daftar Karyawan & Shift') }}</span>
+      <div
+        style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap"
+      >
+        <span class="mgr-table-title">{{ _('Daftar Karyawan & Shift') }}</span>
+        <span
+          id="shift-filter-pill"
+          style="display: none"
+          class="ss-filter-pill"
+        >
+          <span id="shift-filter-label"></span>
+          <button id="shift-filter-clear" title="Hapus filter shift">×</button>
+        </span>
+      </div>
       <span
         class="mgr-td-muted"
         style="font-size: 0.75rem"
@@ -120,6 +132,7 @@ JavaScript) ──────────────────────�
           <tr
             data-office-id="{{ emp.office_id or '' }}"
             data-emp-id="{{ emp.id }}"
+            data-shift-type="{{ emp.shift.type if emp.shift else 'unassigned' }}"
           >
             {# Karyawan #}
             <td>
@@ -382,7 +395,8 @@ Shift ════════════════════════�
       <button class="modal-close" data-close="modal-swap">×</button>
     </div>
     <div class="modal-body">
-      <div class="notice notice-warning" style="margin-bottom: 1rem">
+      {# ── Info: sementara, bukan permanen ── #}
+      <div class="notice notice-info" style="margin-bottom: 1rem">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -392,60 +406,127 @@ Shift ════════════════════════�
           height="14"
           style="flex-shrink: 0"
         >
-          <path
-            d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3
-                   L13.71 3.86a2 2 0 00-3.42 0z"
-          />
-          <line x1="12" y1="9" x2="12" y2="13" />
-          <line x1="12" y1="17" x2="12.01" y2="17" />
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
-        {{ _('Pertukaran berlaku seketika dan permanen sampai diubah lagi.') }}
+        {{ _('Pertukaran bersifat sementara. Setelah tanggal akhir, karyawan
+        kembali ke jadwal aslinya.') }}
       </div>
-      <div class="form-grid" style="grid-template-columns: 1fr; gap: 0">
-        <div class="form-group">
+
+      {# ── Tanggal Mulai + Tanggal Akhir ── #}
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.75rem;
+          margin-bottom: 0.85rem;
+        "
+      >
+        <div class="form-group" style="margin-bottom: 0">
           <label class="form-label"
-            >{{ _('Karyawan A') }} <span class="req">*</span></label
+            >{{ _('Tanggal Mulai') }} <span class="req">*</span></label
           >
-          <select class="form-input form-select" id="swap-user-a">
-            <option value="">{{ _('Pilih karyawan...') }}</option>
-          </select>
-          <div class="sched-shift-hint" id="swap-a-info"></div>
+          <input type="date" class="form-input" id="swap-start-date" />
         </div>
-        <div class="sched-swap-arrow">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            width="18"
-            height="18"
-          >
-            <path d="M7 16V4m0 0L3 8m4-4l4 4" />
-            <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
-          </svg>
-        </div>
-        <div class="form-group">
+        <div class="form-group" style="margin-bottom: 0">
           <label class="form-label"
-            >{{ _('Karyawan B') }} <span class="req">*</span></label
+            >{{ _('Tanggal Akhir') }} <span class="req">*</span></label
           >
-          <select class="form-input form-select" id="swap-user-b">
-            <option value="">{{ _('Pilih karyawan...') }}</option>
-          </select>
-          <div class="sched-shift-hint" id="swap-b-info"></div>
+          <input type="date" class="form-input" id="swap-end-date" />
         </div>
       </div>
+
+      <div
+        class="notice notice-info"
+        id="swap-revert-hint"
+        style="
+          margin-bottom: 0.9rem;
+          font-size: 0.75rem;
+          padding: 0.45rem 0.65rem;
+        "
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="12"
+          height="12"
+          style="flex-shrink: 0"
+        >
+          <polyline points="1 4 1 10 7 10" />
+          <path d="M3.51 15a9 9 0 1 0 .49-3.72" />
+        </svg>
+        <span id="swap-revert-hint-text">Pilih tanggal mulai dan akhir.</span>
+      </div>
+
+      {# ── Karyawan A — Searchable ── #}
+      <div class="form-group">
+        <label class="form-label"
+          >{{ _('Karyawan A') }} <span class="req">*</span></label
+        >
+        <div class="swap-search-wrap" id="swap-search-wrap-a">
+          <input
+            type="text"
+            class="form-input"
+            id="swap-search-a"
+            placeholder="{{ _('Ketik nama karyawan...') }}"
+            autocomplete="off"
+          />
+          <input type="hidden" id="swap-user-a" />
+          <div class="swap-search-dropdown" id="swap-dropdown-a"></div>
+        </div>
+        <div class="sched-shift-hint" id="swap-a-info"></div>
+      </div>
+
+      <div class="sched-swap-arrow">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="18"
+          height="18"
+        >
+          <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+          <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+      </div>
+
+      {# ── Karyawan B — Searchable ── #}
+      <div class="form-group">
+        <label class="form-label"
+          >{{ _('Karyawan B') }} <span class="req">*</span></label
+        >
+        <div class="swap-search-wrap" id="swap-search-wrap-b">
+          <input
+            type="text"
+            class="form-input"
+            id="swap-search-b"
+            placeholder="{{ _('Ketik nama karyawan...') }}"
+            autocomplete="off"
+          />
+          <input type="hidden" id="swap-user-b" />
+          <div class="swap-search-dropdown" id="swap-dropdown-b"></div>
+        </div>
+        <div class="sched-shift-hint" id="swap-b-info"></div>
+      </div>
+
       <div id="swap-preview" class="sched-swap-preview" style="display: none">
         <div class="sched-swap-preview-label">
           {{ _('Preview pertukaran:') }}
         </div>
         <div id="swap-preview-rows"></div>
       </div>
+
       <div
         id="swap-error"
         class="form-error"
         style="display: none; margin-top: 0.75rem"
       ></div>
     </div>
+
     <div class="modal-footer">
       <button class="btn-modal-cancel" data-close="modal-swap">
         {{ _('Batal') }}

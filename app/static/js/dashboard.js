@@ -82,7 +82,10 @@ function updateCheckoutButton(ctx) {
     btn.classList.remove("btn-checkin-out");
     btn.classList.add("btn-checkin-out-early");
     if (ctx.checkout_open && note) {
-      note.textContent = `Check-out tersedia mulai pukul ${ctx.checkout_open} WIB.`;
+      note.textContent = (
+        window.APP.I18N.checkoutOpenAt ||
+        "Check-out tersedia mulai pukul {time} WIB."
+      ).replace("{time}", ctx.checkout_open);
     }
   } else if (ctx.can_checkout) {
     // Dalam window checkout → aktifkan (gps.js enable saat GPS fix)
@@ -117,7 +120,9 @@ function updateCheckinButton(ctx) {
       const openM = ((totalMins % 60) + 60) % 60;
       const openStr =
         String(openH).padStart(2, "0") + ":" + String(openM).padStart(2, "0");
-      status.textContent = `Check-in dibuka pukul ${openStr} WIB`;
+      status.textContent = (
+        window.APP.I18N.checkinOpenAt || "Check-in dibuka pukul {time} WIB"
+      ).replace("{time}", openStr);
     }
   } else if (ctx.past_cutoff) {
     btn.disabled = true;
@@ -125,8 +130,12 @@ function updateCheckinButton(ctx) {
     btn.classList.remove("btn-checkin-in");
     const cutoff = ctx.active_shift ? ctx.active_shift.cutoff : null;
     status.textContent = cutoff
-      ? `Absensi sudah ditutup (cutoff: ${cutoff})`
-      : "Batas waktu check-in telah terlewati.";
+      ? (
+          window.APP.I18N.cutoffReachedAt ||
+          "Absensi sudah ditutup (cutoff: {cutoff})"
+        ).replace("{cutoff}", cutoff)
+      : window.APP.I18N.checkInCutoffPassed ||
+        "Batas waktu check-in telah terlewati.";
   } else {
     btn.classList.remove("btn-checkin-done");
     btn.classList.add("btn-checkin-in");
@@ -215,11 +224,14 @@ function markNotifRead(id) {
 
 function markAllNotifRead() {
   apiFetch("/manager/notifications/read", "POST", {}).catch(() => {});
-  const panel = document.getElementById("notif-panel");
-  if (!panel) return;
-  panel.style.transition = "opacity .3s";
-  panel.style.opacity = "0";
-  setTimeout(() => panel.remove(), 320);
+  // Support both IDs: "dash-notif-panel" (dashboard.html) and "notif-panel" (legacy)
+  ["dash-notif-panel", "notif-panel"].forEach((panelId) => {
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+    panel.style.transition = "opacity .3s";
+    panel.style.opacity = "0";
+    setTimeout(() => panel.remove(), 320);
+  });
 }
 
 function _syncNotifBadge() {

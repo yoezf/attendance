@@ -129,6 +129,25 @@ kecil agar semua item muat #}
           </svg>
           {{ _('Pengajuan izin') }}
         </a>
+        <a
+          href="{{ url_for('employee.shift_swap') }}"
+          class="{{ 'active' if request.endpoint == 'employee.shift_swap' }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M16 3l4 4-4 4" />
+            <line x1="20" y1="7" x2="7" y2="7" />
+            <path d="M8 21l-4-4 4-4" />
+            <line x1="4" y1="17" x2="17" y2="17" />
+          </svg>
+          {{ _('Tukar Shift') }}
+        </a>
 
         {# ── Manager ── #} {% elif current_user.role == 'manager' %}
         <a
@@ -225,8 +244,8 @@ kecil agar semua item muat #}
           {{ _('Konfigurasi Shift') }}
         </a>
         <a
-          href="{{ url_for('manager.company_dayoffs') }}"
-          class="{{ 'active' if request.endpoint == 'manager.company_dayoffs' }}"
+          href="{{ url_for('manager.company_calendar') }}"
+          class="{{ 'active' if request.endpoint in ('manager.company_calendar', 'manager.company_dayoffs') }}"
         >
           <svg
             viewBox="0 0 24 24"
@@ -242,7 +261,7 @@ kecil agar semua item muat #}
             <line x1="3" y1="10" x2="21" y2="10" />
             <line x1="8" y1="15" x2="16" y2="15" />
           </svg>
-          {{ _('Libur') }}
+          {{ _('Kalender') }}
         </a>
         <a
           href="{{ url_for('manager.corrections') }}"
@@ -470,6 +489,25 @@ kecil agar semua item muat #}
         </svg>
         <span>{{ _('Izin') }}</span>
       </a>
+      <a
+        href="{{ url_for('employee.shift_swap') }}"
+        class="{{ 'active' if request.endpoint == 'employee.shift_swap' }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M16 3l4 4-4 4" />
+          <line x1="20" y1="7" x2="7" y2="7" />
+          <path d="M8 21l-4-4 4-4" />
+          <line x1="4" y1="17" x2="17" y2="17" />
+        </svg>
+        <span>{{ _('Tukar Shift') }}</span>
+      </a>
       <a href="{{ url_for('auth.logout') }}">
         <svg
           viewBox="0 0 24 24"
@@ -555,8 +593,8 @@ kecil agar semua item muat #}
         <span>{{ _('Izin') }}</span>
       </a>
       <a
-        href="{{ url_for('manager.company_dayoffs') }}"
-        class="{{ 'active' if request.endpoint == 'manager.company_dayoffs' }}"
+        href="{{ url_for('manager.company_calendar') }}"
+        class="{{ 'active' if request.endpoint in ('manager.company_calendar', 'manager.company_dayoffs') }}"
       >
         <svg
           viewBox="0 0 24 24"
@@ -570,7 +608,7 @@ kecil agar semua item muat #}
           <line x1="3" y1="10" x2="21" y2="10" />
           <line x1="8" y1="15" x2="16" y2="15" />
         </svg>
-        <span>{{ _('Libur') }}</span>
+        <span>{{ _('Kalender') }}</span>
       </a>
       <a
         href="{{ url_for('manager.reports') }}"

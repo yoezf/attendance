@@ -683,6 +683,15 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
       confirmApprove:         "{{ _('Setujui pengajuan ini?') }}",
       confirmReject:          "{{ _('Tolak pengajuan ini?') }}",
       requestError:           "{{ _('Terjadi kesalahan. Coba lagi.') }}",
+      checkoutOpenAt:         "{{ _('Check-out tersedia mulai pukul {time} WIB.') }}",
+      checkinOpenAt:          "{{ _('Check-in dibuka pukul {time} WIB') }}",
+      cutoffReachedAt:        "{{ _('Absensi sudah ditutup (cutoff: {cutoff})') }}",
+      checkInCutoffPassed:    "{{ _('Batas waktu check-in telah terlewati.') }}",
+      notifTitle:             "{{ _('Notifikasi') }}",
+      notifMarkAllRead:       "{{ _('Tandai semua dibaca') }}",
+      notifLoading:           "{{ _('Memuat\u2026') }}",
+      notifEmpty:             "{{ _('Tidak ada notifikasi') }}",
+      notifError:             "{{ _('Gagal memuat notifikasi') }}",
     },
   };
   window.OFFICES    = window.APP.OFFICES;

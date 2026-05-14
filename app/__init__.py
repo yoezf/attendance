@@ -188,7 +188,7 @@ def _start_scheduler(app):
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger
-        from .routes import mark_absent_at_cutoff
+        from .routes import mark_absent_at_cutoff, auto_rotate_production_shifts
 
         # ── Defaults — dipakai jika DB belum punya data shift ────────────────
         # Cutoff default = 30 menit setelah work_start masing-masing shift
@@ -276,6 +276,32 @@ def _start_scheduler(app):
                 f"[scheduler] Job '{job_id}' → {h:02d}:{m:02d} WIB "
                 f"({'default' if is_default else 'dari DB'})"
             )
+
+        # ── Job rotasi otomatis shift_1 ↔ shift_2 — setiap Senin 00:01 WIB ──
+        def _run_auto_rotate():
+            with app.app_context():
+                try:
+                    count = auto_rotate_production_shifts()
+                    app.logger.info(
+                        f"[scheduler] auto_rotate_production: {count} karyawan dirotasi."
+                    )
+                except Exception as exc:
+                    app.logger.error(
+                        f"[scheduler] auto_rotate_production error: {exc}"
+                    )
+
+        scheduler.add_job(
+            _run_auto_rotate,
+            CronTrigger(day_of_week="mon", hour=0, minute=1),
+            id                 = "auto_rotate_production",
+            replace_existing   = True,
+            max_instances      = 1,
+            misfire_grace_time = 300,
+        )
+        app.logger.info(
+            "[scheduler] Job 'auto_rotate_production' → Senin 00:01 WIB "
+            "(rotasi shift_1 ↔ shift_2 otomatis)"
+        )
 
         scheduler.start()
 

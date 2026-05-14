@@ -53,6 +53,7 @@ USER_ROLES      = ("employee", "manager", "executive")
 ATTEND_STATUSES = ("present", "late", "absent", "day_off", "extra_off", "sick", "remote")
 LEAVE_TYPES     = ("day_off", "extra_off", "sick")
 LEAVE_STATUSES  = ("pending", "approved", "rejected", "cancelled")
+SWAP_STATUSES = ("pending", "accepted", "rejected", "cancelled", "expired")
 
 # Pico hardware device
 PICO_STATUSES        = ("active", "maintenance", "retired", "lost")
@@ -177,6 +178,20 @@ class User(UserMixin, db.Model):
     leave_requests = relationship(
         "LeaveRequest", back_populates="user", lazy="dynamic",
         foreign_keys="LeaveRequest.user_id",
+        cascade="all, delete-orphan",
+    )
+    swap_requests_sent = relationship(
+        "ShiftSwapRequest",
+        foreign_keys="ShiftSwapRequest.requester_id",
+        back_populates="requester",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+    swap_requests_received = relationship(
+        "ShiftSwapRequest",
+        foreign_keys="ShiftSwapRequest.target_id",
+        back_populates="target",
+        lazy="dynamic",
         cascade="all, delete-orphan",
     )
     attendance_logs = relationship(
@@ -456,6 +471,140 @@ class Shift(db.Model):
         return f"<Shift {self.shift_type} office={self.office_id}>"
 
 
+class ShiftSwapRequest(db.Model):
+    """
+    Pengajuan tukar shift antar karyawan.
+ 
+    Alur:
+      1. A buat pengajuan → status = 'pending', notif dikirim ke B
+      2. B terima          → status = 'accepted'
+                             Dua WorkSchedule override dibuat (1 untuk A, 1 untuk B)
+                             Notif dikirim ke A + manajer
+      3. B tolak           → status = 'rejected', notif ke A
+      4. A batalkan        → status = 'cancelled' (hanya dari status pending)
+ 
+    Mekanisme WorkSchedule override:
+      Saat accepted, sistem membuat WorkSchedule baru:
+        • Untuk A: effective_from = effective_until = swap_date,    shift_id = target_shift_id
+        • Untuk B: effective_from = effective_until = target_date,  shift_id = requester_shift_id
+      get_user_shift() sudah order by effective_from DESC → override ini otomatis menang.
+    """
+    __tablename__ = "shift_swap_requests"
+ 
+    id = Column(String(36), primary_key=True, default=_uuid)
+ 
+    # ── Pihak A (pengaju) ────────────────────────────────────────────────────
+    requester_id       = Column(
+        String(36), ForeignKey("users.id",  ondelete="CASCADE"), nullable=False
+    )
+    requester_shift_id = Column(
+        String(36), ForeignKey("shifts.id", ondelete="SET NULL"), nullable=True,
+        comment="Shift A pada swap_date saat pengajuan dibuat"
+    )
+    swap_date          = Column(Date, nullable=False,
+                                comment="Tanggal yang ingin ditukar dari sisi A")
+ 
+    # ── Pihak B (target) ─────────────────────────────────────────────────────
+    target_id          = Column(
+        String(36), ForeignKey("users.id",  ondelete="CASCADE"), nullable=False
+    )
+    target_shift_id    = Column(
+        String(36), ForeignKey("shifts.id", ondelete="SET NULL"), nullable=True,
+        comment="Shift B pada target_date saat pengajuan dibuat"
+    )
+    target_date        = Column(Date, nullable=False,
+                                comment="Tanggal yang ingin ditukar dari sisi B (bisa sama dengan swap_date)")
+    duration_days      = Column(Integer, nullable=False, default=1,
+                                comment="Durasi tukar shift dalam hari kerja (1–7), dipilih oleh karyawan")
+
+    # ── Status & catatan ────────────────────────────────────────────────────
+    status = Column(
+        Enum(*SWAP_STATUSES, name="swap_status_enum"),
+        nullable=False, default="pending",
+    )
+    requester_note = Column(Text)
+    target_note    = Column(Text)
+ 
+    # ── Referensi override WorkSchedule (untuk audit/rollback) ──────────────
+    req_override_ws_id = Column(
+        String(36), ForeignKey("work_schedules.id", ondelete="SET NULL"), nullable=True,
+        comment="WorkSchedule override yang dibuat untuk A saat accepted"
+    )
+    tgt_override_ws_id = Column(
+        String(36), ForeignKey("work_schedules.id", ondelete="SET NULL"), nullable=True,
+        comment="WorkSchedule override yang dibuat untuk B saat accepted"
+    )
+ 
+    # ── Timestamps ───────────────────────────────────────────────────────────
+    created_at  = Column(DateTime, nullable=False, default=_now)
+    resolved_at = Column(DateTime)
+    updated_at  = Column(DateTime, onupdate=_now)
+ 
+    __table_args__ = (
+        Index("idx_swap_requester", "requester_id", "status"),
+        Index("idx_swap_target",    "target_id",    "status"),
+        Index("idx_swap_date",      "swap_date"),
+        Index("idx_swap_status",    "status"),
+    )
+ 
+    # ── Relationships ────────────────────────────────────────────────────────
+    requester        = relationship("User",         foreign_keys=[requester_id],
+                                    back_populates="swap_requests_sent")
+    target           = relationship("User",         foreign_keys=[target_id],
+                                    back_populates="swap_requests_received")
+    requester_shift  = relationship("Shift",        foreign_keys=[requester_shift_id])
+    target_shift     = relationship("Shift",        foreign_keys=[target_shift_id])
+    req_override_ws  = relationship("WorkSchedule", foreign_keys=[req_override_ws_id])
+    tgt_override_ws  = relationship("WorkSchedule", foreign_keys=[tgt_override_ws_id])
+ 
+    # ── Computed properties ──────────────────────────────────────────────────
+ 
+    @property
+    def swap_end_date(self) -> "date | None":
+        """
+        Tanggal terakhir efektif pertukaran = swap_date + (duration_days − 1) hari kerja.
+        Dihitung secara on-the-fly; tidak disimpan ke DB agar tidak perlu sinkronisasi.
+        Contoh: swap_date = Senin 5 Mei, duration_days = 3 → swap_end_date = Rabu 7 Mei.
+        Jika duration_days = 1, kembalikan swap_date itu sendiri.
+        """
+        if not self.swap_date:
+            return None
+        n = self.duration_days or 1
+        if n <= 1:
+            return self.swap_date
+        from datetime import timedelta as _td
+        d, added = self.swap_date, 0
+        while added < (n - 1):
+            d = d + _td(days=1)
+            if d.weekday() < 5:       # 0 = Senin … 4 = Jumat
+                added += 1
+        return d
+
+    @property
+    def status_label(self) -> str:
+        return {
+            "pending":   "Menunggu",
+            "accepted":  "Disetujui",
+            "rejected":  "Ditolak",
+            "cancelled": "Dibatalkan",
+            "expired":   "Kedaluwarsa",
+        }.get(self.status, self.status)
+ 
+    @property
+    def is_pending(self) -> bool:
+        return self.status == "pending"
+ 
+    @property
+    def is_resolved(self) -> bool:
+        return self.status in ("accepted", "rejected", "cancelled", "expired")
+ 
+    def __repr__(self) -> str:
+        return (
+            f"<ShiftSwapRequest {self.requester_id[:8]}→{self.target_id[:8]} "
+            f"{self.swap_date}↔{self.target_date} [{self.status}]>"
+        )
+
+
 # =============================================================================
 #  4. WorkSchedule  (updated: tambah shift_id)
 # =============================================================================
@@ -492,76 +641,54 @@ class WorkSchedule(db.Model):
 
 
 # =============================================================================
-#  5. CompanyDayOff
-# =============================================================================
-
-class CompanyDayOff(db.Model):
-    __tablename__ = "company_day_offs"
-
-    id          = Column(String(36), primary_key=True, default=_uuid)
-    office_id   = Column(String(36), ForeignKey("offices.id"), nullable=True)
-    date        = Column(Date, nullable=False)
-    name        = Column(String(150), nullable=False)
-    applies_to  = Column(String(20), nullable=False, default="all")
-    declared_by = Column(String(36), ForeignKey("users.id"), nullable=False)
-    note        = Column(Text)
-    created_at  = Column(DateTime, nullable=False, default=_now)
-
-    __table_args__ = (
-        CheckConstraint("applies_to IN ('all', 'office')", name="ck_company_day_off_applies_to"),
-        Index("idx_company_dayoff_date", "date"),
-    )
-
-    office   = relationship("Office", back_populates="company_day_offs")
-    declarer = relationship("User",   foreign_keys=[declared_by])
-
-    def __repr__(self) -> str:
-        return f"<CompanyDayOff {self.date} '{self.name}'>"
-
-
-# =============================================================================
-#  6. LeaveRequest
+#  5. LeaveRequest  (pengajuan izin karyawan)
 # =============================================================================
 
 class LeaveRequest(db.Model):
+    """
+    Pengajuan izin / sakit / cuti karyawan.
+    Satu baris = satu pengajuan (bisa multi-hari).
+    """
     __tablename__ = "leave_requests"
 
-    id             = Column(String(36), primary_key=True, default=_uuid)
-    user_id        = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    reviewed_by    = Column(String(36), ForeignKey("users.id"), nullable=True)
-    leave_type     = Column(
-                       Enum(*LEAVE_TYPES, name="leave_type"),
-                       nullable=False
-                     )
-    start_date     = Column(Date, nullable=False)
-    end_date       = Column(Date, nullable=False)
-    total_days     = Column(Integer, nullable=False)
-    reason         = Column(Text)
-    attachment_url = Column(Text)
-    status         = Column(
-                       Enum(*LEAVE_STATUSES, name="leave_status"),
-                       nullable=False, default="pending"
-                     )
-    manager_note   = Column(Text)
-    reviewed_at    = Column(DateTime)
-    created_at     = Column(DateTime, nullable=False, default=_now)
-    updated_at     = Column(DateTime, onupdate=_now)
+    id           = Column(String(36), primary_key=True, default=_uuid)
+    user_id      = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    leave_type   = Column(
+                    Enum(*LEAVE_TYPES, name="leave_type_enum"),
+                    nullable=False,
+                    comment="day_off=cuti, extra_off=izin, sick=sakit"
+                  )
+    start_date   = Column(Date, nullable=False)
+    end_date     = Column(Date, nullable=False)
+    total_days   = Column(Integer, nullable=False, default=1)
+    reason       = Column(Text)
+    status       = Column(
+                    Enum(*LEAVE_STATUSES, name="leave_status_enum"),
+                    nullable=False, default="pending"
+                  )
+    reviewed_by  = Column(String(36), ForeignKey("users.id"), nullable=True)
+    reviewed_at  = Column(DateTime)
+    manager_note = Column(Text)
+    created_at   = Column(DateTime, nullable=False, default=_now)
+    updated_at   = Column(DateTime, onupdate=_now)
 
     __table_args__ = (
-        CheckConstraint("total_days > 0",        name="ck_leave_total_days_positive"),
-        CheckConstraint("end_date >= start_date", name="leave_dates_valid"),
-        Index("idx_leave_user",   "user_id", "created_at"),
-        Index("idx_leave_status", "status"),
-        Index("idx_leave_dates",  "start_date", "end_date"),
+        Index("idx_leave_user_status",  "user_id", "status"),
+        Index("idx_leave_start_date",   "start_date"),
+        Index("idx_leave_status",       "status"),
     )
 
-    user            = relationship("User",         back_populates="leave_requests", foreign_keys=[user_id])
-    reviewer        = relationship("User",         foreign_keys=[reviewed_by])
+    user         = relationship("User", back_populates="leave_requests",  foreign_keys=[user_id])
+    reviewer     = relationship("User", foreign_keys=[reviewed_by])
     attendance_logs = relationship("AttendanceLog", back_populates="leave_request", lazy="dynamic")
 
     @property
-    def type_label(self) -> str:
-        return {"day_off": "Libur", "extra_off": "Izin", "sick": "Sakit"}.get(self.leave_type, self.leave_type)
+    def leave_type_label(self) -> str:
+        return {
+            "day_off":   "Cuti",
+            "extra_off": "Izin",
+            "sick":      "Sakit",
+        }.get(self.leave_type, self.leave_type)
 
     @property
     def status_label(self) -> str:
@@ -572,18 +699,42 @@ class LeaveRequest(db.Model):
             "cancelled": "Dibatalkan",
         }.get(self.status, self.status)
 
-    @property
-    def date_label(self) -> str:
-        MONTHS_SHORT = ["","Jan","Feb","Mar","Apr","Mei","Jun",
-                        "Jul","Agu","Sep","Okt","Nov","Des"]
-        if self.start_date == self.end_date:
-            return f"{self.start_date.day} {MONTHS_SHORT[self.start_date.month]}"
-        return (f"{self.start_date.day} {MONTHS_SHORT[self.start_date.month]}"
-                f" – {self.end_date.day} {MONTHS_SHORT[self.end_date.month]}")
+    def __repr__(self) -> str:
+        return f"<LeaveRequest user={self.user_id} {self.start_date}→{self.end_date} [{self.status}]>"
+
+
+# =============================================================================
+#  6. CompanyDayOff  (hari libur perusahaan)
+# =============================================================================
+
+DAYOFF_TYPES = ("nasional", "bersama", "mingguan", "perusahaan")
+
+class CompanyDayOff(db.Model):
+    __tablename__ = "company_day_offs"
+
+    id           = Column(String(36), primary_key=True, default=_uuid)
+    office_id    = Column(String(36), ForeignKey("offices.id"), nullable=True)
+    date         = Column(Date, nullable=False)
+    name         = Column(String(150), nullable=False)
+    applies_to   = Column(String(20), nullable=False, default="all")
+    dayoff_type  = Column(String(20), nullable=False, default="perusahaan")  # NEW
+    declared_by  = Column(String(36), ForeignKey("users.id"), nullable=False)
+    note         = Column(Text)
+    created_at   = Column(DateTime, nullable=False, default=_now)
+
+    __table_args__ = (
+        CheckConstraint("applies_to  IN ('all','office')",
+                        name="ck_company_day_off_applies_to"),
+        CheckConstraint("dayoff_type IN ('nasional','bersama','mingguan','perusahaan')",
+                        name="ck_company_day_off_type"),
+        Index("idx_company_dayoff_date", "date"),
+    )
+
+    office   = relationship("Office", back_populates="company_day_offs")
+    declarer = relationship("User",   foreign_keys=[declared_by])
 
     def __repr__(self) -> str:
-        return f"<LeaveRequest user={self.user_id} {self.leave_type} {self.start_date}>"
-
+        return f"<CompanyDayOff {self.date} '{self.name}' [{self.dayoff_type}]>"
 
 # =============================================================================
 #  7. AttendanceLog  (updated: tambah shift_id + shift_date, update UNIQUE)
@@ -1236,4 +1387,6 @@ __all__ = [
     "EQUIPMENT_CATEGORIES", "EQUIPMENT_STATUSES",
     "ACCOUNT_TYPES", "PROJECT_STATUSES", "INSPECT_RESULTS",
     "SHIFT_TYPES",  # 7 tipe: management, shift_1–6 (shift_6=23:00–08:00 crosses_midnight)
+    # Shift
+    "ShiftSwapRequest", "SWAP_STATUSES",
 ]

@@ -22,6 +22,17 @@
   const BASE = IS_MANAGER ? "/manager" : "/employee";
   const POLL_INTERVAL = 60_000; // ms
 
+  /* ─── i18n strings: baca dari window.APP.I18N (diisi template Jinja2),
+         fallback ke Bahasa Indonesia agar tidak crash jika APP belum tersedia ── */
+  const _i = (window.APP && window.APP.I18N) || {};
+  const T = {
+    title: _i.notifTitle || "Notifikasi",
+    markAllRead: _i.notifMarkAllRead || "Tandai semua dibaca",
+    loading: _i.notifLoading || "Memuat\u2026",
+    empty: _i.notifEmpty || "Tidak ada notifikasi",
+    error: _i.notifError || "Gagal memuat notifikasi",
+  };
+
   /* ─── Mount point ─────────────────────────────────────────────────────── */
 
   const wrap = document.getElementById("notif-bell-wrap");
@@ -31,7 +42,7 @@
 
   wrap.innerHTML = `
     <div class="nb-container" id="nb-container">
-      <button class="nb-bell" id="nb-bell" aria-label="Notifikasi" aria-expanded="false" aria-haspopup="dialog">
+      <button class="nb-bell" id="nb-bell" aria-label="${T.title}" aria-expanded="false" aria-haspopup="dialog">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
              aria-hidden="true">
@@ -41,10 +52,10 @@
         <span class="nb-badge" id="nb-badge" hidden aria-live="polite" aria-atomic="true">0</span>
       </button>
 
-      <div class="nb-dropdown" id="nb-dropdown" role="dialog" aria-label="Notifikasi" aria-modal="false" hidden>
+      <div class="nb-dropdown" id="nb-dropdown" role="dialog" aria-label="${T.title}" aria-modal="false" hidden>
         <div class="nb-dropdown-header">
-          <span class="nb-dropdown-title">Notifikasi</span>
-          <button class="nb-read-all" id="nb-read-all" type="button">Tandai semua dibaca</button>
+          <span class="nb-dropdown-title">${T.title}</span>
+          <button class="nb-read-all" id="nb-read-all" type="button">${T.markAllRead}</button>
         </div>
         <ul class="nb-list" id="nb-list" role="list">
           <li class="nb-empty" role="listitem">
@@ -52,7 +63,7 @@
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
             </svg>
-            <span>Memuat…</span>
+            <span>${T.loading}</span>
           </li>
         </ul>
       </div>
@@ -389,7 +400,7 @@
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
             <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
           </svg>
-          <span>Tidak ada notifikasi</span>
+          <span>${T.empty}</span>
         </li>`;
       return;
     }
@@ -453,7 +464,7 @@
                 <line x1="12" y1="8" x2="12" y2="12"/>
                 <line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
-              <span>Gagal memuat notifikasi</span>
+              <span>${T.error}</span>
             </li>`;
         }
       });

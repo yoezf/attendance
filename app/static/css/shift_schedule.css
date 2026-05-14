@@ -520,3 +520,165 @@
 .ss-stat-card--unassigned .ss-stat-num {
   color: var(--text-faint, #9ca3af);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SWAP SEARCHABLE EMPLOYEE PICKER
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.swap-search-wrap {
+  position: relative;
+}
+
+.swap-search-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  z-index: 200;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.swap-dd-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.swap-dd-item:hover {
+  background: var(--bg-hover, #f4f6fb);
+}
+.swap-dd-item + .swap-dd-item {
+  border-top: 1px solid var(--border-light, #f0f0f0);
+}
+
+.swap-dd-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary, #3b5bdb);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.swap-dd-info {
+  flex: 1;
+  min-width: 0;
+}
+.swap-dd-name {
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--text-primary, #111);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swap-dd-dept {
+  font-size: 0.7rem;
+  color: var(--text-faint, #9ca3af);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swap-dd-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.12rem 0.5rem;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.swap-dd-empty {
+  padding: 0.85rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-faint, #9ca3af);
+  text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   STAT CARD — Filter aktif
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.ss-stat-card {
+  cursor: pointer;
+  user-select: none;
+}
+.ss-stat-card:hover {
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+/* Kartu aktif: ring warna, sedikit terangkat */
+.ss-stat-card--active {
+  outline: 2px solid var(--_card-color, #3b5bdb);
+  outline-offset: 2px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  transform: translateY(-2px);
+}
+
+/* Kartu non-aktif saat ada filter: redup */
+.ss-stat-grid:has(.ss-stat-card--active)
+  .ss-stat-card:not(.ss-stat-card--active) {
+  opacity: 0.45;
+}
+
+/* Fallback untuk browser tanpa :has() */
+.ss-stat-card--dimmed {
+  opacity: 0.45;
+}
+
+/* ── Pill label filter aktif di header tabel ─────────────────────────────── */
+.ss-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.35rem 0.18rem 0.6rem;
+  background: var(--primary-light, #eff6ff);
+  color: var(--primary, #3b5bdb);
+  border: 1px solid var(--primary, #3b5bdb);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: pill-in 0.15s ease;
+}
+@keyframes pill-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ss-filter-pill button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--primary, #3b5bdb);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0.1rem;
+  display: flex;
+  align-items: center;
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+.ss-filter-pill button:hover {
+  opacity: 1;
+}
