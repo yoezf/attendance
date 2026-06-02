@@ -22,7 +22,7 @@ kecil agar semua item muat #}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
     {% if get_locale() == 'zh' %}
@@ -34,6 +34,10 @@ kecil agar semua item muat #}
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/main.css') }}"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/theme.css') }}"
     />
     {% block head %}{% endblock %}
   </head>
@@ -147,6 +151,23 @@ kecil agar semua item muat #}
             <line x1="4" y1="17" x2="17" y2="17" />
           </svg>
           {{ _('Tukar Shift') }}
+        </a>
+        <a
+          href="{{ url_for('employee.profile') }}"
+          class="{{ 'active' if request.endpoint == 'employee.profile' }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          {{ _('Profil Saya') }}
         </a>
 
         {# ── Manager ── #} {% elif current_user.role == 'manager' %}
@@ -336,6 +357,26 @@ kecil agar semua item muat #}
           </svg>
           {{ _('Perlengkapan') }}
         </a>
+        {# ── BARU: Departemen ── #}
+        <a
+          href="{{ url_for('manager.departments') }}"
+          class="{{ 'active' if request.endpoint == 'manager.departments' }}"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="2" y="7" width="20" height="14" rx="2" />
+            <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" />
+            <line x1="12" y1="12" x2="12" y2="16" />
+            <line x1="10" y1="14" x2="14" y2="14" />
+          </svg>
+          {{ _('Departemen') }}
+        </a>
 
         {# ── Executive ── #} {% elif current_user.role == 'executive' %}
         <a
@@ -393,8 +434,9 @@ kecil agar semua item muat #}
         </a>
       </div>
     </aside>
-    {% endif %} {# ── Mobile top bar: app title + language switcher ── #} {% if
-    current_user.is_authenticated %}
+    {% endif %} {# ── Mobile top bar: app title + language switcher ── #} {#
+    Profile page overrides this block with its own topbar #} {% block
+    mobile_topbar %} {% if current_user.is_authenticated %}
     <div class="mobile-topbar">
       <span class="mobile-topbar-title">CC Indonesia</span>
       <div
@@ -412,7 +454,7 @@ kecil agar semua item muat #}
         {% endfor %}
       </div>
     </div>
-    {% endif %}
+    {% endif %} {% endblock %}
 
     <div class="main-wrap">
       {% with messages = get_flashed_messages(with_categories=true) %} {% if
@@ -507,6 +549,23 @@ kecil agar semua item muat #}
           <line x1="4" y1="17" x2="17" y2="17" />
         </svg>
         <span>{{ _('Tukar Shift') }}</span>
+      </a>
+      <a
+        href="{{ url_for('employee.profile') }}"
+        class="{{ 'active' if request.endpoint == 'employee.profile' }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>{{ _('Profil') }}</span>
       </a>
       <a href="{{ url_for('auth.logout') }}">
         <svg
@@ -676,6 +735,26 @@ kecil agar semua item muat #}
           <line x1="12" y1="17" x2="12" y2="21" />
         </svg>
         <span>{{ _('Alat') }}</span>
+      </a>
+      {# ── BARU: Departemen di bottom nav ── #}
+      <a
+        href="{{ url_for('manager.departments') }}"
+        class="{{ 'active' if request.endpoint == 'manager.departments' }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="2" y="7" width="20" height="14" rx="2" />
+          <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" />
+          <line x1="12" y1="12" x2="12" y2="16" />
+          <line x1="10" y1="14" x2="14" y2="14" />
+        </svg>
+        <span>{{ _('Departemen') }}</span>
       </a>
       <a href="{{ url_for('auth.logout') }}">
         <svg

@@ -2748,19 +2748,52 @@ textarea:focus {
   .mobile-topbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 48px;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    height: 52px;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--border);
     padding: 0 var(--space-md);
     z-index: 110;
+  }
+
+  /* Inner wrapper — flex row, full width */
+  .mobile-topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
     gap: 0.5rem;
+    min-width: 0;
+  }
+
+  /* Kiri: avatar + nama */
+  .mobile-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Avatar lingkaran kecil di topbar */
+  .topbar-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.63rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
   }
 
   .mobile-topbar-title {
@@ -2770,28 +2803,37 @@ textarea:focus {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    flex: 1;
   }
 
-  /* Versi mobile: tampilkan lang-switcher di topbar */
+  .mobile-topbar-sub {
+    font-size: 0.64rem;
+    color: var(--text-faint);
+    font-family: "IBM Plex Mono", monospace;
+    letter-spacing: 0.04em;
+    margin-top: 1px;
+  }
+
+  /* Kanan: lang-switcher versi mobile */
   .lang-switcher--mobile {
     display: flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: 0.15rem;
     padding: 0;
     border: none;
     margin: 0;
+    flex-shrink: 0;
   }
 
   .lang-switcher--mobile .lang-btn {
     width: 30px;
-    height: 24px;
-    font-size: 0.7rem;
+    height: 26px;
+    font-size: 0.68rem;
+    border-radius: var(--radius-xs);
   }
 
   /* Geser main-wrap ke bawah agar tidak tertutup topbar */
   .main-wrap {
-    padding-top: 48px;
+    padding-top: 52px;
   }
 }
 
@@ -2998,6 +3040,8 @@ textarea:focus {
 .mgr-shift-card {
   background: var(--color-background-primary, #fff);
   border: 1px solid var(--color-border-primary, #e5e7eb);
+  /* Left border pakai --s-ink dari token per-shift */
+  border-left: 3px solid var(--s-ink, var(--color-border-primary, #e5e7eb));
   border-radius: 12px;
   padding: 14px 16px;
   display: flex;
@@ -3009,9 +3053,10 @@ textarea:focus {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-/* Midnight shift card — left border indicator untuk shift_2, shift_5, shift_6 */
+/* Legacy midnight class — diarahkan ke token yang benar */
 .mgr-shift-card--midnight {
-  border-left: 3px solid #6366f1;
+  /* token diset oleh modifier class shift_2/5/6 di atas */
+  border-left-color: var(--s-ink, var(--brand));
 }
 
 .mgr-shift-card-header {
@@ -3027,7 +3072,7 @@ textarea:focus {
   margin: 0 -2px;
 }
 
-/* ── Badge shift ─────────────────────────────────────────────────────────── */
+/* ── Badge shift — warna dari token --s-* (satu sumber kebenaran) ── */
 .mgr-shift-badge {
   display: inline-flex;
   align-items: center;
@@ -3035,37 +3080,76 @@ textarea:focus {
   font-size: 12px;
   font-weight: 600;
   padding: 3px 9px 3px 7px;
-  border-radius: 20px;
+  border-radius: 4px;
+  background: var(--s-bg, #f0f4f8);
+  color: var(--s-text, #2c3e50);
+  border: 1px solid var(--s-border, #cdd8e3);
 }
 
-/* 7 Warna shift */
-.mgr-shift-badge--shift_3 {
-  background: #dcfce7;
-  color: #15803d;
+/* Token per-shift — dipusatkan di theme.css section 12.
+   Nilai warna --s1-* hingga --sm-* didefinisikan di :root theme.css. */
+.mgr-shift-badge--shift_1,
+.shift-chip--shift_1,
+.mgr-filter-tab--shift[data-shift="shift_1"],
+.mgr-shift-card--shift_1 {
+  --s-bg: var(--s1-bg);
+  --s-text: var(--s1-text);
+  --s-border: var(--s1-border);
+  --s-ink: var(--s1-ink);
 }
-.mgr-shift-badge--shift_1 {
-  background: #fef9c3;
-  color: #854d0e;
+.mgr-shift-badge--shift_2,
+.shift-chip--shift_2,
+.mgr-filter-tab--shift[data-shift="shift_2"],
+.mgr-shift-card--shift_2 {
+  --s-bg: var(--s2-bg);
+  --s-text: var(--s2-text);
+  --s-border: var(--s2-border);
+  --s-ink: var(--s2-ink);
 }
-.mgr-shift-badge--management {
-  background: #eff6ff;
-  color: #1d4ed8;
+.mgr-shift-badge--shift_3,
+.shift-chip--shift_3,
+.mgr-filter-tab--shift[data-shift="shift_3"],
+.mgr-shift-card--shift_3 {
+  --s-bg: var(--s3-bg);
+  --s-text: var(--s3-text);
+  --s-border: var(--s3-border);
+  --s-ink: var(--s3-ink);
 }
-.mgr-shift-badge--shift_4 {
-  background: #fdf4ff;
-  color: #7e22ce;
+.mgr-shift-badge--shift_4,
+.shift-chip--shift_4,
+.mgr-filter-tab--shift[data-shift="shift_4"],
+.mgr-shift-card--shift_4 {
+  --s-bg: var(--s4-bg);
+  --s-text: var(--s4-text);
+  --s-border: var(--s4-border);
+  --s-ink: var(--s4-ink);
 }
-.mgr-shift-badge--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
+.mgr-shift-badge--shift_5,
+.shift-chip--shift_5,
+.mgr-filter-tab--shift[data-shift="shift_5"],
+.mgr-shift-card--shift_5 {
+  --s-bg: var(--s5-bg);
+  --s-text: var(--s5-text);
+  --s-border: var(--s5-border);
+  --s-ink: var(--s5-ink);
 }
-.mgr-shift-badge--shift_5 {
-  background: #fef2f2;
-  color: #991b1b;
+.mgr-shift-badge--shift_6,
+.shift-chip--shift_6,
+.mgr-filter-tab--shift[data-shift="shift_6"],
+.mgr-shift-card--shift_6 {
+  --s-bg: var(--s6-bg);
+  --s-text: var(--s6-text);
+  --s-border: var(--s6-border);
+  --s-ink: var(--s6-ink);
 }
-.mgr-shift-badge--shift_6 {
-  background: #0f172a;
-  color: #f8fafc;
+.mgr-shift-badge--management,
+.shift-chip--management,
+.mgr-filter-tab--shift[data-shift="management"],
+.mgr-shift-card--management {
+  --s-bg: var(--sm-bg);
+  --s-text: var(--sm-text);
+  --s-border: var(--sm-border);
+  --s-ink: var(--sm-ink);
 }
 
 .mgr-shift-total {
@@ -3141,42 +3225,21 @@ textarea:focus {
    SHIFT CHIPS di tabel
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* ── Shift chip di tabel — pakai token --s-* yang sama ── */
 .shift-chip {
   display: inline-block;
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 20px;
+  border-radius: 4px;
   white-space: nowrap;
+  background: var(--s-bg, #f0f4f8);
+  color: var(--s-text, #2c3e50);
+  border: 1px solid var(--s-border, #cdd8e3);
 }
-.shift-chip--shift_3 {
-  background: #dcfce7;
-  color: #15803d;
-}
-.shift-chip--shift_1 {
-  background: #fef9c3;
-  color: #854d0e;
-}
-.shift-chip--management {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-.shift-chip--shift_4 {
-  background: #fdf4ff;
-  color: #7e22ce;
-}
-.shift-chip--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
-}
-.shift-chip--shift_5 {
-  background: #fef2f2;
-  color: #991b1b;
-}
-.shift-chip--shift_6 {
-  background: #0f172a;
-  color: #f8fafc;
-}
+/* Token per-shift sudah dideklarasi di section badge di atas —
+   .shift-chip--shift_N di-include dalam selector yang sama,
+   tidak perlu deklarasi ulang di sini. */
 
 /* ═══════════════════════════════════════════════════════════════════════════
    FILTER TABS — Dua baris: status + shift (7 shift)
@@ -3197,75 +3260,47 @@ textarea:focus {
 .mgr-filter-tab--shift {
   font-size: 11px;
   padding: 3px 9px;
-  border-radius: 20px;
+  border-radius: 4px;
   font-weight: 600;
-  border: 1.5px solid transparent;
-  background: var(--color-background-secondary, #f3f4f6);
-  color: var(--color-text-secondary);
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s,
-    box-shadow 0.15s;
+    opacity 0.15s,
+    box-shadow 0.15s,
+    border-color 0.15s;
+  /* Warna dari token --s-* per shift (dideklarasi di selector badge di atas) */
+  background: var(--s-bg, #f0f4f8);
+  color: var(--s-text, #5d7a8c);
+  border: 1px solid var(--s-border, #cdd8e3);
 }
 .mgr-filter-tab--shift:hover {
-  opacity: 0.85;
+  opacity: 0.82;
 }
 
-/* Warna per shift */
-.mgr-filter-tab--shift.shift-chip--shift_3 {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #bbf7d0;
+/* Semua Shift — netral, tidak berwarna */
+.mgr-filter-tab--shift[data-shift="all"] {
+  background: #fff;
+  color: #5d7a8c;
+  border: 1px solid #e2e8ef;
 }
-.mgr-filter-tab--shift.shift-chip--shift_1 {
-  background: #fef9c3;
-  color: #854d0e;
-  border-color: #fde047;
-}
-.mgr-filter-tab--shift.shift-chip--management {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #93c5fd;
-}
-.mgr-filter-tab--shift.shift-chip--shift_4 {
-  background: #fdf4ff;
-  color: #7e22ce;
-  border-color: #e9d5ff;
-}
-.mgr-filter-tab--shift.shift-chip--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: #c4b5fd;
-}
-.mgr-filter-tab--shift.shift-chip--shift_5 {
-  background: #fef2f2;
-  color: #991b1b;
-  border-color: #fca5a5;
-}
-.mgr-filter-tab--shift.shift-chip--shift_6 {
-  background: #0f172a;
-  color: #f8fafc;
-  border-color: #475569;
+.mgr-filter-tab--shift[data-shift="all"]:hover {
+  border-color: #1b4f72;
+  color: #1b4f72;
+  opacity: 1;
 }
 
-/* Waktu kecil dalam tombol filter */
-.sft-time {
-  font-size: 10px;
-  opacity: 0.75;
-  font-weight: 400;
-  margin-left: 2px;
-}
+/* Warna per shift — token sudah di-set oleh [data-shift="..."] selector di section badge */
 
-/* Active state: tambah outline */
+/* Active state: border tebal + ring luar tipis sesuai warna shift */
 .mgr-filter-tab--shift.active {
-  box-shadow: 0 0 0 2px currentColor;
+  border: 2px solid var(--s-ink, #1b4f72);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--s-ink, #1b4f72) 20%, transparent);
 }
 .mgr-filter-tab--shift[data-shift="all"].active {
-  background: var(--color-background-secondary);
-  color: var(--color-text-primary);
-  box-shadow: 0 0 0 2px var(--color-border-secondary, #9ca3af);
+  background: #fff;
+  color: #1b4f72;
+  border: 2px solid #1b4f72;
+  box-shadow: 0 0 0 2px rgba(27, 79, 114, 0.16);
 }
 
 @media (max-width: 640px) {
@@ -3387,10 +3422,11 @@ textarea:focus {
    Menampilkan info shift aktif dan window check-in/check-out secara jelas.
    ============================================================================= */
 
-/* ── Shift Info Card (redesign) ───────────────────────────────────────────── */
+/* ── Shift Info Card (employee dashboard) ─────────────────────────────────── */
 .shift-info-card {
   background: var(--color-background-secondary, #f9fafb);
-  border-left: 3px solid var(--shift-color, #4f6ef7);
+  /* --s-ink dari token per-shift yang di-set via inline style atau class */
+  border-left: 3px solid var(--s-ink, var(--shift-color, #1b4f72));
   padding: 0.6rem 0.875rem;
   border-radius: 0.375rem;
   margin-bottom: 0.875rem;
@@ -3417,11 +3453,39 @@ textarea:focus {
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--shift-color, #4f6ef7);
-  background: rgba(79, 110, 247, 0.08);
+  color: var(--s-ink, var(--shift-color, #1b4f72));
+  background: color-mix(
+    in srgb,
+    var(--s-ink, var(--shift-color, #1b4f72)) 10%,
+    transparent
+  );
   padding: 2px 6px;
   border-radius: 4px;
   white-space: nowrap;
+}
+
+/* Token shift untuk employee dashboard shift-info-card
+   Di-set via class pada .shift-info-card atau parent-nya */
+.shift-info-card--shift_1 {
+  --s-ink: var(--s1-ink);
+}
+.shift-info-card--shift_2 {
+  --s-ink: var(--s2-ink);
+}
+.shift-info-card--shift_3 {
+  --s-ink: var(--s3-ink);
+}
+.shift-info-card--shift_4 {
+  --s-ink: var(--s4-ink);
+}
+.shift-info-card--shift_5 {
+  --s-ink: var(--s5-ink);
+}
+.shift-info-card--shift_6 {
+  --s-ink: var(--s6-ink);
+}
+.shift-info-card--management {
+  --s-ink: var(--sm-ink);
 }
 
 .shift-windows {

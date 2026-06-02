@@ -298,7 +298,7 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
   <div class="mgr-shift-breakdown">
     {% for sb in shift_breakdown %}
     <div
-      class="mgr-shift-card{% if sb.shift_type in ('shift_2','shift_5','shift_6') %} mgr-shift-card--midnight{% endif %}"
+      class="mgr-shift-card mgr-shift-card--{{ sb.shift_type }}"
     >
       <div class="mgr-shift-card-header">
         <span class="mgr-shift-badge mgr-shift-badge--{{ sb.shift_type }}">

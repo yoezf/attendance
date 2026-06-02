@@ -9,6 +9,7 @@ block head %}
 JavaScript) ─────────────────────────────── #}
 <script>
   const EMP_DATA         = {{ emp_data         | tojson }};
+  const SHIFTS_FLAT      = {{ shifts_flat      | tojson }};
   const SHIFTS_BY_OFFICE = {{ shifts_by_office | tojson }};
   const ALL_OFFICES      = {{ all_offices_json | tojson }};
   const CSRF_TOKEN       = document.querySelector('meta[name="csrf-token"]').content;
@@ -26,6 +27,27 @@ JavaScript) ──────────────────────�
       class="page-header-right"
       style="display: flex; gap: 0.5rem; flex-wrap: wrap"
     >
+      {# Link ke halaman Departemen #}
+      <a
+        href="{{ url_for('manager.departments') }}"
+        class="btn btn-ghost btn-sm"
+        style="text-decoration: none"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="13"
+          height="13"
+        >
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+        </svg>
+        {{ _('Departemen') }}
+      </a>
+
       {# Bulk Assign — FITUR BARU #}
       <button class="btn btn-secondary btn-sm" id="btn-open-bulk">
         <svg
@@ -109,11 +131,28 @@ JavaScript) ──────────────────────�
           <button id="shift-filter-clear" title="Hapus filter shift">×</button>
         </span>
       </div>
-      <span
-        class="mgr-td-muted"
-        style="font-size: 0.75rem"
-        id="visible-count"
-      ></span>
+      <div
+        style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap"
+      >
+        {% if all_departments|length > 0 %}
+        <select
+          id="dept-filter"
+          class="form-input form-select"
+          style="font-size: 0.78rem; padding: 0.35rem 0.6rem; min-width: 150px"
+          onchange="onDeptFilterChange()"
+        >
+          <option value="">{{ _('Semua Departemen') }}</option>
+          {% for dept in all_departments %}
+          <option value="{{ dept.id }}">{{ dept.name }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+        <span
+          class="mgr-td-muted"
+          style="font-size: 0.75rem"
+          id="visible-count"
+        ></span>
+      </div>
     </div>
     <div class="table-wrap">
       <table class="mgr-table" id="shift-table">
@@ -133,6 +172,7 @@ JavaScript) ──────────────────────�
             data-office-id="{{ emp.office_id or '' }}"
             data-emp-id="{{ emp.id }}"
             data-shift-type="{{ emp.shift.type if emp.shift else 'unassigned' }}"
+            data-dept-id="{{ emp.department_id or '' }}"
           >
             {# Karyawan #}
             <td>
@@ -292,6 +332,31 @@ Periode Shift (individual)
           id="set-current-badge"
           style="margin-left: auto"
         ></div>
+      </div>
+
+      {# Banner pembatasan shift untuk dept dengan rotation pair #}
+      <div
+        id="set-shift-constraint-banner"
+        style="display: none; margin-top: 0.75rem"
+        class="notice notice-warning"
+        role="alert"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="14"
+          height="14"
+          style="flex-shrink: 0"
+        >
+          <path
+            d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+          />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <span id="set-shift-constraint-text"></span>
       </div>
 
       <div
@@ -576,11 +641,47 @@ Assign Shift (FITUR BARU)
         />
         <select
           class="form-input form-select"
+          id="bulk-filter-dept"
+          onchange="onBulkDeptChange()"
+        >
+          <option value="">{{ _('Semua Departemen') }}</option>
+          {% for dept in all_departments %}
+          <option value="{{ dept.id }}">{{ dept.name }}</option>
+          {% endfor %}
+        </select>
+        <select
+          class="form-input form-select"
           id="bulk-filter-office"
           onchange="onBulkOfficeChange()"
         >
           <option value="">{{ _('Semua Kantor') }}</option>
         </select>
+      </div>
+
+      {# Banner pembatasan shift bila dept filter dipilih dan dept punya
+      rotation pair #}
+      <div
+        id="bulk-dept-constraint-banner"
+        style="display: none; margin-bottom: 0.6rem"
+        class="notice notice-warning"
+        role="alert"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="14"
+          height="14"
+          style="flex-shrink: 0"
+        >
+          <path
+            d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+          />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <span id="bulk-dept-constraint-text"></span>
       </div>
 
       {# ── Chips: karyawan terpilih ──── #}
@@ -718,5 +819,160 @@ Assign Shift (FITUR BARU)
 </div>
 
 {% endblock %} {% block scripts %}
+<script>
+  window.__SS_DEPARTMENTS__ = {{ all_departments_json | tojson }};
+</script>
 <script src="{{ url_for('static', filename='js/shift_schedule.js') }}"></script>
+
+<script>
+  // =============================================================================
+  //  Shift Schedule — Enhancements
+  //  1. populateShiftDropdown()   — isi dropdown dari SHIFTS_FLAT (tanpa kantor)
+  //  2. showDeptConstraintBanner() — banner peringatan pembatasan shift departemen
+  //  3. DOMContentLoaded handler  — integrasi modal & URL param dept_id
+  // =============================================================================
+
+  /**
+   * Isi <select> dengan opsi dari SHIFTS_FLAT.
+   * @param {HTMLSelectElement} selectEl      — elemen dropdown target
+   * @param {string[]|null}     allowedTypes  — filter tipe; null = semua
+   * @param {string|null}       preselectType — shift_type yang ingin dipilih
+   */
+  function populateShiftDropdown(selectEl, allowedTypes, preselectType) {
+    if (!selectEl) return;
+    selectEl.innerHTML = '<option value="">{{ _("Pilih shift...") }}</option>';
+
+    const shifts = typeof SHIFTS_FLAT !== "undefined" ? SHIFTS_FLAT : [];
+    shifts.forEach((s) => {
+      if (allowedTypes && !allowedTypes.includes(s.type)) return;
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.type_label + " · " + s.time_range;
+      opt.dataset.type = s.type;
+      opt.dataset.label = s.type_label;
+      opt.dataset.colorHex = s.color_hex || "#4f6ef7";
+      if (preselectType && s.type === preselectType) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  }
+
+  /**
+   * Tampilkan atau sembunyikan banner pembatasan shift.
+   * @param {string}      bannerId — id elemen container banner
+   * @param {string}      textId   — id elemen <span> teks
+   * @param {string[]}    allowed  — list shift_type yang diizinkan
+   * @param {string}      deptName — nama departemen untuk teks banner
+   */
+  function showDeptConstraintBanner(bannerId, textId, allowed, deptName) {
+    const banner = document.getElementById(bannerId);
+    const text = document.getElementById(textId);
+    if (!banner || !text) return;
+
+    if (!allowed || allowed.length === 0) {
+      banner.style.display = "none";
+      return;
+    }
+
+    const shifts = typeof SHIFTS_FLAT !== "undefined" ? SHIFTS_FLAT : [];
+    const labels = allowed.map((t) => {
+      const s = shifts.find((x) => x.type === t);
+      return s ? s.type_label : t;
+    });
+
+    text.textContent =
+      'Departemen "' +
+      deptName +
+      '" hanya dapat di-assign ke: ' +
+      labels.join(" atau ") +
+      ".";
+    banner.style.display = "flex";
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    // ── 1. Auto-select dept filter dari URL query param ─────────────────────
+    // Link dari halaman Departemen membawa ?dept_id=<uuid>
+    var urlParams = new URLSearchParams(window.location.search);
+    var deptIdFromUrl = urlParams.get("dept_id");
+    if (deptIdFromUrl) {
+      var deptSel = document.getElementById("dept-filter");
+      if (deptSel) {
+        deptSel.value = deptIdFromUrl;
+        deptSel.dispatchEvent(new Event("change"));
+      }
+    }
+
+    // ── 2. Modal "Atur Periode": populate dropdown shift saat tombol diklik ──
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest(".btn-set-period");
+      if (!btn) return;
+
+      var emp = {};
+      try {
+        emp = JSON.parse(btn.dataset.emp || "{}");
+      } catch (_) {}
+
+      var sel = document.getElementById("set-shift-id");
+      if (!sel) return;
+
+      var allowed = emp.dept_allowed_shift_types || null;
+      populateShiftDropdown(sel, allowed, emp.shift ? emp.shift.type : null);
+
+      // Banner pembatasan
+      if (allowed && emp.department) {
+        showDeptConstraintBanner(
+          "set-shift-constraint-banner",
+          "set-shift-constraint-text",
+          allowed,
+          emp.department,
+        );
+      } else {
+        var b = document.getElementById("set-shift-constraint-banner");
+        if (b) b.style.display = "none";
+      }
+    });
+
+    // ── 3. Bulk modal: dropdown dihandle _renderBulkShiftDropdown() di shift_schedule.js
+    //       pakai SHIFTS_FLAT (deduplikasi) — tidak perlu listener di sini
+
+    // ── 4. Bulk modal: update dropdown saat dept filter berubah ──────────────
+    var bulkDeptSel = document.getElementById("bulk-filter-dept");
+    if (bulkDeptSel) {
+      bulkDeptSel.addEventListener("change", function () {
+        var deptId = this.value;
+        var sel = document.getElementById("bulk-shift-id");
+        if (!sel) return;
+
+        var allowed = null;
+        var deptName = null;
+        if (deptId) {
+          // Cari constraint dari karyawan pertama di dept ini (paling efisien)
+          var empInDept = EMP_DATA.find(function (e) {
+            return e.department_id === deptId;
+          });
+          if (empInDept && empInDept.dept_allowed_shift_types) {
+            allowed = empInDept.dept_allowed_shift_types;
+            deptName = empInDept.department;
+          }
+        }
+
+        // Re-populate dropdown, reset pilihan
+        sel.value = "";
+        populateShiftDropdown(sel, allowed, null);
+
+        // Toggle banner
+        if (allowed && deptName) {
+          showDeptConstraintBanner(
+            "bulk-dept-constraint-banner",
+            "bulk-dept-constraint-text",
+            allowed,
+            deptName,
+          );
+        } else {
+          var b = document.getElementById("bulk-dept-constraint-banner");
+          if (b) b.style.display = "none";
+        }
+      });
+    }
+  });
+</script>
 {% endblock %}

@@ -153,7 +153,7 @@ _('Absensi') }}{% endblock %} {% block head %}
         <tbody>
           {% for req in leave_requests %}
           <tr data-status="{{ req.status }}">
-            <td>
+            <td data-label="{{ _('Jenis') }}">
               <span
                 class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
               >
@@ -162,26 +162,27 @@ _('Absensi') }}{% endblock %} {% block head %}
                 %}{{ _('Sakit') }}{% endif %}
               </span>
             </td>
-            <td>
+            <td data-label="{{ _('Tanggal') }}">
               <span class="date-range">
                 {{ req.start_date | format_date }} {% if req.start_date !=
                 req.end_date %}
-                <span class="date-sep">→</span>{{ req.end_date | format_date }}
+                <span class="date-sep">→</span
+                ><span class="date-end">{{ req.end_date | format_date }}</span>
                 {% endif %}
               </span>
             </td>
-            <td>
+            <td data-label="{{ _('Durasi') }}">
               <span class="duration-badge"
                 >{{ req.total_days }} {{ _('hari') }}</span
               >
             </td>
-            <td class="reason-cell">
+            <td class="reason-cell" data-label="{{ _('Alasan') }}">
               {% if req.reason %}{{ req.reason }}{% else %}<span
                 class="text-muted"
                 >—</span
               >{% endif %}
             </td>
-            <td>
+            <td data-label="{{ _('Status') }}">
               <span class="badge badge-{{ req.status }}">
                 {% if req.status == 'pending' %}{{ _('Menunggu') }} {% elif
                 req.status == 'approved' %}{{ _('Disetujui') }} {% elif
@@ -189,13 +190,16 @@ _('Absensi') }}{% endblock %} {% block head %}
                 _('Dibatalkan') }}{% endif %}
               </span>
             </td>
-            <td class="manager-note-cell">
+            <td
+              class="manager-note-cell"
+              data-label="{{ _('Catatan Manajer') }}"
+            >
               {% if req.manager_note %}<span class="manager-note"
                 >{{ req.manager_note }}</span
               >
               {% else %}<span class="text-muted">—</span>{% endif %}
             </td>
-            <td>
+            <td data-label="">
               {% if req.status == 'pending' %}
               <button
                 class="btn-cancel-leave"
@@ -423,17 +427,19 @@ _('Absensi') }}{% endblock %} {% block head %}
 
       <div class="form-group" id="reasonGroup">
         <label for="reason"
-          >{{ _('Alasan') }}
-          <span class="label-hint" id="reasonHint"
-            >({{ _('opsional untuk sakit') }})</span
-          ></label
-        >
+          >{{ _('Alasan') }} <span class="required">*</span>
+          <span class="label-hint" id="reasonHint"></span
+        ></label>
         <textarea
           id="reason"
           name="reason"
           rows="3"
           placeholder="{{ _('Tuliskan alasan pengajuan...') }}"
+          required
         ></textarea>
+        <p class="field-error" id="reasonError" hidden>
+          {{ _('Alasan pengajuan wajib diisi.') }}
+        </p>
       </div>
 
       <div class="info-banner info-banner--warning" id="extraOffInfo" hidden>

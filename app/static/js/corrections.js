@@ -77,6 +77,7 @@
     logId: "",
     shiftInfo: null,
     logData: null,
+    sourcePanel: "history", // panel yang memicu modal: "history" | "missing"
   };
 
   // ── Helper ─────────────────────────────────────────────────────────────────
@@ -238,7 +239,10 @@
       dropdown.innerHTML = list
         .map(
           (e) =>
-            `<div class="emp-option" data-id="${e.id}" data-name="${e.name}">${e.name}</div>`,
+            `<div class="emp-option" data-id="${e.id}" data-name="${e.name}">
+              <div class="mgr-avatar" style="width:22px;height:22px;font-size:.6rem;flex-shrink:0">${e.name.slice(0, 2).toUpperCase()}</div>
+              <span>${e.name}</span>
+            </div>`,
         )
         .join("");
       showEl(dropdown);
@@ -308,6 +312,8 @@
     btnSubmit?.addEventListener("click", doSubmit);
 
     $("#corrNewIn")?.addEventListener("input", updateAutoStatus);
+    // Juga trigger saat status berubah (untuk hint check-in opsional)
+    $("#corrNewStatus")?.addEventListener("change", updateAutoStatus);
 
     $("#btnDeleteThisLog")?.addEventListener("click", () => {
       if (!corrState.logId) return;
@@ -383,6 +389,7 @@
       logId: "",
       shiftInfo: null,
       logData: null,
+      sourcePanel: "history", // dibuka dari tombol "+ Koreksi Baru"
     };
 
     const empInput = $("#corrEmpSearch");
@@ -452,10 +459,23 @@
 
       corrState.shiftInfo = {
         work_start: data.work_start || null,
+        work_end: data.work_end || null,
         late_tolerance: data.late_tolerance || 0,
         shift_label: data.shift_label || null,
+        shift_type: data.shift_type || null,
         office_name: data.office_name || null,
         cutoff: data.cutoff || null,
+        // Window params untuk validasi jam check-in / check-out
+        checkin_open_before:
+          data.checkin_open_before !== undefined &&
+          data.checkin_open_before !== null
+            ? data.checkin_open_before
+            : 120,
+        checkout_grace:
+          data.checkout_grace !== undefined && data.checkout_grace !== null
+            ? data.checkout_grace
+            : 120,
+        crosses_midnight: !!data.crosses_midnight,
       };
 
       // [BUG-2 FIX] Tampilkan info akun dibuat sebagai petunjuk saja (tidak blokir)
@@ -492,8 +512,9 @@
         const warnTxt = $("#corrDupWarnText");
         if (warnEl && warnTxt) {
           warnTxt.textContent = `Ada ${data.siblings.length} log lain pada tanggal ini — kemungkinan duplikat.`;
-          // [FIX-3] Set display flex langsung, jangan "" atau "block"
+          // [FIX-3] Set display flex langsung — ini container flex
           warnEl.style.display = "flex";
+          warnEl.style.alignItems = "flex-start";
         }
       } else {
         hideEl($("#corrDupWarning"));
@@ -608,23 +629,137 @@
     if (delBtn) showEl(delBtn);
   }
 
+  // Status yang dipilih user secara manual — TIDAK boleh di-override oleh auto-detection
+  const MANUAL_STATUS_PRESERVE = new Set([
+    "sick",
+    "day_off",
+    "extra_off",
+    "absent",
+    "remote",
+  ]);
+  // Status yang tidak perlu jam check-in
+  const NO_CHECKIN_STATUSES = new Set([
+    "absent",
+    "sick",
+    "day_off",
+    "extra_off",
+  ]);
+
   function updateAutoStatus() {
     const si = corrState.shiftInfo;
     const inVal = $("#corrNewIn")?.value || "";
     const autoEl = $("#corrAutoStatus");
     const stEl = $("#corrNewStatus");
+    const leaveHint = $("#corrStatusLeaveHint");
+
+    // Tampilkan/sembunyikan hint check-in opsional sesuai status saat ini
+    if (leaveHint) {
+      leaveHint.style.display = NO_CHECKIN_STATUSES.has(stEl?.value || "")
+        ? ""
+        : "none";
+    }
+
     if (!si?.work_start || !inVal) {
       if (autoEl) hideEl(autoEl);
       return;
     }
     const autoSt = calcAutoStatus(inVal, si.work_start, si.late_tolerance);
     if (!autoSt) return;
+
+    // Jika user sudah memilih status manual (bukan hadir/terlambat), jangan override
+    if (stEl && MANUAL_STATUS_PRESERVE.has(stEl.value)) {
+      // Tetap tampilkan badge sebagai referensi tapi jangan ubah nilai
+      if (autoEl) {
+        autoEl.textContent = `(${STATUS_LABEL[autoSt] || autoSt})`;
+        autoEl.className = `corr-auto-badge status-pill pill-${autoSt}`;
+        autoEl.style.opacity = "0.6";
+        showEl(autoEl);
+      }
+      return;
+    }
+
     if (stEl) stEl.value = autoSt;
     if (autoEl) {
       autoEl.textContent = STATUS_LABEL[autoSt] || autoSt;
       autoEl.className = `corr-auto-badge status-pill pill-${autoSt}`;
+      autoEl.style.opacity = "";
       showEl(autoEl);
     }
+  }
+
+  /**
+   * Validasi jam check-in/check-out terhadap window shift.
+   * Mengembalikan string pesan error, atau null jika valid.
+   */
+  function validateShiftWindow(si, checkIn, checkOut) {
+    if (!si || !si.work_start) return null;
+
+    function toMin(hhmm) {
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    }
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+    function fromMin(m) {
+      return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60);
+    }
+
+    if (checkIn) {
+      const entered = toMin(checkIn);
+      const wsMin = toMin(si.work_start);
+      const openBefore =
+        si.checkin_open_before !== undefined ? si.checkin_open_before : 120;
+      let openMin = wsMin - openBefore;
+      if (openMin < 0) openMin += 1440;
+
+      if (si.cutoff) {
+        const cutoffMin = toMin(si.cutoff);
+        // Handle wrap-around: jika openMin > cutoffMin berarti span tengah malam
+        const inWindow =
+          openMin <= cutoffMin
+            ? entered >= openMin && entered <= cutoffMin
+            : entered >= openMin || entered <= cutoffMin;
+        if (!inWindow) {
+          return (
+            `Jam check-in ${checkIn} di luar window shift ` +
+            `${si.shift_label || ""} (${fromMin(openMin)}–${si.cutoff}).` +
+            ` Shift ini: ${si.work_start}–${si.work_end || "?"}.`
+          );
+        }
+      }
+    }
+
+    if (checkOut && si.work_end) {
+      const entered = toMin(checkOut);
+      const wsMin = toMin(si.work_start);
+      const weMin = toMin(si.work_end);
+      const grace = si.checkout_grace !== undefined ? si.checkout_grace : 120;
+
+      if (!si.crosses_midnight) {
+        let closeMin = weMin + grace;
+        if (closeMin >= 1440) closeMin -= 1440;
+        const inWindow = entered >= wsMin && entered <= closeMin;
+        if (!inWindow) {
+          return (
+            `Jam check-out ${checkOut} di luar window shift ` +
+            `${si.shift_label || ""} (${si.work_start}–${fromMin(closeMin)}).`
+          );
+        }
+      } else {
+        // Shift malam: valid jika >= work_start ATAU <= work_end+grace (mod 24h)
+        const wePlusGrace = (weMin + grace) % 1440;
+        const inWindow = entered >= wsMin || entered <= wePlusGrace;
+        if (!inWindow) {
+          return (
+            `Jam check-out ${checkOut} di luar window shift ` +
+            `${si.shift_label || ""} (${si.work_start}–+${fromMin(wePlusGrace)}).`
+          );
+        }
+      }
+    }
+
+    return null;
   }
 
   async function doSubmit() {
@@ -641,6 +776,19 @@
       errEl.textContent = "Alasan koreksi wajib diisi.";
       return;
     }
+
+    // [SHIFT-VALID] Validasi window shift di frontend sebelum kirim ke server
+    const shiftErr = validateShiftWindow(
+      corrState.shiftInfo,
+      newIn || null,
+      newOut || null,
+    );
+    if (shiftErr) {
+      showEl(errEl);
+      errEl.textContent = shiftErr;
+      return;
+    }
+
     hideEl(errEl);
     showEl(spinner);
     if (btnSubmit) btnSubmit.disabled = true;
@@ -649,6 +797,7 @@
       let res, data;
 
       if (corrState.logId) {
+        // Koreksi log yang sudah ada
         const body = { attendance_id: corrState.logId, reason };
         if (newIn) body.new_check_in = newIn;
         if (newOut) body.new_check_out = newOut;
@@ -659,22 +808,27 @@
           body: JSON.stringify(body),
         });
       } else {
+        // Buat log baru (dari Absensi Hilang atau + Koreksi Baru)
         const empId = corrState.empId || $("#corrEmployee")?.value || "";
         const dateVal = $("#corrDate")?.value || "";
-        if (!newIn) {
+        const resolvedStatus = newStatus || "present";
+
+        // [LEAVE-FIX] Check-in wajib hanya untuk status hadir/terlambat/remote
+        if (!newIn && !NO_CHECKIN_STATUSES.has(resolvedStatus)) {
           hideEl(spinner);
           if (btnSubmit) btnSubmit.disabled = false;
           showEl(errEl);
-          errEl.textContent = "Jam masuk wajib diisi untuk log baru.";
+          errEl.textContent = "Jam masuk wajib diisi untuk status ini.";
           return;
         }
+
         const body = {
           user_id: empId,
           work_date: dateVal,
-          check_in: newIn,
           reason,
-          status: newStatus || "present",
+          status: resolvedStatus,
         };
+        if (newIn) body.check_in = newIn;
         if (newOut) body.check_out = newOut;
 
         res = await fetchJson(URL_LOG_CREATE, {
@@ -687,7 +841,13 @@
       if (res.ok) {
         toast(data.message || "Berhasil disimpan.");
         closeModal("modalCorr");
-        setTimeout(() => location.reload(), 1000);
+        // [MISSING-TAB-FIX] Jika modal dibuka dari panel Absensi Hilang,
+        // refresh data missing in-place daripada reload seluruh halaman
+        if (corrState.sourcePanel === "missing") {
+          setTimeout(() => checkMissingDates(), 400);
+        } else {
+          setTimeout(() => location.reload(), 1000);
+        }
       } else {
         showEl(errEl);
         errEl.textContent = data.message || "Gagal menyimpan koreksi.";
@@ -1385,13 +1545,56 @@
     const searchInput = $("#corrSearch");
     if (!actionFilter) return;
 
-    // Client-side filter (untuk data yang sudah dimuat dari server)
+    // Client-side filter: status & action (cepat, tidak perlu reload)
     [actionFilter, statusFilter].forEach((el) =>
-      el?.addEventListener("change", applyAllFilters),
+      el?.addEventListener("change", applyLocalFilters),
     );
-    searchInput?.addEventListener("input", applyAllFilters);
 
-    // Server-side filter via tombol Apply Filter (jika ada date filter)
+    // [SEARCH-FIX] Search karyawan: debounce → server-side redirect
+    // Juga tetap terapkan local filter untuk immediate feedback sementara menunggu debounce
+    let searchDebounceTimer = null;
+    if (searchInput) {
+      // Jalankan local filter saat pertama load (jika ada nilai dari URL)
+      applyLocalFilters();
+
+      searchInput.addEventListener("input", () => {
+        // Immediate local feedback (terbatas pada halaman saat ini)
+        applyLocalFilters();
+
+        // Setelah 700ms tanpa ketikan baru → cari ke server (semua halaman)
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          const val = searchInput.value.trim();
+          const url = new URL(window.location.href);
+          if (val) url.searchParams.set("search", val);
+          else url.searchParams.delete("search");
+          url.searchParams.delete("page"); // reset ke hal. 1
+          window.location.href = url.toString();
+        }, 700);
+      });
+
+      // Enter: langsung cari server tanpa tunggu debounce
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          clearTimeout(searchDebounceTimer);
+          const val = searchInput.value.trim();
+          const url = new URL(window.location.href);
+          if (val) url.searchParams.set("search", val);
+          else url.searchParams.delete("search");
+          url.searchParams.delete("page");
+          window.location.href = url.toString();
+        }
+      });
+    }
+
+    // Toggle advanced filter panel
+    $("#btnToggleAdvFilter")?.addEventListener("click", () => {
+      const panel = $("#corrAdvFilter");
+      if (!panel) return;
+      panel.style.display = panel.style.display === "none" ? "block" : "none";
+    });
+
+    // Server-side filter via tombol Apply Filter
     const btnApplyFilter = $("#btnApplyHistFilter");
     if (btnApplyFilter) {
       btnApplyFilter.addEventListener("click", () => {
@@ -1399,6 +1602,7 @@
         const dateTo = $("#histDateTo")?.value || "";
         const uid = $("#histEmpFilter")?.value || "";
         const action = actionFilter?.value || "";
+        const search = searchInput?.value.trim() || "";
         const url = new URL(window.location.href);
         if (dateFrom) url.searchParams.set("date_from", dateFrom);
         else url.searchParams.delete("date_from");
@@ -1408,15 +1612,20 @@
         else url.searchParams.delete("user_id");
         if (action) url.searchParams.set("action", action);
         else url.searchParams.delete("action");
-        url.searchParams.delete("page"); // reset ke hal. 1
+        if (search) url.searchParams.set("search", search);
+        else url.searchParams.delete("search");
+        url.searchParams.delete("page");
         window.location.href = url.toString();
       });
     }
 
-    function applyAllFilters() {
-      const searchVal = (searchInput?.value || "").toLowerCase().trim();
+    // [SEARCH-FIX] Local filter: hanya untuk status/action, bukan nama karyawan
+    // (nama karyawan sudah ditangani server-side lewat ?search=)
+    function applyLocalFilters() {
       const statusVal = statusFilter?.value || "";
       const actionVal = actionFilter.value || "";
+      // Untuk search lokal: tetap filter nama pada halaman saat ini (sementara debounce)
+      const searchVal = (searchInput?.value || "").toLowerCase().trim();
       const rows = $$("#corrBody tr[data-name]");
       let visible = 0;
       rows.forEach((row) => {
@@ -1432,7 +1641,14 @@
         noResults.style.display =
           visible === 0 && rows.length > 0 ? "block" : "none";
       const countEl = $("#corrCount");
-      if (countEl) countEl.textContent = `${visible} entri`;
+      // Jika sedang melakukan filter lokal, tampilkan jumlah sementara
+      if (countEl && (statusVal || actionVal || searchVal)) {
+        countEl.textContent = `${visible} entri (filter lokal)`;
+      } else if (countEl) {
+        // Kembalikan ke teks server-side total
+        const serverTotal = countEl.dataset.serverTotal;
+        if (serverTotal) countEl.textContent = serverTotal;
+      }
     }
   }
 
@@ -1538,9 +1754,11 @@
       }
 
       // Render tabel hasil
+      const alertBanner = $("#missingAlertBanner");
+      if (alertBanner) alertBanner.style.display = "flex";
       const titleEl = $("#missingResultTitle");
       if (titleEl)
-        titleEl.textContent = `⚠️ ${total} absensi hilang pada ${dateFrom} – ${dateTo}`;
+        titleEl.textContent = `${total} absensi hilang pada ${dateFrom} – ${dateTo}`;
 
       const tbody = $("#missingTableBody");
       if (tbody) {
@@ -1571,6 +1789,9 @@
       }
 
       showEl(resultsEl);
+      // Pastikan alert banner terlihat dan menggunakan flex
+      const alertBannerFix = $("#missingAlertBanner");
+      if (alertBannerFix) alertBannerFix.style.display = "flex";
     } catch (e) {
       hideEl(loadingEl);
       showEl(promptEl);
@@ -1655,6 +1876,8 @@
   window.openCreateManualModal = function (userId, dateStr) {
     // Buka modal dengan state bersih
     openCorrModal();
+    // Override: modal ini dipicu dari panel Absensi Hilang
+    corrState.sourcePanel = "missing";
 
     // Pre-fill employee dari hidden source select
     const sourceSelect = document.getElementById("corrEmployeeSource");

@@ -1,154 +1,418 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   shift_swap.css  —  Halaman Tukar Shift
-   Selaras penuh dengan main.css (--brand, --radius, --shadow, --text-*)
+   shift_swap.css  —  Halaman Tukar Shift  ·  v6  (Full-Width + 6 Fixes)
+   Last updated: 2026-05-22
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ── Hero ────────────────────────────────────────────────────────────────── */
+/* ── Page-level layout: two-column on desktop ────────────────────────────── */
+.swap-page-wrap {
+  /* Samakan padding horizontal dengan .page-header (main.css: 1.5rem)
+     agar konten rata kiri dengan judul halaman */
+  padding: 1rem 1.5rem 2rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  box-sizing: border-box;
+  /* Tidak pakai max-width — biarkan page-content yang mengatur lebar */
+  width: 100%;
+}
+
+/* Hero: spans full width always */
 .swap-hero {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.15rem;
+  grid-column: 1 / -1;
+}
+
+/* Tabs + tab content spans full width by default (mobile) */
+.swap-tabs,
+#tab-sent,
+#tab-received,
+.swap-flash-area {
+  grid-column: 1 / -1;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   TWO-COLUMN LAYOUT (desktop ≥ 1024px)
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (min-width: 1024px) {
+  .swap-page-wrap {
+    /* page-content sudah di-offset sidebar-w (220px) oleh main-wrap
+       Kita gunakan seluruh lebar yang tersisa */
+    grid-template-columns: 1fr 300px;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+
+  /* Row 1: Hero — full width */
+  .swap-hero {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  /* Row 2: Flash messages — full width */
+  .swap-flash-area {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* Row 3: Tabs — left column only */
+  .swap-tabs {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  /* Row 4: Tab content — left column only */
+  #tab-sent,
+  #tab-received {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  /* Sidebar: right column, spans row 3–4 */
+  .swap-sidebar {
+    grid-column: 2;
+    grid-row: 3 / 5;
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   HERO — commanding full-navy card
+   ══════════════════════════════════════════════════════════════════════════ */
+.swap-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
+  border-radius: var(--radius-sm);
+  padding: 1.35rem 1.5rem;
+  margin-bottom: 1.25rem;
+  box-shadow:
+    0 4px 22px rgba(27, 79, 114, 0.26),
+    0 1px 4px rgba(27, 79, 114, 0.14);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Decorative diagonal stripe di hero */
+.swap-hero::before {
+  content: "";
+  position: absolute;
+  top: -30px;
+  right: -20px;
+  width: 180px;
+  height: 180px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.swap-hero-left {
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  margin-bottom: 1rem;
-  box-shadow: var(--shadow-xs);
+  min-width: 0;
 }
+
 .swap-hero-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  background: var(--brand-light);
-  color: var(--brand);
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
+
 .swap-hero-label {
-  font-size: 0.69rem;
-  font-weight: 500;
-  color: var(--text-faint);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.2rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 0.4rem;
 }
+
 .swap-hero-value {
-  font-weight: 700;
-  font-size: 0.9rem;
-  color: var(--text-primary);
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 
-/* ── Tabs ────────────────────────────────────────────────────────────────── */
-.swap-tabs {
+/* Shift chip di hero: override warna agar visible di dark bg */
+.swap-hero .shift-chip {
+  font-size: 0.82rem !important;
+  padding: 0.22rem 0.7rem !important;
+  font-weight: 700 !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #fff !important;
+}
+
+.swap-hero-time {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.02em;
+}
+
+/* Right side */
+.swap-hero-right {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.swap-hero-pending {
   display: flex;
-  gap: 0.4rem;
-  margin-bottom: 0.85rem;
-  background: var(--bg-card);
+  flex-direction: column;
+  align-items: center;
+  background: rgba(212, 134, 10, 0.2);
+  border: 1px solid rgba(212, 134, 10, 0.4);
+  border-radius: var(--radius-xs);
+  padding: 0.35rem 0.65rem;
+  min-width: 54px;
+}
+
+.swap-hero-pending-num {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #fcd34d;
+  line-height: 1.1;
+}
+
+.swap-hero-pending-lbl {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.59rem;
+  font-weight: 600;
+  color: #fcd34d;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.swap-hero-neutral {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 500;
+}
+
+/* Right column hero info block */
+.swap-hero-right-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+
+.swap-hero-date-label {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.58rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.swap-hero-date-val {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.03em;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   TABS
+   ══════════════════════════════════════════════════════════════════════════ */
+.swap-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 0.3rem;
-  box-shadow: var(--shadow-xs);
+  padding: 0.28rem;
+  gap: 0.28rem;
+  margin-bottom: 1rem;
 }
+
 .swap-tab {
-  flex: 1;
-  padding: 0.5rem 0.6rem;
-  border-radius: 8px;
+  position: relative;
+  padding: 0.7rem 0.75rem;
+  border-radius: 6px;
   background: transparent;
-  border: none;
-  font-size: 0.82rem;
+  border: 1.5px solid transparent;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-secondary); /* lebih gelap dari text-muted */
   cursor: pointer;
   text-align: center;
   transition:
-    background var(--transition),
-    color var(--transition);
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  font-family: inherit;
+  gap: 0.45rem;
+  font-family: "Plus Jakarta Sans", inherit;
+  line-height: 1;
+  letter-spacing: 0.005em;
 }
+
 .swap-tab:hover {
   background: var(--brand-xlight);
   color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 20%, transparent);
 }
+
 .swap-tab.active {
   background: var(--brand);
   color: #fff;
+  border-color: transparent;
+  box-shadow:
+    0 2px 8px rgba(27, 79, 114, 0.25),
+    0 1px 0 rgba(0, 0, 0, 0.08) inset;
 }
+
+/* Badge */
 .swap-tab-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
+  min-width: 20px;
+  height: 20px;
   border-radius: 99px;
-  background: #ef4444;
+  background: var(--accent);
   color: #fff;
-  font-size: 0.62rem;
+  font-size: 0.65rem;
   font-weight: 700;
-  padding: 0 4px;
-}
-.swap-tab.active .swap-tab-badge {
-  background: rgba(255, 255, 255, 0.28);
+  padding: 0 5px;
+  font-family: "IBM Plex Mono", monospace;
+  box-shadow: 0 1px 4px rgba(212, 134, 10, 0.4);
 }
 
-/* ── Card ────────────────────────────────────────────────────────────────── */
+.swap-tab.active .swap-tab-badge {
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SWAP CARD
+   ══════════════════════════════════════════════════════════════════════════ */
 .swap-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 0.9rem 1rem;
-  margin-bottom: 0.6rem;
+  margin-bottom: 0.75rem;
   box-shadow: var(--shadow-xs);
-}
-.swap-card--incoming {
-  border-left: 3px solid var(--brand);
+  transition: box-shadow 0.15s;
+  overflow: hidden;
+  border-top: 3px solid var(--border);
 }
 
+.swap-card:hover {
+  box-shadow: var(--shadow);
+}
+
+.swap-card[data-status="pending"] {
+  border-top-color: var(--warning-mid);
+}
+.swap-card[data-status="accepted"] {
+  border-top-color: var(--success-mid);
+}
+.swap-card[data-status="rejected"],
+.swap-card[data-status="cancelled"],
+.swap-card[data-status="expired"] {
+  border-top-color: var(--border);
+  opacity: 0.78;
+}
+
+.swap-card-inner {
+  padding: 0.9rem 1.1rem 1rem;
+}
+
+.swap-card--incoming {
+  border-top-color: var(--accent) !important;
+  background: #fffdf8;
+}
+
+/* ── Card header ─────────────────────────────────────────────────────────── */
 .swap-card-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.65rem;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
 }
+
 .swap-card-person {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
   min-width: 0;
 }
+
 .swap-card-name {
-  font-weight: 700;
-  font-size: 0.88rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 800;
+  font-size: 1rem;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.swap-card-dept {
-  font-size: 0.7rem;
-  color: var(--text-faint);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
-/* Status badges */
+.swap-card-dept {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted); /* lebih gelap dari text-faint */
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* Dot sebelum dept */
+.swap-card-dept::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brand-mid);
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+/* ── Status badges ───────────────────────────────────────────────────────── */
 .swap-status-badge {
-  font-size: 0.67rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.69rem;
   font-weight: 700;
-  padding: 0.18rem 0.55rem;
+  padding: 0.25rem 0.65rem;
   border-radius: 99px;
   white-space: nowrap;
   flex-shrink: 0;
   letter-spacing: 0.02em;
 }
+
 .swap-status--pending {
   background: var(--warning-bg);
   color: var(--warning);
@@ -165,184 +429,490 @@
 .swap-status--expired {
   background: var(--bg);
   color: var(--text-faint);
+  border: 1px solid var(--border);
 }
 
-/* ── Exchange grid: tanggal, shift kamu, shift rekan ─────────────────────── */
+/* ── Exchange grid ───────────────────────────────────────────────────────── */
 .swap-exchange {
   display: grid;
   grid-template-columns: auto 1fr;
-  row-gap: 0.3rem;
-  column-gap: 0.65rem;
+  row-gap: 0.55rem;
+  column-gap: 0.85rem;
   align-items: center;
-  padding: 0.6rem 0.75rem;
+  padding: 0.75rem 0.9rem;
   background: var(--bg);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-xs);
-  font-size: 0.78rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.6rem;
 }
+
 .swap-exch-label {
-  font-size: 0.67rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.61rem;
   font-weight: 600;
   color: var(--text-faint);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
   white-space: nowrap;
 }
+
 .swap-exch-row {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  flex-wrap: wrap;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
 }
+
+.swap-exch-row .shift-chip {
+  font-size: 0.77rem !important;
+  padding: 0.17rem 0.62rem !important;
+  font-weight: 700 !important;
+  line-height: 1.5 !important;
+}
+
+/* ── Arrow ───────────────────────────────────────────────────────────────── */
+.swap-arrow {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.swap-arrow svg {
+  width: 13px;
+  height: 13px;
+  stroke: var(--text-faint);
+}
+
+/* Date pill */
 .swap-date-pill {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
-  padding: 0.1rem 0.45rem;
-  font-size: 0.71rem;
-  font-weight: 500;
+  padding: 0.14rem 0.48rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
 }
+
+/* Duration pill */
 .swap-duration-pill {
   background: var(--brand-light);
-  border: 1px solid var(--brand-mid);
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
   color: var(--brand-dark);
   border-radius: var(--radius-xs);
-  padding: 0.1rem 0.45rem;
+  padding: 0.14rem 0.48rem;
+  font-family: "IBM Plex Mono", monospace;
   font-size: 0.69rem;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
-.swap-arrow {
-  color: var(--text-faint);
-  font-size: 0.75rem;
-}
 
-/* ── Auto-revert notice ──────────────────────────────────────────────────── */
+/* ── Revert notice ───────────────────────────────────────────────────────── */
 .swap-revert-notice {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.71rem;
+  gap: 0.5rem;
+  font-size: 0.73rem;
   color: var(--success);
   background: var(--success-bg);
+  border: 1px solid color-mix(in srgb, var(--success) 22%, transparent);
   border-radius: var(--radius-xs);
-  padding: 0.3rem 0.6rem;
-  margin-bottom: 0.45rem;
-  font-weight: 500;
+  padding: 0.4rem 0.7rem;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-/* ── Note ────────────────────────────────────────────────────────────────── */
+/* ── Notes ───────────────────────────────────────────────────────────────── */
 .swap-note {
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
   background: var(--bg);
+  border: 1px solid var(--border-light);
+  border-left: 3px solid var(--border);
   border-radius: var(--radius-xs);
-  padding: 0.35rem 0.6rem;
+  padding: 0.42rem 0.65rem;
   margin-bottom: 0.4rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
+
 .swap-note--reply {
-  background: var(--warning-bg);
+  background: #fffdf5;
+  border-left-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--text-primary);
 }
 
-/* Meta / timestamp */
+/* Timestamp meta */
 .swap-card-meta {
-  font-size: 0.68rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.64rem;
   color: var(--text-faint);
-  margin-top: 0.35rem;
+  margin-top: 0.45rem;
 }
 
-/* ── Action buttons ──────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   ACTION BUTTONS — modern, bukan 2010an
+   ══════════════════════════════════════════════════════════════════════════ */
 .swap-actions {
   display: flex;
-  gap: 0.4rem;
-  margin-top: 0.65rem;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
 }
+
 .swap-btn {
-  flex: 1;
-  padding: 0.52rem 0.75rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  font-family: inherit;
-  transition:
-    opacity var(--transition),
-    transform 0.1s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
+  padding: 0.62rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  font-family: "Plus Jakarta Sans", inherit;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s,
+    transform 0.1s,
+    opacity 0.13s;
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
 }
+
+.swap-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0);
+  transition: background 0.12s;
+  border-radius: inherit;
+}
+.swap-btn:hover::after {
+  background: rgba(255, 255, 255, 0.09);
+}
+
 .swap-btn:active {
   transform: scale(0.97);
 }
-.swap-btn:hover {
-  opacity: 0.85;
-}
+
+/* Accept: solid hijau — lebih besar dan tegas */
 .swap-btn--accept {
   background: var(--success);
   color: #fff;
+  flex: 1.6;
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.12),
+    0 4px 12px rgba(21, 128, 61, 0.25);
 }
+.swap-btn--accept:hover {
+  background: #16a34a;
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.15),
+    0 6px 18px rgba(21, 128, 61, 0.32);
+}
+.swap-btn--accept svg {
+  flex-shrink: 0;
+}
+
+/* Reject: solid merah lebih tegas, bukan pastel */
 .swap-btn--reject {
-  background: var(--danger-bg);
-  color: var(--danger);
-  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1.5px solid #fca5a5;
+  flex: 1;
+  box-shadow: 0 1px 3px rgba(185, 28, 28, 0.08);
 }
+.swap-btn--reject:hover {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+  box-shadow: 0 4px 14px rgba(185, 28, 28, 0.3);
+}
+
+/* Cancel: subtle */
 .swap-btn--cancel {
   background: var(--bg);
   color: var(--text-secondary);
   border: 1px solid var(--border);
-}
-
-/* ── Empty state ─────────────────────────────────────────────────────────── */
-.swap-empty {
-  text-align: center;
-  padding: 3rem 1rem 2rem;
-  color: var(--text-faint);
-}
-.swap-empty svg {
-  opacity: 0.2;
-  margin: 0 auto 0.75rem;
-  display: block;
-}
-.swap-empty-title {
-  font-size: 0.88rem;
+  flex: 1;
   font-weight: 600;
-  color: var(--text-muted);
-  margin-bottom: 0.25rem;
 }
-.swap-empty-sub {
-  font-size: 0.75rem;
+.swap-btn--cancel:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 25%, transparent);
 }
 
-/* ── FAB ─────────────────────────────────────────────────────────────────── */
-.swap-fab {
-  position: fixed;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
-  right: 1.15rem;
-  z-index: 50;
-  background: var(--brand);
-  color: #fff;
-  border: none;
-  border-radius: 50%;
-  width: 50px;
-  height: 50px;
+/* ══════════════════════════════════════════════════════════════════════════
+   RIGHT SIDEBAR — statistik & info
+   ══════════════════════════════════════════════════════════════════════════ */
+.swap-sidebar {
+  display: none; /* hidden mobile, shown on desktop via grid */
+}
+
+@media (min-width: 1024px) {
+  .swap-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+}
+
+/* Sidebar panel */
+.swap-sidebar-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.swap-sidebar-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.65rem;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg);
+}
+
+.swap-sidebar-panel-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--brand-light);
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 18px rgba(79, 110, 247, 0.38);
+  flex-shrink: 0;
+}
+
+.swap-sidebar-panel-title {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.swap-sidebar-panel-body {
+  padding: 0.8rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* Stat row inside sidebar */
+.swap-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0;
+}
+
+.swap-stat-row + .swap-stat-row {
+  border-top: 1px solid var(--border-light);
+}
+
+.swap-stat-label {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.swap-stat-label-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.swap-stat-val {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.swap-stat-val--pending {
+  color: var(--warning);
+}
+.swap-stat-val--accepted {
+  color: var(--success);
+}
+.swap-stat-val--rejected {
+  color: var(--danger);
+}
+
+/* Info panel: panduan */
+.swap-sidebar-guide-item {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.38rem 0;
+}
+
+.swap-sidebar-guide-item + .swap-sidebar-guide-item {
+  border-top: 1px solid var(--border-light);
+}
+
+.swap-sidebar-guide-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.swap-sidebar-guide-text {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+/* Shift info card in sidebar */
+.swap-sidebar-shift-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.swap-sidebar-shift-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.73rem;
+}
+
+.swap-sidebar-shift-key {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.61rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+/* CTA: buat pengajuan di sidebar (secondary tombol) */
+.swap-sidebar-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.68rem 1rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(212, 134, 10, 0.3);
+  transition:
+    background 0.14s,
+    box-shadow 0.14s,
+    transform 0.1s;
+  letter-spacing: 0.01em;
+}
+
+.swap-sidebar-cta:hover {
+  background: var(--accent-dark);
+  box-shadow: 0 5px 16px rgba(212, 134, 10, 0.38);
+}
+
+.swap-sidebar-cta:active {
+  transform: scale(0.98);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   EMPTY STATE
+   ══════════════════════════════════════════════════════════════════════════ */
+.swap-empty {
+  text-align: center;
+  padding: 3rem 1rem 2.5rem;
+  color: var(--text-faint);
+}
+
+.swap-empty svg {
+  opacity: 0.15;
+  margin: 0 auto 1rem;
+  display: block;
+}
+
+.swap-empty-title {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 0.3rem;
+}
+
+.swap-empty-sub {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   FAB — tetap di kanan bawah
+   ══════════════════════════════════════════════════════════════════════════ */
+.swap-fab {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  right: 1.25rem;
+  z-index: 50;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 4px 14px rgba(212, 134, 10, 0.42),
+    0 1px 4px rgba(212, 134, 10, 0.22);
   cursor: pointer;
   transition:
-    transform var(--transition),
-    box-shadow var(--transition);
+    transform 0.15s,
+    box-shadow 0.15s;
 }
+
+@media (min-width: 1024px) {
+  .swap-fab {
+    bottom: 1.5rem;
+    display: none; /* digantikan oleh sidebar CTA di desktop */
+  }
+}
+
 .swap-fab:hover {
   transform: scale(1.07);
-  box-shadow: 0 6px 22px rgba(79, 110, 247, 0.48);
+  box-shadow:
+    0 6px 20px rgba(212, 134, 10, 0.52),
+    0 2px 6px rgba(212, 134, 10, 0.28);
 }
 .swap-fab:active {
   transform: scale(0.95);
@@ -355,7 +925,9 @@
 .respond-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 17, 23, 0.45);
+  background: rgba(10, 28, 46, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -363,9 +935,10 @@
   padding: 1rem;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
   overflow-y: auto;
 }
+
 .swap-modal-overlay.open,
 .respond-modal-overlay.open {
   opacity: 1;
@@ -375,114 +948,196 @@
 .swap-modal,
 .respond-modal {
   background: var(--bg-card);
-  border-radius: var(--radius);
-  padding: 1.35rem 1.25rem;
+  border-radius: var(--radius-sm);
   width: 100%;
-  max-width: 460px;
+  max-width: 480px;
+  overflow: hidden;
+  transform: translateY(18px) scale(0.97);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: var(--shadow-lg);
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
-  transform: scale(0.96) translateY(10px);
-  transition: transform 0.22s ease;
-  box-shadow:
-    var(--shadow-lg),
-    0 0 0 1px rgba(0, 0, 0, 0.04);
   scrollbar-width: thin;
 }
+
 .swap-modal-overlay.open .swap-modal,
 .respond-modal-overlay.open .respond-modal {
-  transform: scale(1) translateY(0);
+  transform: translateY(0) scale(1);
 }
 
+/* Header: brand */
 .swap-modal-title {
-  font-size: 0.97rem;
+  background: var(--brand);
+  color: #fff;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.95rem;
   font-weight: 700;
-  margin-bottom: 1.1rem;
+  padding: 0.95rem 1.15rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
+
 .swap-modal-close {
-  background: var(--bg);
+  background: rgba(255, 255, 255, 0.12);
   border: none;
   cursor: pointer;
-  color: var(--text-faint);
+  color: rgba(255, 255, 255, 0.8);
   width: 28px;
   height: 28px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
-  transition:
-    background var(--transition),
-    color var(--transition);
+  font-size: 0.82rem;
+  transition: background 0.13s;
   flex-shrink: 0;
 }
 .swap-modal-close:hover {
-  background: var(--danger-bg);
-  color: var(--danger);
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
 }
 
-/* Required star */
+.swap-modal form {
+  padding: 1.35rem 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+#respondModalBody {
+  margin: 1.1rem 1.15rem 0;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  background: var(--bg);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xs);
+  padding: 0.65rem 0.8rem;
+  line-height: 1.6;
+}
+
+.respond-modal form {
+  padding: 0.8rem 1.15rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.swap-modal .form-group,
+.respond-modal .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+/* Modal form inputs lebih tinggi */
+.swap-modal .form-input,
+.swap-modal input[type="date"],
+.swap-modal input[type="text"],
+.swap-modal textarea {
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.swap-modal .form-input:focus,
+.swap-modal input[type="date"]:focus,
+.swap-modal input[type="text"]:focus,
+.swap-modal textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.1);
+  outline: none;
+}
+
+.swap-modal .form-label,
+.swap-modal label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-family: "IBM Plex Sans", sans-serif;
+}
+
 .required-star {
-  color: #ef4444;
+  color: var(--danger);
   margin-left: 2px;
 }
 
-/* Input error */
-.form-input.is-error {
-  border-color: #ef4444 !important;
-  background: #fff5f5 !important;
-}
 .form-error-msg {
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   color: var(--danger);
-  margin-top: 0.2rem;
   display: none;
 }
 .form-error-msg.visible {
   display: block;
 }
-
-/* ── Durasi kalkulasi otomatis ───────────────────────────────────────────── */
-.swap-dur-calc {
-  margin-top: 0.4rem;
+.form-input.is-error {
+  border-color: var(--danger) !important;
+  background: #fff5f5 !important;
 }
+
+/* Modal submit btn */
+#submitSwapBtn {
+  padding: 0.82rem 1rem;
+  font-size: 0.9rem;
+  letter-spacing: 0.01em;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 10px rgba(212, 134, 10, 0.3);
+  transition:
+    background 0.15s,
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+#submitSwapBtn:not([disabled]):hover {
+  box-shadow: 0 5px 16px rgba(212, 134, 10, 0.4);
+}
+#submitSwapBtn:active {
+  transform: scale(0.98);
+}
+
+/* Duration calc */
 .swap-dur-calc-inner {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   background: var(--brand-light);
-  border: 1px solid var(--brand-mid);
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
   color: var(--brand-dark);
   border-radius: var(--radius-xs);
-  padding: 0.28rem 0.65rem;
-  font-size: 0.78rem;
+  padding: 0.3rem 0.65rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.76rem;
   font-weight: 600;
-}
-.swap-dur-calc-inner svg {
-  flex-shrink: 0;
+  margin-top: 0.3rem;
 }
 
-/* ── Employee search ─────────────────────────────────────────────────────── */
+/* Employee search */
 .swap-search-results {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  max-height: 200px;
+  max-height: 190px;
   overflow-y: auto;
-  margin-top: 0.3rem;
   box-shadow: var(--shadow-md);
   scrollbar-width: thin;
   background: var(--bg-card);
 }
+
 .swap-search-item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.75rem;
+  gap: 0.65rem;
+  padding: 0.65rem 0.8rem;
   cursor: pointer;
-  transition: background var(--transition);
+  transition: background 0.12s;
 }
 .swap-search-item:hover {
   background: var(--brand-xlight);
@@ -493,124 +1148,334 @@
 .swap-search-item.selected {
   background: var(--brand-light);
 }
-.swap-search-item-info {
-  flex: 1;
-  min-width: 0;
-}
+
 .swap-search-item-name {
-  font-weight: 600;
-  font-size: 0.83rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 700;
+  font-size: 0.84rem;
   color: var(--text-primary);
 }
+
 .swap-search-item-sub {
-  font-size: 0.7rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.65rem;
   color: var(--text-faint);
   margin-top: 1px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
+
 .swap-search-empty,
 .swap-search-loading {
-  padding: 0.8rem 0.75rem;
+  padding: 0.9rem 0.8rem;
   text-align: center;
   font-size: 0.77rem;
   color: var(--text-faint);
 }
 
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ── Employee chip ───────────────────────────────────────────────────────── */
 .swap-emp-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   background: var(--brand-light);
-  border: 1px solid var(--brand-mid);
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
   color: var(--brand-dark);
   border-radius: 99px;
-  padding: 0.28rem 0.55rem 0.28rem 0.7rem;
+  padding: 0.3rem 0.55rem 0.3rem 0.75rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 0.79rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-top: 0.35rem;
-  max-width: 100%;
 }
+
 .swap-emp-chip-remove {
   background: none;
   border: none;
   cursor: pointer;
   color: var(--brand);
-  font-size: 0.72rem;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--transition);
+  font-size: 0.7rem;
   padding: 0;
+  transition: background 0.12s;
 }
 .swap-emp-chip-remove:hover {
   background: var(--brand-mid);
   color: #fff;
 }
 
-/* ── Swap preview ────────────────────────────────────────────────────────── */
+/* Swap preview */
 .sched-swap-preview {
   background: var(--brand-xlight);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.7rem 0.9rem;
-  margin: 0.7rem 0;
+  border-left: 2px solid var(--brand);
+  border-radius: var(--radius-xs);
+  padding: 0.7rem 0.85rem;
 }
+
 .sched-swap-preview-label {
-  font-size: 0.67rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.6rem;
   font-weight: 700;
   color: var(--text-faint);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 0.45rem;
+  letter-spacing: 0.07em;
+  margin-bottom: 0.48rem;
 }
+
 .sched-preview-row {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   flex-wrap: wrap;
-  font-size: 0.77rem;
-  padding: 0.22rem 0;
+  font-size: 0.78rem;
+  padding: 0.24rem 0;
 }
 .sched-preview-row + .sched-preview-row {
   border-top: 1px dashed var(--border);
 }
+
 .sched-preview-name {
-  font-weight: 600;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 700;
   color: var(--text-primary);
-  min-width: 55px;
+  min-width: 50px;
+}
+
+/* ── Modal action buttons (Konfirmasi / Kembali) ─────────────────────────── */
+.respond-modal-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.respond-modal-actions .swap-btn--back {
+  flex: 1;
+  background: var(--bg);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  padding: 0.68rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: "Plus Jakarta Sans", inherit;
+  transition: background 0.13s;
+}
+.respond-modal-actions .swap-btn--back:hover {
+  background: var(--brand-xlight);
+  color: var(--brand);
+  border-color: var(--brand-light);
+}
+
+.respond-modal-actions .swap-btn--confirm-accept {
+  flex: 1;
+  background: var(--success);
+  color: #fff;
+  border: none;
+  padding: 0.68rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: "Plus Jakarta Sans", inherit;
+  box-shadow: 0 3px 10px rgba(21, 128, 61, 0.28);
+  transition:
+    background 0.13s,
+    box-shadow 0.13s,
+    transform 0.1s;
+}
+.respond-modal-actions .swap-btn--confirm-accept:hover {
+  background: #16a34a;
+  box-shadow: 0 5px 16px rgba(21, 128, 61, 0.36);
+}
+
+.respond-modal-actions .swap-btn--confirm-reject {
+  flex: 1;
+  background: var(--danger);
+  color: #fff;
+  border: none;
+  padding: 0.68rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: "Plus Jakarta Sans", inherit;
+  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.28);
+  transition:
+    background 0.13s,
+    box-shadow 0.13s,
+    transform 0.1s;
+}
+.respond-modal-actions .swap-btn--confirm-reject:hover {
+  background: #991b1b;
+  box-shadow: 0 5px 16px rgba(185, 28, 28, 0.35);
+}
+
+.respond-modal-actions button:active {
+  transform: scale(0.97);
 }
 
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 480px) {
-  .swap-modal,
-  .respond-modal {
-    max-width: 100%;
-    border-radius: 14px;
+  .swap-page-wrap {
+    padding: 0 0.85rem 2rem;
   }
   .swap-modal-overlay,
   .respond-modal-overlay {
-    padding: 0.65rem;
+    padding: 0;
+    align-items: flex-end;
   }
-  .swap-btn {
-    padding: 0.58rem 0.5rem;
-    font-size: 0.79rem;
+  .swap-modal,
+  .respond-modal {
+    max-width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-top-left-radius: 14px;
+    border-top-right-radius: 14px;
   }
-  .swap-exchange {
-    font-size: 0.75rem;
+  .swap-hero {
+    padding: 0.75rem 0.9rem;
   }
-  .swap-duration-options {
-    gap: 0.35rem;
+  .swap-card-inner {
+    padding: 0.8rem 0.9rem 0.9rem;
   }
+  .swap-btn--accept {
+    flex: 1.4;
+  }
+}
+
+/* ── Incompatible candidate items ───────────────────────────────────────── */
+.swap-search-item--incompat {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--bg) !important;
+}
+
+.swap-search-item--incompat:hover {
+  background: #fff5f5 !important;
+}
+
+.swap-search-item-incompat {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.65rem;
+  color: var(--danger);
+  font-weight: 600;
+  margin-top: 0.2rem;
+  font-family: "IBM Plex Mono", monospace;
+}
+
+/* Arrow antar shift — lebih besar dan jelas */
+.swap-exch-arrow-lbl {
+  color: var(--text-secondary) !important;
+}
+
+.swap-exch-arrow-lbl svg {
+  width: 14px !important;
+  height: 14px !important;
+  stroke: var(--brand) !important;
+  stroke-width: 2.5 !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SWAP EXCHANGE BLOCK — layout baru (rows per orang)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Info tanggal di atas blok */
+.swap-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+
+.swap-meta-icon {
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+}
+
+.swap-meta-date {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.swap-meta-sep {
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+
+/* Container dua baris */
+.swap-exchange-block {
+  background: var(--bg);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  margin-bottom: 0.7rem;
+}
+
+/* Satu baris = satu orang */
+.swap-exch-person-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.8rem;
+}
+
+.swap-exch-person-row + .swap-exch-person-row {
+  border-top: 1px dashed var(--border-light);
+}
+
+.swap-exch-person-row--me {
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+}
+
+/* Label nama — kiri, fixed width supaya chip rata */
+.swap-exch-who {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  min-width: 52px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.swap-exch-who--me {
+  color: var(--brand);
+}
+
+/* Container shift chips + arrow */
+.swap-exch-shifts {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Arrow */
+.swap-exch-arrow-lbl {
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand);
+  flex-shrink: 0;
+}
+
+.swap-exch-arrow-lbl svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--brand);
+  stroke-width: 2.5;
 }

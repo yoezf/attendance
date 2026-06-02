@@ -231,8 +231,13 @@ function openRespond(
       "</strong>.";
 
   var btn = document.getElementById("respondSubmitBtn");
-  btn.textContent = isAccept ? "Terima" : "Tolak";
-  btn.style.background = isAccept ? "var(--success)" : "var(--danger,#ef4444)";
+  btn.textContent = isAccept ? "✓ Terima" : "Tolak";
+  // swap class untuk warna yang konsisten dengan CSS
+  btn.classList.remove("swap-btn--confirm-accept", "swap-btn--confirm-reject");
+  btn.classList.add(
+    isAccept ? "swap-btn--confirm-accept" : "swap-btn--confirm-reject",
+  );
+  btn.style.background = "";
 
   document.getElementById("respondModalOverlay").classList.add("open");
   document.body.style.overflow = "hidden";
@@ -359,9 +364,9 @@ function retrySearch() {
 
 function renderCandidates(items) {
   var wrap = document.getElementById("searchResults");
-  if (!items.length) {
+  if (!Array.isArray(items) || !items.length) {
     wrap.innerHTML =
-      '<div class="swap-search-empty">Tidak ada rekan yang cocok.</div>';
+      '<div class="swap-search-empty">Tidak ada rekan yang cocok di departemenmu.</div>';
     wrap.style.display = "";
     return;
   }
@@ -369,28 +374,47 @@ function renderCandidates(items) {
     .map(function (emp) {
       var isSelected =
         _selectedEmp && _selectedEmp.id === emp.id ? " selected" : "";
+      var isIncompat = emp.is_compatible === false;
       var empJson = JSON.stringify(emp).replace(/"/g, "&quot;");
-      var sub =
-        escapeHtml(emp.department || "—") +
-        " &nbsp;·&nbsp; " +
+
+      var shiftChip =
         '<span class="shift-chip shift-chip--' +
         emp.shift_type +
         '" style="font-size:10px;padding:1px 7px;">' +
         escapeHtml(emp.shift_name) +
         "</span>";
+
+      var sub =
+        escapeHtml(emp.department || "—") + " &nbsp;·&nbsp; " + shiftChip;
       if (emp.shift_time) {
         sub +=
           '<span style="color:var(--text-faint);font-size:.68rem;margin-left:3px;">' +
           escapeHtml(emp.shift_time) +
           "</span>";
       }
+
+      var incompatNote = "";
+      if (isIncompat && emp.reject_reason) {
+        incompatNote =
+          '<div class="swap-search-item-incompat">' +
+          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> ' +
+          escapeHtml(emp.reject_reason) +
+          "</div>";
+      }
+
+      var clickAttr = isIncompat
+        ? " onclick=\"selectEmpBlocked('" +
+          escapeHtml(emp.reject_reason) +
+          "')\""
+        : ' onclick="selectEmp(' + empJson + ')"';
+
       return (
         '<div class="swap-search-item' +
         isSelected +
+        (isIncompat ? " swap-search-item--incompat" : "") +
         '" role="option"' +
-        ' onclick="selectEmp(' +
-        empJson +
-        ')">' +
+        clickAttr +
+        ">" +
         '<div class="swap-search-item-info">' +
         '<div class="swap-search-item-name">' +
         escapeHtml(emp.full_name) +
@@ -398,11 +422,19 @@ function renderCandidates(items) {
         '<div class="swap-search-item-sub">' +
         sub +
         "</div>" +
+        incompatNote +
         "</div></div>"
       );
     })
     .join("");
   wrap.style.display = "";
+}
+
+function selectEmpBlocked(reason) {
+  showFieldError(
+    "searchEmpWrapper",
+    reason || "Karyawan ini tidak dapat diajak tukar shift.",
+  );
 }
 
 function clearSearchResults() {
@@ -418,6 +450,10 @@ function clearSearchResults() {
    6. PILIH / HAPUS KARYAWAN
    ======================================================================== */
 function selectEmp(emp) {
+  if (emp.is_compatible === false) {
+    selectEmpBlocked(emp.reject_reason);
+    return;
+  }
   _selectedEmp = emp;
   document.getElementById("inputTargetId").value = emp.id;
   document.getElementById("searchEmp").value = "";

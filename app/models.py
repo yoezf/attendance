@@ -127,7 +127,102 @@ class Office(db.Model):
 
 
 # =============================================================================
-#  2. User
+#  2. Department  (master data departemen perusahaan)
+# =============================================================================
+
+class Department(db.Model):
+    """
+    Master data departemen perusahaan.
+
+    Fitur utama:
+      • color           → warna badge di UI (hex 7 karakter, default #4f6ef7)
+      • default_shift_type → tipe shift bawaan karyawan di departemen ini
+      • rotation_enabled   → aktifkan rotasi shift otomatis setiap Senin 00:01
+      • rotation_shift_a / rotation_shift_b → pasangan shift yang dirotasi bergantian
+
+    Relasi:
+      employees → User.department_id (FK, nullable agar user tanpa dept tetap valid)
+    """
+    __tablename__ = "departments"
+
+    id                  = Column(String(36), primary_key=True, default=_uuid)
+    name                = Column(String(100), nullable=False, unique=True)
+    description         = Column(String(255))
+    color               = Column(String(7), nullable=False, default="#4f6ef7",
+                                  comment="Warna badge hex, e.g. #4f6ef7")
+    default_shift_type  = Column(
+                            Enum(*SHIFT_TYPES, name="dept_shift_type_enum"),
+                            nullable=True,
+                            comment="Shift default karyawan di departemen ini"
+                          )
+    rotation_enabled    = Column(Boolean, nullable=False, default=False,
+                                  comment="True = rotasi otomatis aktif setiap Senin")
+    rotation_shift_a    = Column(
+                            Enum(*SHIFT_TYPES, name="dept_rot_a_enum"),
+                            nullable=True,
+                            comment="Shift A dalam pasangan rotasi"
+                          )
+    rotation_shift_b    = Column(
+                            Enum(*SHIFT_TYPES, name="dept_rot_b_enum"),
+                            nullable=True,
+                            comment="Shift B dalam pasangan rotasi"
+                          )
+    created_at          = Column(DateTime, nullable=False, default=_now)
+    updated_at          = Column(DateTime, onupdate=_now)
+
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_department_name"),
+        Index("idx_dept_rotation", "rotation_enabled"),
+    )
+
+    employees = relationship(
+        "User", back_populates="department_obj", lazy="dynamic",
+        foreign_keys="User.department_id",
+    )
+
+    # ── Computed properties ────────────────────────────────────────────────
+
+    @property
+    def employee_count(self) -> int:
+        """Hitung karyawan aktif (belum dihapus) di departemen ini."""
+        return (
+            self.employees
+            .filter_by(deleted_at=None)
+            .count()
+        )
+
+    @property
+    def shift_label(self) -> str:
+        _MAP = {
+            "management": "Kantor",
+            "shift_1":    "Produksi 1",
+            "shift_2":    "Produksi 2",
+            "shift_3":    "Inventaris 1",
+            "shift_4":    "Inventaris 2",
+            "shift_5":    "Inventaris 3",
+            "shift_6":    "Security",
+        }
+        return _MAP.get(self.default_shift_type or "", self.default_shift_type or "—")
+
+    def to_dict(self) -> dict:
+        return {
+            "id":                 self.id,
+            "name":               self.name,
+            "description":        self.description,
+            "color":              self.color,
+            "default_shift_type": self.default_shift_type,
+            "rotation_enabled":   self.rotation_enabled,
+            "rotation_shift_a":   self.rotation_shift_a,
+            "rotation_shift_b":   self.rotation_shift_b,
+            "employee_count":     self.employee_count,
+        }
+
+    def __repr__(self) -> str:
+        return f"<Department {self.name}>"
+
+
+# =============================================================================
+#  3. User
 # =============================================================================
 
 class User(UserMixin, db.Model):
@@ -147,7 +242,11 @@ class User(UserMixin, db.Model):
                             nullable=False, default="employee"
                           )
     employee_code       = Column(String(50))
-    department          = Column(String(100))
+    department          = Column(String(100),
+                                  comment="Nama departemen legacy (string). Gunakan department_id untuk relasi FK.")
+    department_id       = Column(String(36), ForeignKey("departments.id", ondelete="SET NULL"),
+                                  nullable=True,
+                                  comment="FK ke departments.id — null = belum masuk departemen")
     phone               = Column(String(20))
     avatar_url          = Column(Text)
     is_active           = Column(Boolean, nullable=False, default=True)
@@ -160,9 +259,10 @@ class User(UserMixin, db.Model):
 
     __table_args__ = (
         UniqueConstraint("email", name="users_email_unique"),
-        Index("idx_users_active",  "is_active"),
-        Index("idx_users_role",    "role"),
-        Index("idx_users_deleted", "deleted_at"),
+        Index("idx_users_active",      "is_active"),
+        Index("idx_users_role",        "role"),
+        Index("idx_users_deleted",     "deleted_at"),
+        Index("idx_users_department",  "department_id"),
     )
 
     user_offices = relationship(
@@ -211,6 +311,10 @@ class User(UserMixin, db.Model):
     pico_account = relationship(
         "PicoAccount", foreign_keys="PicoAccount.user_id",
         back_populates="user", uselist=False,
+    )
+    department_obj = relationship(
+        "Department", back_populates="employees",
+        foreign_keys="User.department_id",
     )
 
     def get_id(self) -> str:
@@ -1366,7 +1470,7 @@ def _set_updated_at(mapper, connection, target):
     target.updated_at = _now()
 
 
-for _model in (Office, User, LeaveRequest, AttendanceLog, Shift,
+for _model in (Office, User, Department, LeaveRequest, AttendanceLog, Shift,
                Pico, PicoAccount, Equipment):
     event.listen(_model, "before_update", _set_updated_at)
 
@@ -1374,7 +1478,8 @@ for _model in (Office, User, LeaveRequest, AttendanceLog, Shift,
 __all__ = [
     "db",
     "Office", "User", "UserOffice", "WorkSchedule", "CompanyDayOff",
-    "Shift",                                                           # NEW
+    "Department",                                                          # NEW
+    "Shift",
     "LeaveRequest", "AttendanceLog", "AttendanceCorrection",
     "Notification", "AuditLog",
     # Inventaris

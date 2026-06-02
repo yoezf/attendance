@@ -1,260 +1,614 @@
 /*
- * reports.css — Halaman laporan kehadiran manager
- * Mencakup: heatmap, summary cards, log per karyawan (accordion + virtual list)
+ * reports.css — CC Indonesia · "Intelligence Report"
+ * Design direction: McKinsey Annual Report × Linear Product Precision
+ *
+ * Prinsip utama (Don Norman + Nielsen + Krug + Rynzhuk):
+ *   1. SCANNABILITY FIRST — report dibaca non-linear, bukan dashboard real-time
+ *   2. DATA HIERARCHY — angka adalah protagonis, label adalah konteks
+ *   3. BREATHING ROOM — white space bukan kemewahan, itu kejelasan
+ *   4. PURPOSEFUL CONTRAST — setiap warna harus beralasan, bukan dekoratif
+ *   5. EDITORIAL TYPOGRAPHY — report perlu suara, bukan sekadar teks
+ *
+ * Typeface logic:
+ *   DM Serif Display  → masthead, angka KPI besar (editorial authority)
+ *   IBM Plex Sans     → body, label, UI (technical clarity)
+ *   IBM Plex Mono     → semua angka/waktu (tabular precision)
+ *
+ * Color philosophy:
+ *   Background tonal bukan putih murni — #F8F7F4 (kertas premium)
+ *   Accent tetap --rp-gold dari theme, tapi digunakan dengan intent
+ *   Status colors: understated, muted — bukan traffic lights
  */
 
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap");
 
-/* ── CSS Variables ─────────────────────────────────────────────────────────── */
+/* ── ROOT TOKENS ──────────────────────────────────────────────────────────── */
 :root {
-  --rp-bg: #f4f5f7;
-  --rp-surface: #ffffff;
-  --rp-border: #e4e6eb;
-  --rp-border-lt: #f0f1f4;
-  --rp-text-main: #1a1d23;
-  --rp-text-sub: #6b7280;
-  --rp-text-muted: #9ca3af;
-  --rp-text-faint: #c4c9d4;
-  --rp-accent: #2563eb;
-  --rp-accent-soft: #eff6ff;
-  --rp-radius-sm: 8px;
-  --rp-radius-md: 10px;
-  --rp-radius-lg: 14px;
-  --rp-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --rp-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --rp-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  /* ── Bridge ke theme.css tokens ────────────────────────────────────── */
+  /* Paper — selaras dengan --bg dan --bg-card dari theme */
+  --rp-paper: var(--bg, #f7f8fa);
+  --rp-paper-warm: var(--brand-xlight, #f4f9fc);
+  --rp-white: var(--bg-card, #ffffff);
+
+  /* Ink system — selaras dengan --text-* dari theme */
+  --rp-ink: var(--text-primary, #0f2537);
+  --rp-ink-80: var(--text-secondary, #2c3e50);
+  --rp-ink-60: var(--text-muted, #5d7a8c);
+  --rp-ink-40: var(--text-faint, #8dabbe);
+  --rp-ink-20: var(--border, #e2e8ef);
+  --rp-ink-10: var(--border-light, #eef2f6);
+  --rp-ink-05: var(--brand-xlight, #f4f9fc);
+
+  /* Gold — selaras dengan --accent dari theme */
+  --rp-gold: var(--accent, #d4860a);
+  --rp-gold-dk: var(--accent-dark, #b45309);
+  --rp-gold-lt: rgba(212, 134, 10, 0.12);
+  --rp-gold-xlt: rgba(212, 134, 10, 0.05);
+  --rp-gold-line: rgba(212, 134, 10, 0.3);
+
+  /* Brand navy — selaras dengan --brand dari theme */
+  --rp-navy: var(--brand, #1b4f72);
+  --rp-navy-mid: var(--brand-mid, #2874a6);
+  --rp-navy-lt: var(--brand-light, #eaf2f8);
+
+  /* Status — muted, sophisticated */
+  --rp-present: #166534;
+  --rp-present-bg: #dcfce7;
+  --rp-present-subtle: #f0fdf4;
+  --rp-late: #92400e;
+  --rp-late-bg: #fef3c7;
+  --rp-late-subtle: #fffbeb;
+  --rp-absent: #991b1b;
+  --rp-absent-bg: #fee2e2;
+  --rp-absent-subtle: #fef2f2;
+  --rp-dayoff: #1e3a5f;
+  --rp-dayoff-bg: #dbeafe;
+  --rp-dayoff-subtle: #eff6ff;
+  --rp-extoff: #1e4d8c;
+  --rp-extoff-bg: #e0f2fe;
+  --rp-extoff-subtle: #f0f9ff;
+  --rp-sick: #78350f;
+  --rp-sick-bg: #fef9c3;
+  --rp-sick-subtle: #fefce8;
+  --rp-remote: #14532d;
+  --rp-remote-bg: #dcfce7;
+  --rp-remote-subtle: #f0fdf4;
+
+  /* Rules — selaras dengan --border dari theme */
+  --rp-rule: var(--border, #e2e8ef);
+  --rp-rule-lt: var(--border-light, #eef2f6);
+
+  /* Shape — selaras dengan --radius dari theme */
+  --rp-radius: var(--radius-sm, 8px);
+  --rp-radius-sm: var(--radius-xs, 4px);
+
+  /* Shadow — selaras dengan --shadow dari theme */
+  --rp-shadow-card: var(
+    --shadow,
+    0 1px 3px rgba(15, 37, 64, 0.06),
+    0 4px 16px rgba(15, 37, 64, 0.04)
+  );
+  --rp-shadow-hover: var(
+    --shadow-md,
+    0 2px 8px rgba(15, 37, 64, 0.07),
+    0 1px 2px rgba(15, 37, 64, 0.04)
+  );
+
+  /* Spacing grid — 4px base */
+  --rp-px: 48px; /* horizontal padding halaman */
+  --rp-px-sm: 24px;
 }
 
-/* ── Header ─────────────────────────────────────────────────────────────────── */
-.rp-header {
+/* ── TYPOGRAPHY BASE ──────────────────────────────────────────────────────── */
+
+/* DM Serif Display untuk semua elemen editorial besar */
+.rp-masthead-title,
+.scard-val,
+.rp-kpi-num {
+  font-family: "DM Serif Display", "Georgia", serif;
+}
+
+/* IBM Plex Sans untuk body operational */
+.rp-masthead-eyebrow,
+.rp-masthead-meta,
+.rp-insight-text,
+.filter-label,
+.scard-lbl,
+.scard-sub,
+.rp-section-desc,
+.log-emp-name,
+.log-emp-dept,
+.rekap-emp-name,
+.rekap-emp-dept,
+.log-search-input,
+.filter-select,
+.btn-apply,
+.btn-export,
+.qr-pill,
+.rp-section-header h2,
+.rp-section-header p,
+.legend-item {
+  font-family: "IBM Plex Sans", sans-serif;
+}
+
+/* IBM Plex Mono untuk semua angka/waktu */
+.hm-date-num,
+.hm-sum-td,
+.hm-pct-val,
+.log-td-mono,
+.log-td-date,
+.log-late-badge,
+.log-stat-badge,
+.log-status-badge,
+.rekap-td-num,
+.rekap-pct-val,
+.dt-cell-time,
+.dt-cell-late,
+.dt-td-date,
+.log-count,
+.log-page-info,
+.log-entry-count,
+.hm-cell-in {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MASTHEAD — Compact strip: hanya periode, badge, dan insight sentence
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-masthead {
+  padding: 18px var(--rp-px) 16px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 16px;
-  padding: 28px 32px 0;
-}
-.rp-header h1 {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
-  color: var(--rp-text-main);
-  margin: 0;
-}
-.rp-header p {
-  font-size: 13px;
-  color: var(--rp-text-sub);
-  margin: 2px 0 0;
+  flex-wrap: wrap;
+  background: var(--rp-white);
+  border-top: 3px solid var(--rp-gold);
+  border-bottom: 1px solid var(--rp-rule);
 }
 
-/* ── Filter bar ─────────────────────────────────────────────────────────────── */
+.rp-masthead-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rp-masthead-right {
+  flex-shrink: 0;
+}
+
+/* Eyebrow */
+.rp-masthead-eyebrow {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--rp-gold);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+}
+.rp-masthead-eyebrow svg {
+  opacity: 0.8;
+}
+
+/* Meta row */
+.rp-masthead-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rp-masthead-meta {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--rp-ink-60);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-meta-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rp-gold);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+/* Insight sentence */
+.rp-insight-sentence {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.75rem;
+  color: var(--rp-ink-60);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+  line-height: 1.5;
+}
+.rp-is-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.rp-is-item strong {
+  font-weight: 600;
+  color: var(--rp-ink);
+}
+.rp-is-item svg {
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+.rp-is-item.rp-is-warn {
+  color: var(--rp-late);
+}
+.rp-is-item.rp-is-warn svg {
+  color: var(--rp-late);
+  opacity: 0.8;
+}
+.rp-is-item.rp-is-bad {
+  color: var(--rp-absent);
+}
+.rp-is-item.rp-is-bad svg {
+  color: var(--rp-absent);
+  opacity: 0.8;
+}
+.rp-is-item.rp-is-muted {
+  color: var(--rp-ink-40);
+}
+.rp-is-sep {
+  color: var(--rp-ink-20);
+  font-weight: 300;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   FILTER BAR — Tool bar untuk mengontrol data. Harus jelas, tidak distraktif.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-header {
+  display: none; /* digantikan masthead */
+}
+
 .filter-bar {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 20px 32px 0;
+  padding: 16px var(--rp-px);
+  border-bottom: 1px solid var(--rp-rule);
+  background: var(--rp-white);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  box-shadow: 0 1px 0 var(--rp-rule);
 }
+
 .filter-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--rp-text-sub);
-  letter-spacing: 0.5px;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
+  color: var(--rp-ink-40);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
+
+/* Date range widget */
 .dr-widget {
   display: flex;
   align-items: center;
-  background: var(--rp-surface);
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-md);
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
   overflow: hidden;
-  box-shadow: var(--rp-shadow-sm);
-  transition: border-color 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .dr-widget:focus-within {
-  border-color: var(--rp-accent);
+  border-color: var(--rp-navy);
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.1);
 }
 .dr-input {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
+  gap: 6px;
+  padding: 7px 12px;
+}
+.dr-input svg {
+  color: var(--rp-ink-40);
+  flex-shrink: 0;
 }
 .dr-input input[type="date"] {
   border: none;
   outline: none;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--rp-text-main);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--rp-ink);
   background: transparent;
   cursor: pointer;
-  width: 130px;
+  width: 118px;
 }
 .dr-sep {
   width: 1px;
-  height: 28px;
-  background: var(--rp-border);
+  height: 20px;
+  background: var(--rp-rule);
   flex-shrink: 0;
 }
 .dr-arrow {
-  padding: 0 10px;
-  color: var(--rp-text-muted);
-  font-size: 12px;
+  padding: 0 8px;
+  color: var(--rp-ink-40);
+  font-size: 10px;
 }
 
+/* Quick range pills */
 .quick-ranges {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 .qr-pill {
-  padding: 7px 13px;
-  border-radius: 99px;
-  border: 1.5px solid var(--rp-border);
-  background: var(--rp-surface);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--rp-text-sub);
+  padding: 5px 11px;
+  border-radius: var(--rp-radius);
+  border: 1px solid var(--rp-rule);
+  background: transparent;
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: var(--rp-ink-60);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.12s;
   white-space: nowrap;
+  letter-spacing: 0.02em;
 }
-.qr-pill:hover,
+.qr-pill:hover {
+  border-color: var(--rp-ink-40);
+  color: var(--rp-ink);
+  background: var(--rp-paper);
+}
 .qr-pill.active {
-  border-color: var(--rp-accent);
-  color: var(--rp-accent);
-  background: var(--rp-accent-soft);
+  border-color: var(--rp-gold);
+  color: var(--rp-gold-dk);
+  background: var(--rp-gold-xlt);
+  font-weight: 500;
 }
 
+/* Filter select */
 .filter-select {
   appearance: none;
-  background: var(--rp-surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+  background: var(--rp-paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 10px center;
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-md);
-  padding: 9px 32px 9px 12px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--rp-text-main);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  padding: 7px 28px 7px 12px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--rp-ink);
   cursor: pointer;
-  box-shadow: var(--rp-shadow-sm);
   outline: none;
-  transition: border-color 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .filter-select:focus {
-  border-color: var(--rp-accent);
+  border-color: var(--rp-navy);
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.1);
 }
 
+/* CTA apply */
 .btn-apply {
-  padding: 9px 18px;
-  background: var(--rp-accent);
+  padding: 7px 20px;
+  background: var(--rp-ink);
   color: #fff;
-  border: none;
-  border-radius: var(--rp-radius-md);
-  font-family: inherit;
-  font-size: 13px;
+  border: 1px solid var(--rp-ink);
+  border-radius: var(--rp-radius);
+  font-size: 0.68rem;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.1s;
 }
 .btn-apply:hover {
-  opacity: 0.9;
+  background: var(--rp-navy);
+  border-color: var(--rp-navy);
+  transform: translateY(-1px);
+}
+.btn-apply:active {
+  transform: translateY(0);
 }
 
+/* Export button — secondary action */
 .btn-export {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-md);
-  background: var(--rp-surface);
-  font-family: inherit;
-  font-size: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  background: transparent;
+  font-size: 0.68rem;
   font-weight: 500;
-  color: var(--rp-text-sub);
+  letter-spacing: 0.04em;
+  color: var(--rp-ink-60);
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.12s;
+  white-space: nowrap;
 }
 .btn-export:hover {
-  border-color: var(--rp-accent);
-  color: var(--rp-accent);
-  background: var(--rp-accent-soft);
+  border-color: var(--rp-ink-40);
+  color: var(--rp-ink);
+  background: var(--rp-paper);
 }
 
-/* ── Summary cards ──────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   SUMMARY GRID — KPI Strip. Ini inti report. Bukan card grid biasa.
+   Konsep: seperti data strip di laporan tahunan — angka besar, label kecil.
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px;
-  padding: 20px 32px 0;
-}
-.scard {
-  background: var(--rp-surface);
-  border-radius: var(--rp-radius-md);
-  border: 1.5px solid var(--rp-border);
-  padding: 16px 18px;
-  box-shadow: var(--rp-shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.scard-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-bottom: 6px;
-}
-.scard-val {
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -1px;
-}
-.scard-lbl {
-  font-size: 12px;
-  color: var(--rp-text-sub);
-  font-weight: 500;
-}
-.scard-sub {
-  font-size: 11px;
-  color: var(--rp-text-muted);
-  margin-top: 2px;
+  grid-template-columns: repeat(9, 1fr);
+  background: var(--rp-white);
+  border-bottom: 1px solid var(--rp-rule);
+  overflow-x: auto;
 }
 
-/* ── Section container ──────────────────────────────────────────────────────── */
+.scard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 20px 28px;
+  border-right: 1px solid var(--rp-rule);
+  background: transparent;
+  position: relative;
+  cursor: default;
+  transition: background 0.18s;
+  min-width: 100px;
+}
+.scard:last-child {
+  border-right: none;
+}
+.scard:hover {
+  background: var(--rp-gold-xlt);
+}
+
+/* Top accent strip — setiap KPI memiliki warna status tersendiri */
+.scard::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--scard-color, transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.scard:hover::before {
+  opacity: 1;
+}
+
+/* Bottom progress line — indicator visual tingkat */
+.scard::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: var(--rp-rule-lt);
+}
+
+/* Nilai KPI — DM Serif Display, bold editorial presence */
+.scard-val {
+  font-size: clamp(1.6rem, 2.5vw, 2.4rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  transition: color 0.15s;
+}
+.scard:hover .scard-val {
+  color: var(--scard-color, var(--rp-ink));
+}
+
+/* Label KPI — uppercase micro-text */
+.scard-lbl {
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  margin-top: 8px;
+  line-height: 1.3;
+}
+
+/* Sub-label — faint descriptor */
+.scard-sub {
+  font-size: 0.6rem;
+  font-weight: 300;
+  color: var(--rp-ink-40);
+  margin-top: 3px;
+  font-style: italic;
+}
+
+/* Dot — tidak digunakan tapi dijaga */
+.scard-dot {
+  display: none;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SECTION WRAPPER — Container konten utama
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .rp-section {
-  margin: 0 32px;
-  background: var(--rp-surface);
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-lg);
-  box-shadow: var(--rp-shadow-sm);
+  margin: 24px var(--rp-px);
+  background: var(--rp-white);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  box-shadow: var(--rp-shadow-card);
   overflow: hidden;
 }
+
 .rp-section-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--rp-border);
+  padding: 20px var(--rp-px-sm) 18px;
+  border-bottom: 1px solid var(--rp-rule);
   flex-wrap: wrap;
   gap: 12px;
+  background: var(--rp-paper);
 }
+
+/* Section label — uppercase micro, konsisten dengan filter */
 .rp-section-header h2 {
-  font-size: 14px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
   font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
   margin: 0;
-  color: var(--rp-text-main);
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.rp-section-header p {
-  font-size: 12px;
-  color: var(--rp-text-sub);
-  margin: 2px 0 0;
+/* Gold accent titik di kiri section header */
+.rp-section-header h2::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--rp-gold);
+  border-radius: 0;
+  flex-shrink: 0;
+  opacity: 0.7;
 }
+
+.rp-section-header p,
+.rp-section-desc {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--rp-ink-40);
+  margin: 5px 0 0;
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
 .rp-section-actions {
   display: flex;
   align-items: center;
@@ -262,82 +616,129 @@
   flex-wrap: wrap;
 }
 
-/* ── Legend ─────────────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   LEGEND — Kompak, informatif
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
+  align-items: center;
 }
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--rp-text-sub);
+  gap: 5px;
+  font-size: 0.63rem;
   font-weight: 500;
+  color: var(--rp-ink-60);
+  letter-spacing: 0.04em;
 }
 .legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--rp-radius-sm);
   flex-shrink: 0;
 }
 
-/* ── Heatmap ─────────────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   HEATMAP — Visualisasi paling kompleks. Butuh precision.
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .hm-scroll {
   overflow-x: auto;
-  padding: 16px 22px 20px;
+  overflow-y: auto;
+  max-height: 440px;
+  padding: 20px var(--rp-px-sm) 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
 }
+.hm-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.hm-scroll::-webkit-scrollbar-thumb {
+  background: var(--rp-rule);
+  border-radius: 2px;
+}
+.hm-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--rp-ink-20);
+}
+
 .hm-table {
   border-collapse: separate;
-  border-spacing: 3px;
+  border-spacing: 2px;
 }
+
+/* Nama karyawan — sticky di kiri */
 .hm-name-th {
-  min-width: 130px;
+  min-width: 150px;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
 }
 .hm-name-cell {
   white-space: nowrap;
-  padding: 3px 14px 3px 0;
+  padding: 2px 16px 2px 0;
+  position: sticky;
+  left: 0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 2;
+  border-right: 1px solid rgba(0, 0, 0, 0.05);
 }
 .hm-emp-name {
-  font-size: 12px;
+  font-size: 0.73rem;
   font-weight: 500;
-  color: var(--rp-text-main);
+  color: var(--rp-ink);
+  line-height: 1.3;
 }
 .hm-emp-role {
-  font-size: 10px;
-  color: var(--rp-text-muted);
+  font-size: 0.59rem;
+  font-weight: 400;
+  color: var(--rp-ink-40);
+  letter-spacing: 0.03em;
 }
+
+/* Header tanggal */
 .hm-date-th {
-  min-width: 34px;
+  min-width: 26px;
   text-align: center;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
   vertical-align: bottom;
 }
 .hm-date-num {
   display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--rp-text-sub);
-  font-family: "DM Mono", monospace;
+  font-size: 0.59rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  letter-spacing: -0.01em;
 }
 .hm-date-day {
   display: block;
-  font-size: 9px;
-  color: var(--rp-text-muted);
+  font-size: 7.5px;
+  color: var(--rp-ink-40);
   text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.1px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-weight: 400;
 }
 .hm-wkend .hm-date-num,
 .hm-wkend .hm-date-day {
-  color: #d1d5db;
+  color: var(--rp-ink-20);
 }
 
+/* HM Cells — ukuran presisi, hover clean */
 .hm-cell {
-  width: 34px;
-  height: 32px;
-  border-radius: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--rp-radius-sm);
   text-align: center;
   vertical-align: middle;
   cursor: default;
@@ -347,201 +748,197 @@
   position: relative;
 }
 .hm-cell:hover {
-  transform: scale(1.18);
+  transform: scale(1.3);
   z-index: 10;
-  box-shadow: var(--rp-shadow-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .hm-cell-in {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
+/* ── Status Cell Colors — dikalibrasi untuk readability dan keindahan ── */
 .s-present {
-  background: #dcfce7;
-  color: #15803d;
+  background: #bbf7d0;
+  color: #14532d;
 }
 .s-late {
-  background: #fef3c7;
-  color: #b45309;
+  background: #fde68a;
+  color: #78350f;
 }
 .s-absent {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: #fecaca;
+  color: #7f1d1d;
 }
 .s-dayoff {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: #bfdbfe;
+  color: #1e3a5f;
 }
 .s-extoff {
-  background: #cffafe;
-  color: #0e7490;
+  background: #bae6fd;
+  color: #0c4a6e;
 }
 .s-sick {
-  background: #fce7f3;
-  color: #be185d;
+  background: #fef08a;
+  color: #713f12;
 }
 .s-remote {
-  background: #d1fae5;
-  color: #047857;
+  background: #bbf7d0;
+  color: #14532d;
 }
 .s-none {
-  background: #f3f4f6;
-  color: #c4c9d4;
+  background: var(--rp-ink-10);
+  color: var(--rp-ink-40);
 }
 .s-weekend {
-  background: #f9fafb;
-  color: #e5e7eb;
+  background: var(--rp-rule-lt);
+  color: var(--rp-ink-20);
 }
 
-/* CSS tooltip */
-.hm-cell[data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 7px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: #111827;
-  color: #fff;
-  font-size: 11px;
-  white-space: pre;
-  padding: 6px 10px;
-  border-radius: 6px;
-  pointer-events: none;
-  z-index: 200;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  line-height: 1.5;
-}
-.hm-cell[data-tip]:hover::before {
-  content: "";
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 50%;
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: #111827;
-  pointer-events: none;
-  z-index: 200;
-}
+/* Tooltip — dihandle oleh JS (#hm-js-tip) agar tidak ter-clip overflow */
 
+/* Separator dan summary */
 .hm-sep-th {
-  width: 14px;
+  width: 16px;
 }
 .hm-sum-th {
-  min-width: 38px;
+  min-width: 36px;
   text-align: center;
-  padding: 0 4px 6px;
-  font-size: 10px;
+  padding: 0 4px 8px;
+  font-size: 0.55rem;
   font-weight: 600;
-  color: var(--rp-text-muted);
+  color: var(--rp-ink-40);
   text-transform: uppercase;
+  letter-spacing: 0.1em;
 }
 .hm-sum-td {
   text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: "DM Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 3px 4px;
+  padding: 2px 4px;
   vertical-align: middle;
 }
 .hm-zero {
-  color: #c9cbd4;
-  font-weight: 400;
+  color: var(--rp-ink-20);
+  font-weight: 300;
 }
 .hm-present {
-  color: #16a34a;
+  color: var(--rp-present);
 }
 .hm-late {
-  color: #d97706;
+  color: var(--rp-late);
 }
 .hm-absent {
-  color: #dc2626;
+  color: var(--rp-absent);
 }
 
+/* Progress bar di kanan heatmap */
 .hm-pct-td {
   vertical-align: middle;
-  padding: 3px 6px;
-  min-width: 50px;
+  padding: 2px 8px;
+  min-width: 52px;
 }
 .hm-pct-val {
-  font-size: 11px;
-  font-weight: 600;
-  font-family: "DM Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 500;
   margin-bottom: 3px;
 }
 .hm-bar {
-  height: 4px;
-  background: #e5e7eb;
-  border-radius: 2px;
+  height: 2px;
+  background: var(--rp-rule);
   overflow: hidden;
+  border-radius: 1px;
 }
 .hm-bar-fill {
   height: 100%;
-  border-radius: 2px;
-  transition: width 0.3s ease;
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 1px;
 }
 
-/* ── Log toolbar ─────────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   LOG TOOLBAR — Controls untuk accordion log
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .log-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 14px 22px;
-  border-bottom: 1px solid var(--rp-border-lt);
-  background: #fafbfc;
+  padding: 14px var(--rp-px-sm);
+  border-bottom: 1px solid var(--rp-rule);
+  background: var(--rp-paper);
 }
+
+/* Search */
 .log-search-wrap {
   position: relative;
   flex: 1;
   min-width: 200px;
-  max-width: 340px;
+  max-width: 300px;
 }
 .log-search-icon {
   position: absolute;
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  width: 14px;
-  height: 14px;
-  color: var(--rp-text-faint);
+  width: 13px;
+  height: 13px;
+  color: var(--rp-ink-40);
   pointer-events: none;
 }
 .log-search-input {
   width: 100%;
-  padding: 8px 12px 8px 32px;
-  font-family: inherit;
-  font-size: 13px;
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-md);
+  padding: 7px 12px 7px 32px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
   outline: none;
-  background: var(--rp-surface);
-  color: var(--rp-text-main);
-  transition: border-color 0.15s;
+  background: var(--rp-white);
+  color: var(--rp-ink);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .log-search-input:focus {
-  border-color: var(--rp-accent);
+  border-color: var(--rp-navy);
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.1);
 }
-.log-count {
-  font-size: 12px;
-  color: var(--rp-text-muted);
-  margin-left: auto;
-  white-space: nowrap;
-}
-.log-loading {
-  padding: 40px 22px;
-  text-align: center;
-  color: var(--rp-text-muted);
-  font-size: 13px;
+.log-search-input::placeholder {
+  color: var(--rp-ink-40);
+  font-style: italic;
 }
 
-/* ── Log per karyawan: accordion card ───────────────────────────────────────── */
+.log-count {
+  font-size: 0.63rem;
+  font-weight: 400;
+  color: var(--rp-ink-40);
+  margin-left: auto;
+  letter-spacing: 0.04em;
+}
+
+.log-loading {
+  padding: 56px var(--rp-px-sm);
+  text-align: center;
+  color: var(--rp-ink-40);
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  font-style: italic;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LOG ACCORDION — Tiap karyawan = collapsible row
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .log-emp-card {
-  border-bottom: 1px solid var(--rp-border-lt);
+  border-bottom: 1px solid var(--rp-rule);
 }
 .log-emp-card:last-child {
   border-bottom: none;
@@ -550,36 +947,57 @@
 .log-emp-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  padding: 12px 22px;
-  background: var(--rp-surface);
+  padding: 12px var(--rp-px-sm);
+  background: transparent;
   border: none;
   cursor: pointer;
   text-align: left;
-  font-family: inherit;
   transition: background 0.12s;
 }
 .log-emp-header:hover {
-  background: #f8f9ff;
+  background: var(--rp-paper);
 }
 .log-emp-card.is-open .log-emp-header {
-  background: #f5f7ff;
+  background: var(--rp-gold-xlt);
+  border-left: 3px solid var(--rp-gold);
+  padding-left: calc(var(--rp-px-sm) - 3px);
 }
 
+/* Virtual list */
+#log-list-root {
+  max-height: 560px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+#log-list-root::-webkit-scrollbar {
+  width: 4px;
+}
+#log-list-root::-webkit-scrollbar-thumb {
+  background: var(--rp-rule);
+  border-radius: 2px;
+}
+#log-list-root::-webkit-scrollbar-thumb:hover {
+  background: var(--rp-ink-20);
+}
+
+/* Avatar — persegi dengan inisial, brand navy */
 .log-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--rp-accent-soft);
-  color: var(--rp-accent);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--rp-radius);
+  background: var(--rp-navy);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 0.58rem;
+  font-weight: 600;
   flex-shrink: 0;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.06em;
+  font-family: "IBM Plex Sans", sans-serif;
 }
 
 .log-emp-info {
@@ -587,302 +1005,947 @@
   min-width: 0;
 }
 .log-emp-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--rp-text-main);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--rp-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  letter-spacing: 0.01em;
 }
 .log-emp-dept {
-  font-size: 11px;
-  color: var(--rp-text-muted);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.6rem;
+  font-weight: 300;
+  color: var(--rp-ink-40);
   margin-top: 1px;
+  letter-spacing: 0.04em;
 }
 
-/* Mini stat badges di header accordion */
+/* Status summary badges */
 .log-stat-badges {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   flex-wrap: wrap;
 }
 .log-stat-badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-size: 0.58rem;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: var(--rp-radius-sm);
   white-space: nowrap;
-  font-family: "DM Mono", monospace;
+  letter-spacing: 0.04em;
 }
 .sb-present {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--rp-present-bg);
+  color: var(--rp-present);
 }
 .sb-late {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--rp-late-bg);
+  color: var(--rp-late);
 }
 .sb-absent {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--rp-absent-bg);
+  color: var(--rp-absent);
 }
 .sb-sick {
-  background: #fce7f3;
-  color: #be185d;
+  background: var(--rp-sick-bg);
+  color: var(--rp-sick);
 }
 .sb-dayoff {
-  background: #ede9fe;
-  color: #6d28d9;
+  background: var(--rp-dayoff-bg);
+  color: var(--rp-dayoff);
 }
 .sb-extoff {
-  background: #cffafe;
-  color: #0e7490;
+  background: var(--rp-extoff-bg);
+  color: var(--rp-extoff);
 }
 .sb-remote {
-  background: #d1fae5;
-  color: #047857;
+  background: var(--rp-remote-bg);
+  color: var(--rp-remote);
 }
 
+/* Entry count */
 .log-entry-count {
-  font-size: 11px;
-  color: var(--rp-text-muted);
-  background: var(--rp-bg);
+  font-size: 0.6rem;
+  font-weight: 400;
+  color: var(--rp-ink-40);
+  background: var(--rp-paper);
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: var(--rp-radius-sm);
+  border: 1px solid var(--rp-rule);
   white-space: nowrap;
 }
 
+/* Chevron */
 .log-chevron {
-  color: var(--rp-text-muted);
+  color: var(--rp-ink-40);
   flex-shrink: 0;
-  transition: transform 0.2s;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .log-emp-card.is-open .log-chevron {
   transform: rotate(180deg);
 }
 
-/* ── Tabel log per karyawan ─────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   LOG TABLE — Rincian per hari. Kejelasan di atas segalanya.
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .log-emp-body {
-  border-top: 1px solid var(--rp-border-lt);
+  border-top: 1px solid var(--rp-rule-lt);
+  animation: fadeSlide 0.18s ease;
+}
+
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .log-table-wrap {
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+.log-table-wrap::-webkit-scrollbar {
+  height: 4px;
+}
+.log-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--rp-rule);
+  border-radius: 2px;
 }
 
 .log-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 0.75rem;
   min-width: 600px;
 }
 
+/* Header — gold accent, uppercase */
 .log-table th {
   position: sticky;
   top: 0;
-  background: #fafafa;
+  background: var(--rp-paper-warm);
   z-index: 2;
-  padding: 9px 14px;
-  font-size: 11px;
+  padding: 9px 16px;
+  font-size: 0.55rem;
   font-weight: 600;
-  color: var(--rp-text-sub);
+  letter-spacing: 0.14em;
+  color: var(--rp-ink-40);
   text-align: left;
-  border-bottom: 1px solid var(--rp-border);
+  border-bottom: 1px solid var(--rp-gold-line);
   white-space: nowrap;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
 }
 
+/* Data cells */
 .log-table td {
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--rp-border-lt);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--rp-rule-lt);
   vertical-align: middle;
-  color: var(--rp-text-sub);
+  color: var(--rp-ink-80);
+  font-weight: 400;
 }
 .log-table tbody tr:last-child td {
   border-bottom: none;
 }
 .log-table tbody tr:hover td {
-  background: #f8f9ff;
+  background: var(--rp-gold-xlt);
 }
 
+/* Tanggal & waktu */
 .log-td-date {
-  font-family: "DM Mono", monospace;
-  font-size: 12px;
+  font-size: 0.73rem;
   font-weight: 500;
-  color: var(--rp-text-main);
+  color: var(--rp-ink);
   white-space: nowrap;
 }
 .log-td-day {
-  color: var(--rp-text-sub);
+  font-size: 0.72rem;
+  font-weight: 300;
+  color: var(--rp-ink-60);
   white-space: nowrap;
+  font-style: italic;
 }
 .log-td-mono {
-  font-family: "DM Mono", monospace;
-  font-size: 12px;
+  font-size: 0.73rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  color: var(--rp-text-main);
+  color: var(--rp-ink);
   white-space: nowrap;
 }
 .log-td-dash {
-  color: var(--rp-text-faint);
+  color: var(--rp-ink-20);
   text-align: center;
+  font-weight: 300;
 }
 
+/* Late badge */
 .log-late-badge {
   display: inline-block;
-  margin-left: 5px;
-  font-size: 10px;
-  font-weight: 700;
-  color: #b45309;
-  background: #fef3c7;
+  margin-left: 6px;
+  font-size: 0.57rem;
+  font-weight: 600;
+  color: var(--rp-late);
+  background: var(--rp-late-bg);
   padding: 1px 5px;
-  border-radius: 4px;
-  font-family: "DM Mono", monospace;
+  border-radius: var(--rp-radius-sm);
 }
 
-/* Status badge di tabel log */
+/* Status badge */
 .log-status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: var(--rp-radius-sm);
+  font-size: 0.62rem;
+  font-weight: 500;
   white-space: nowrap;
+  letter-spacing: 0.04em;
 }
 
-/* Kolom sumber */
+/* Source badge */
 .log-td-source {
   white-space: nowrap;
 }
-
 .log-src-gps,
 .log-src-correction,
 .log-src-manual {
   display: inline-block;
-  font-size: 11px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.58rem;
   font-weight: 600;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--rp-radius-sm);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .log-src-gps {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: var(--rp-navy-lt);
+  color: var(--rp-navy);
 }
 .log-src-correction {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--rp-late-bg);
+  color: var(--rp-late);
 }
 .log-src-manual {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--rp-ink-05);
+  color: var(--rp-ink-60);
 }
 
-.log-src-by {
-  display: block;
-  font-size: 10px;
-  color: var(--rp-text-muted);
-  margin-top: 2px;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.log-table-empty {
-  text-align: center;
-  padding: 24px;
-  color: var(--rp-text-muted);
-  font-size: 12px;
-}
-
-/* ── Pagination ──────────────────────────────────────────────────────────────── */
+/* ── LOG PAGINATION ── */
 .log-pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 14px 22px;
-  border-top: 1px solid var(--rp-border-lt);
-  background: #fafbfc;
+  justify-content: space-between;
+  padding: 14px var(--rp-px-sm);
+  border-top: 1px solid var(--rp-rule);
+  background: var(--rp-paper);
 }
 .log-page-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 14px;
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-sm);
-  background: var(--rp-surface);
-  font-family: inherit;
-  font-size: 12px;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  background: transparent;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
   font-weight: 500;
-  color: var(--rp-text-sub);
+  color: var(--rp-ink-60);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.12s;
 }
 .log-page-btn:hover:not(:disabled) {
-  border-color: var(--rp-accent);
-  color: var(--rp-accent);
-  background: var(--rp-accent-soft);
+  border-color: var(--rp-ink-40);
+  color: var(--rp-ink);
+  background: var(--rp-paper-warm);
 }
 .log-page-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 .log-page-info {
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: var(--rp-ink-40);
+  letter-spacing: 0.04em;
+}
+
+/* ── LOG / DAILY TAB TOGGLE ── */
+.log-tab-group {
+  display: flex;
+  gap: 0;
+}
+.log-tab {
+  padding: 6px 16px;
+  border: 1px solid var(--rp-rule);
+  background: transparent;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  cursor: pointer;
+  transition: all 0.12s;
+  letter-spacing: 0.04em;
+}
+.log-tab:first-child {
+  border-radius: var(--rp-radius) 0 0 var(--rp-radius);
+}
+.log-tab:last-child {
+  border-radius: 0 var(--rp-radius) var(--rp-radius) 0;
+  border-left: none;
+}
+.log-tab.is-active {
+  background: var(--rp-ink);
+  color: #fff;
+  border-color: var(--rp-ink);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DAILY TRANSPOSED TABLE — Pivot view: baris = hari, kolom = karyawan
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.daily-table-wrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 540px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+.daily-table-wrap::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.daily-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--rp-rule);
+  border-radius: 2px;
+}
+
+.daily-table {
+  border-collapse: collapse;
+  font-size: 0.72rem;
+}
+.daily-table th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--rp-paper-warm);
+  padding: 8px 12px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--rp-ink-40);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--rp-gold-line);
+  white-space: nowrap;
+}
+
+/* Sticky tanggal-kolom */
+.dt-th-fixed {
+  position: sticky;
+  left: 0;
+  z-index: 4 !important;
+  background: rgba(250, 249, 246, 0.9);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  min-width: 90px;
+  text-align: left;
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+}
+.dt-td-date {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+  border-right: 1px solid rgba(0, 0, 0, 0.05);
+}
+.dt-td-day {
+  position: sticky;
+  left: 90px;
+  z-index: 2;
+  background: var(--rp-white);
+  font-size: 0.68rem;
+  color: var(--rp-ink-60);
+  font-weight: 300;
+  font-style: italic;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+
+/* Weekend rows */
+.dt-row-weekend .dt-td-date,
+.dt-row-weekend .dt-td-day {
+  background: var(--rp-paper);
+  color: var(--rp-ink-40);
+}
+.daily-table tbody tr:hover .dt-td-date,
+.daily-table tbody tr:hover .dt-td-day {
+  background: var(--rp-gold-xlt);
+}
+
+/* Employee header columns */
+.dt-th-emp {
+  min-width: 90px;
+  max-width: 120px;
+  text-align: center;
+  vertical-align: bottom;
+  padding-bottom: 10px;
+}
+.dt-emp-name {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
+  display: block;
+}
+.dt-emp-dept {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.56rem;
+  font-weight: 300;
+  color: var(--rp-ink-40);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
+  display: block;
+}
+.dt-td-emp {
+  text-align: center;
+  vertical-align: middle;
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+.daily-table tbody tr:hover td {
+  background: var(--rp-gold-xlt);
+}
+.daily-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.dt-row-weekend {
+  background: var(--rp-paper);
+}
+
+/* Cell content */
+.dt-cell-time {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--rp-ink);
+  display: block;
+}
+.dt-cell-late {
+  display: inline-block;
+  font-size: 0.56rem;
+  font-weight: 600;
+  color: var(--rp-late);
+  background: var(--rp-late-bg);
+  padding: 1px 4px;
+  border-radius: var(--rp-radius-sm);
+  margin-top: 2px;
+}
+.dt-cell-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.56rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--rp-radius-sm);
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+.dt-cell-none {
+  color: var(--rp-ink-20);
+  font-size: 0.7rem;
+  font-weight: 300;
+}
+.dt-cell-present {
+  background: var(--rp-present-subtle);
+  color: var(--rp-present);
+}
+.dt-cell-wkend {
+  color: var(--rp-rule);
   font-size: 12px;
-  color: var(--rp-text-muted);
+}
+
+/* Weekend columns */
+.dt-th-weekend {
+  background: var(--rp-paper);
+  color: var(--rp-ink-40);
+}
+.dt-td-weekend {
+  background: var(--rp-paper);
+}
+
+/* Date header in transposed mode */
+.dt-date-num {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  line-height: 1.2;
+  display: block;
+}
+.dt-date-day {
+  font-size: 0.56rem;
+  font-weight: 400;
+  color: var(--rp-ink-60);
+  display: block;
+}
+.dt-wkend-lbl {
+  color: var(--rp-ink-40);
+}
+
+/* Transposed layout specifics */
+.daily-table-transposed .dt-th-fixed {
+  min-width: 150px;
+  text-align: left;
+  padding: 8px 12px;
+}
+.daily-table-transposed .dt-th-emp {
+  min-width: 44px;
+  max-width: 64px;
+  text-align: center;
+  padding: 4px 2px;
+}
+.daily-table-transposed .dt-td-date {
+  min-width: 150px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+.daily-table-transposed .dt-td-emp {
+  text-align: center;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+.daily-table-transposed tbody tr:hover td {
+  background: var(--rp-gold-xlt);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   REKAP TABLE — Ringkasan per karyawan. Clean, scannable.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rekap-table-wrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 420px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+  border-bottom: 1px solid var(--rp-rule);
+}
+.rekap-table-wrap::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.rekap-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--rp-rule);
+  border-radius: 2px;
+}
+.rekap-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: var(--rp-ink-20);
+}
+
+.rekap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+/* Header sticky */
+.rekap-table thead th {
+  padding: 10px 16px;
+  background: var(--rp-paper-warm);
+  border-bottom: 1px solid var(--rp-gold-line);
+  text-align: center;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--rp-ink-40);
+  white-space: nowrap;
+  text-transform: uppercase;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.rekap-th-name {
+  text-align: left !important;
+  min-width: 180px;
+}
+.rekap-th-num {
+  min-width: 60px;
+}
+.rekap-th-pct {
+  min-width: 110px;
+}
+
+/* Body rows */
+.rekap-tr:hover td {
+  background: var(--rp-gold-xlt);
+}
+
+.rekap-td-name {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+.rekap-emp-name {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.rekap-emp-dept {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.59rem;
+  font-weight: 300;
+  color: var(--rp-ink-40);
+  margin-top: 1px;
+  letter-spacing: 0.04em;
+}
+
+.rekap-td-num {
+  text-align: center;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.rekap-td-num.rekap-present {
+  color: var(--rp-present);
+}
+.rekap-td-num.rekap-late {
+  color: var(--rp-late);
+}
+.rekap-td-num.rekap-sick {
+  color: var(--rp-sick);
+}
+.rekap-td-num.rekap-extoff {
+  color: var(--rp-extoff);
+}
+.rekap-td-num.rekap-absent {
+  color: var(--rp-absent);
+}
+
+.rekap-td-pct {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+  min-width: 100px;
+}
+.rekap-pct-val {
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-bottom: 5px;
+}
+.rekap-bar {
+  height: 3px;
+  background: var(--rp-rule);
+  overflow: hidden;
+  border-radius: 1.5px;
+}
+.rekap-bar-fill {
+  height: 100%;
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 1.5px;
+}
+
+/* Total footer row */
+.rekap-tr-total td {
+  background: var(--rp-paper-warm);
+  border-top: 2px solid var(--rp-gold-line);
+  border-bottom: none;
+  padding: 10px 16px;
+}
+.rekap-tr-total .rekap-td-num {
+  border-top: 2px solid var(--rp-gold-line);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DAILY ATTENDANCE CHART — Grafik kehadiran per hari
+   Unicorn-level: bersih, bermakna, tidak dekoratif.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-chart-canvas-wrap {
+  padding: 24px var(--rp-px-sm) 20px;
+  overflow: hidden;
+  background: var(--rp-white);
+  position: relative;
+}
+
+/* Chart container untuk canvas */
+.rp-daily-chart {
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+/* Legend strip di bawah chart */
+.rp-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px var(--rp-px-sm);
+  border-top: 1px solid var(--rp-rule);
+  background: var(--rp-paper);
+  flex-wrap: wrap;
+}
+.rp-chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.12s;
+  user-select: none;
+}
+.rp-chart-legend-item:hover {
+  color: var(--rp-ink);
+}
+.rp-chart-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Tooltip overlay untuk chart */
+.rp-chart-tooltip {
+  position: absolute;
+  background: var(--rp-ink);
+  color: #fff;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
+  padding: 10px 14px;
+  border-radius: var(--rp-radius);
+  pointer-events: none;
+  z-index: 100;
+  display: none;
   min-width: 140px;
-  text-align: center;
+  line-height: 1.7;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+.rp-chart-tooltip strong {
+  font-weight: 600;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  display: block;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  letter-spacing: 0.04em;
+}
+.rp-chart-tooltip .tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.65rem;
+}
+.rp-chart-tooltip .tt-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  margin-right: 4px;
+  vertical-align: middle;
 }
 
-/* ── Empty / loading states ─────────────────────────────────────────────────── */
-.log-empty-state {
-  text-align: center;
-  padding: 40px 22px;
-  color: var(--rp-text-muted);
-  font-size: 13px;
+/* ── Attendance Rate Banner di dalam chart section header ─── */
+.rp-chart-rate-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 3px 10px;
+  border-radius: var(--rp-radius-sm);
+  background: var(--rp-navy-lt);
+  color: var(--rp-navy);
 }
 
-/* ── Spacer ─────────────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   LAYOUT FIXES — perbaikan urutan, spacing, dan visual hierarchy
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Masthead — lebih clean, tighter */
+.rp-masthead {
+  padding: 40px var(--rp-px) 28px;
+}
+
+/* Summary grid — responsif, tidak overflow diam-diam */
+.summary-grid {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.summary-grid::-webkit-scrollbar {
+  display: none;
+}
+
+/* Section spacing konsisten */
+.rp-section + .rp-section {
+  margin-top: 20px;
+}
+
+/* Section header — action area lebih rapat */
+.rp-section-header {
+  padding: 16px var(--rp-px-sm) 14px;
+}
+
+/* Filter bar — tidak terlalu tebal */
+.filter-bar {
+  padding: 12px var(--rp-px);
+}
+
+/* Log list root — bounded scroll agar tidak overflow halaman */
+#log-list-root {
+  max-height: 480px;
+}
+
+/* Rekap pagination — tambahan di bawah tabel rekap */
+.rekap-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-top: 1px solid var(--rp-rule);
+  background: var(--rp-paper);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rekap-page-info {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.63rem;
+  color: var(--rp-ink-40);
+  letter-spacing: 0.04em;
+}
+.rekap-page-btns {
+  display: flex;
+  gap: 4px;
+}
+.rekap-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius-sm);
+  background: var(--rp-white);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.rekap-page-btn:hover:not(:disabled) {
+  border-color: var(--rp-navy);
+  color: var(--rp-navy);
+  background: var(--rp-navy-lt);
+}
+.rekap-page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SPACER & UTILITIES
+   ══════════════════════════════════════════════════════════════════════════ */
+
 .rp-spacer {
-  height: 32px;
+  height: 64px;
 }
 
-/* ── Responsive ─────────────────────────────────────────────────────────────── */
-@media (max-width: 640px) {
-  .rp-header,
-  .filter-bar,
-  .summary-grid {
-    padding-left: 16px;
-    padding-right: 16px;
+/* Status text colors sesuai class di template */
+.text-present {
+  color: var(--rp-present);
+}
+.text-late {
+  color: var(--rp-late);
+}
+.text-absent {
+  color: var(--rp-absent);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — Mobile-first adaptations
+   ══════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1024px) {
+  :root {
+    --rp-px: 32px;
   }
-  .rp-section {
-    margin-left: 16px;
-    margin-right: 16px;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --rp-px: 20px;
+    --rp-px-sm: 16px;
+  }
+
+  .rp-masthead {
+    padding: 32px 20px 24px;
+  }
+  .rp-masthead-title {
+    font-size: 1.9rem;
+  }
+  .filter-bar {
+    gap: 8px;
   }
   .quick-ranges {
-    flex-wrap: wrap;
+    display: none; /* hide on mobile — tidak ada ruang */
+  }
+  .summary-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .scard {
+    min-width: unset;
+  }
+  .rp-section {
+    margin: 16px var(--rp-px);
   }
   .log-stat-badges {
     display: none;
-  } /* hemat ruang di mobile */
-  .log-toolbar {
-    gap: 8px;
   }
-  .log-emp-header {
-    padding: 10px 16px;
-    gap: 10px;
+  #log-list-root {
+    max-height: 400px;
   }
-  .log-table th,
-  .log-table td {
-    padding: 8px 10px;
+  .hm-scroll {
+    max-height: 320px;
+  }
+  .rekap-table-wrap {
+    max-height: 380px;
   }
 }
 
-/* ── Print ───────────────────────────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   PRINT — Laporan layak dicetak
+   ══════════════════════════════════════════════════════════════════════════ */
+
 @media print {
   .filter-bar,
   .quick-ranges,
@@ -893,9 +1956,9 @@
     display: none !important;
   }
   .rp-section {
-    border: 1px solid #ddd;
+    border: 0.5px solid #ccc;
     box-shadow: none;
-    margin: 0 0 12px;
+    margin: 0 0 16px;
     break-inside: avoid;
   }
   .hm-cell:hover {
@@ -905,477 +1968,2596 @@
   .log-emp-body {
     display: block !important;
   }
+  #log-list-root,
+  .hm-scroll,
+  .rekap-table-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+  .rp-masthead-title {
+    font-size: 1.8rem;
+  }
+  .summary-grid {
+    grid-template-columns: repeat(9, 1fr);
+    break-inside: avoid;
+  }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   VIEW TOGGLE (Log ↔ Harian)
-   ═══════════════════════════════════════════════════════════════════════════ */
-.view-toggle {
-  display: inline-flex;
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-md);
-  overflow: hidden;
-  background: var(--rp-surface);
-  box-shadow: var(--rp-shadow-xs);
+/*
+ * reports_additions.css
+ * Tambahkan di AKHIR reports.css yang sudah ada.
+ * Berisi: masthead baru, kpi-rail, filter bar baru,
+ *         chart section, unified section + tabs, bank column.
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MASTHEAD REDESIGN — Split hero: meta kiri, actions kanan
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-masthead {
+  padding: 36px var(--rp-px) 28px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  gap: 20px;
+  flex-wrap: wrap;
+  background: var(--rp-white);
+  border-top: 3px solid var(--rp-gold);
+  border-bottom: 1px solid var(--rp-rule);
 }
-.vt-btn {
-  display: inline-flex;
+
+.rp-masthead-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.rp-masthead-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Meta row: periode + insight badge on same line */
+.rp-masthead-meta-row {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 13px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--rp-text-sub);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition:
-    background 0.13s,
-    color 0.13s;
-  white-space: nowrap;
-}
-.vt-btn + .vt-btn {
-  border-left: 1.5px solid var(--rp-border);
-}
-.vt-btn:hover {
-  background: var(--rp-accent-soft);
-  color: var(--rp-accent);
-}
-.vt-btn.vt-active {
-  background: var(--rp-accent);
-  color: #fff;
-}
-.vt-btn.vt-active svg {
-  stroke: #fff;
+  gap: 12px;
+  margin-top: 10px;
+  flex-wrap: wrap;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   EXPORT DROPDOWN
-   ═══════════════════════════════════════════════════════════════════════════ */
-.export-dropdown {
+.rp-masthead-meta {
+  font-size: 0.68rem;
+  color: var(--rp-ink-40);
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-masthead-meta::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rp-gold);
+  opacity: 0.6;
+}
+
+/* Inline condition badge */
+.rp-insight-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 2px 9px;
+  border-radius: 3px;
+}
+.rp-insight-badge.badge-good {
+  background: #dcfce7;
+  color: #166534;
+}
+.rp-insight-badge.badge-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+.rp-insight-badge.badge-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* One-line summary sentence below meta */
+.rp-insight-sentence {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.72rem;
+  color: var(--rp-ink-60);
+  font-style: italic;
+  line-height: 1.6;
+  margin-top: 8px;
+  letter-spacing: 0.01em;
+}
+.rp-insight-sentence strong {
+  font-style: normal;
+  color: var(--rp-ink);
+  font-weight: 600;
+}
+
+/* SQL backup button variant */
+.btn-export-sql {
+  border-color: var(--rp-gold-line);
+  color: var(--rp-gold-dk);
+}
+.btn-export-sql:hover {
+  background: var(--rp-gold-xlt);
+  border-color: var(--rp-gold);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   KPI RAIL — Horizontal data strip, replaces summary-grid cards
+   Konsep: angka besar inline dengan label kecil, separated by dividers
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.kpi-rail {
+  display: flex;
+  align-items: stretch;
+  background: var(--rp-white);
+  border-bottom: 1px solid var(--rp-rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kpi-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.kpi-item {
+  flex: 1;
+  min-width: 90px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 20px 18px 18px;
+  border-right: 1px solid var(--rp-rule);
   position: relative;
+  cursor: default;
+  transition: background 0.15s;
 }
-.exp-caret {
-  margin-left: 2px;
-  transition: transform 0.15s;
+.kpi-item:last-child {
+  border-right: none;
 }
-[aria-expanded="true"] .exp-caret {
-  transform: rotate(180deg);
+.kpi-item:hover {
+  background: var(--rp-gold-xlt);
 }
-.export-menu {
+
+/* Color accent line at top on hover */
+.kpi-item::after {
+  content: "";
   position: absolute;
+  top: 0;
+  left: 0;
   right: 0;
-  top: calc(100% + 6px);
-  min-width: 200px;
-  background: var(--rp-surface);
-  border: 1.5px solid var(--rp-border);
-  border-radius: var(--rp-radius-md);
-  box-shadow: var(--rp-shadow-md);
-  z-index: 100;
-  overflow: hidden;
-  animation: menuFadeIn 0.12s ease;
+  height: 2px;
+  opacity: 0;
+  transition: opacity 0.18s;
+  border-radius: 0;
 }
-@keyframes menuFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.kpi-item:hover::after {
+  opacity: 1;
 }
-.export-menu-item {
+
+.kpi-navy::after {
+  background: #1b4f72;
+}
+.kpi-green::after {
+  background: #1a5c35;
+}
+.kpi-amber::after {
+  background: #8c5e00;
+}
+.kpi-red::after {
+  background: #8c2e22;
+}
+.kpi-blue::after {
+  background: #2a3d8c;
+}
+.kpi-teal::after {
+  background: #1a4f72;
+}
+.kpi-yellow::after {
+  background: #5e4d00;
+}
+.kpi-slate::after {
+  background: #5d7a8c;
+}
+
+.kpi-val {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transition: color 0.12s;
+}
+.kpi-item:hover .kpi-val {
+  color: inherit;
+}
+.kpi-navy:hover .kpi-val {
+  color: #1b4f72;
+}
+.kpi-green:hover .kpi-val {
+  color: #1a5c35;
+}
+.kpi-amber:hover .kpi-val {
+  color: #8c5e00;
+}
+.kpi-red:hover .kpi-val {
+  color: #8c2e22;
+}
+.kpi-blue:hover .kpi-val {
+  color: #2a3d8c;
+}
+.kpi-teal:hover .kpi-val {
+  color: #1a4f72;
+}
+.kpi-yellow:hover .kpi-val {
+  color: #5e4d00;
+}
+.kpi-slate:hover .kpi-val {
+  color: #5d7a8c;
+}
+
+.kpi-lbl {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.52rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  margin-top: 7px;
+}
+.kpi-sub {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.58rem;
+  font-weight: 300;
+  font-style: italic;
+  color: var(--rp-ink-40);
+  margin-top: 2px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   FILTER BAR REDESIGN — Two-group layout: left (period) + right (office + apply)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.filter-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px var(--rp-px) !important;
+}
+
+.filter-group {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  padding: 10px 14px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--rp-text-main);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.1s;
-}
-.export-menu-item:hover {
-  background: var(--rp-accent-soft);
-  color: var(--rp-accent);
-}
-.export-menu-item + .export-menu-item {
-  border-top: 1px solid var(--rp-border-lt);
+  flex-wrap: wrap;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   DAILY VIEW (tabel pivot tanggal × karyawan)
-   ═══════════════════════════════════════════════════════════════════════════ */
-.daily-view-wrap {
-  width: 100%;
+.filter-group-right {
+  margin-left: auto;
 }
-.daily-view-header {
+
+/* ══════════════════════════════════════════════════════════════════════════
+   CHART SECTION REDESIGN — Cleaner, tighter
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-chart-section {
+  margin: 20px var(--rp-px) !important;
+}
+
+.rp-chart-body {
+  background: var(--rp-white);
+}
+
+.rp-chart-canvas-wrap {
+  padding: 20px var(--rp-px-sm) 8px !important;
+}
+
+.rp-chart-legend {
+  padding: 12px var(--rp-px-sm) 14px !important;
+  gap: 18px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   UNIFIED SECTION — The main data section with tab navigation
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-unified-section {
+  margin: 0 var(--rp-px) 24px !important;
+}
+
+/* Header: title left, controls right */
+.rp-unified-header {
   display: flex;
   align-items: center;
-  padding: 12px 22px;
-  border-bottom: 1px solid var(--rp-border-lt);
+  justify-content: space-between;
+  padding: 16px var(--rp-px-sm) 0;
+  background: var(--rp-paper);
+  border-bottom: 1px solid var(--rp-rule);
+  flex-wrap: wrap;
   gap: 12px;
 }
+
+.rp-unified-title h2 {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rp-unified-title h2::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--rp-gold);
+  border-radius: 0;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.rp-unified-title p {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  color: var(--rp-ink-40);
+  font-style: italic;
+  margin: 4px 0 0;
+  letter-spacing: 0.01em;
+}
+
+.rp-unified-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* ── Tab Switcher ── */
+.unified-tabs {
+  display: flex;
+  align-items: stretch;
+  background: var(--rp-white);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  overflow: hidden;
+  margin-bottom: -1px; /* flush with border-bottom of header */
+}
+
+.utab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--rp-rule);
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    background 0.12s;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.utab:last-child {
+  border-right: none;
+}
+.utab:hover {
+  color: var(--rp-ink);
+  background: var(--rp-paper);
+}
+.utab.utab-active {
+  color: var(--rp-navy);
+  background: var(--rp-navy-lt);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--rp-navy);
+}
+.utab svg {
+  opacity: 0.7;
+}
+.utab.utab-active svg {
+  opacity: 1;
+}
+
+/* ── Shared Toolbar (search + filters) ── */
+.rp-unified-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px var(--rp-px-sm);
+  border-bottom: 1px solid var(--rp-rule);
+  background: var(--rp-white);
+  flex-wrap: wrap;
+}
+
+/* ── Tab Panels ── */
+.unified-panel {
+  background: var(--rp-white);
+}
+.unified-panel[hidden] {
+  display: none;
+}
+
+/* Heatmap inside unified section */
+.unified-panel .hm-scroll {
+  max-height: 500px;
+  padding: 16px var(--rp-px-sm) 20px;
+}
+
+.hm-legend-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 12px var(--rp-px-sm) 10px;
+  border-bottom: 1px solid var(--rp-rule-lt);
+  background: var(--rp-paper);
+}
+
+/* Log panel */
+#panel-log #log-list-root {
+  max-height: 520px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+
+/* Daily panel */
+#panel-daily #daily-list-root {
+  max-height: 520px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+
+/* Rekap panel */
+#panel-rekap .rekap-table-wrap {
+  max-height: 520px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   REKAP TABLE — Bank account column additions
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rekap-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rekap-th-bank {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  padding: 10px 16px;
+  text-align: left;
+  background: var(--rp-paper);
+  border-bottom: 1px solid var(--rp-rule);
+  white-space: nowrap;
+  min-width: 200px;
+}
+
+.rekap-td-bank {
+  padding: 10px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+
+.bank-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bank-entry + .bank-entry {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--rp-rule-lt);
+}
+
+.bank-name {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--rp-navy);
+  white-space: nowrap;
+  background: var(--rp-navy-lt);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.bank-number {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.bank-holder {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 400;
+  color: var(--rp-ink-60);
+  white-space: nowrap;
+}
+
+.bank-empty {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  color: var(--rp-ink-40);
+}
+
+/* Secondary bank (additional accounts) */
+.bank-entry-secondary .bank-name {
+  background: var(--rp-paper);
+  color: var(--rp-ink-60);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE OVERRIDES
+   ══════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1024px) {
+  .utab {
+    padding: 7px 12px;
+    font-size: 0.68rem;
+  }
+  .kpi-item {
+    min-width: 80px;
+    padding: 16px 12px 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  .rp-masthead {
+    padding: 28px 20px 20px !important;
+  }
+  .filter-group-right {
+    margin-left: 0;
+  }
+  .unified-tabs {
+    flex-wrap: wrap;
+    border-radius: var(--rp-radius-sm);
+  }
+  .utab {
+    border-right: none;
+    border-bottom: 1px solid var(--rp-rule);
+    flex: 1;
+    justify-content: center;
+  }
+  .utab:last-child {
+    border-bottom: none;
+  }
+  .kpi-rail {
+    flex-wrap: nowrap;
+  }
+  .rekap-th-bank,
+  .rekap-td-bank {
+    min-width: 160px;
+  }
+  .rp-unified-section {
+    margin: 0 16px 20px !important;
+  }
+  .rp-chart-section {
+    margin: 16px 16px !important;
+  }
+}
+
+@media print {
+  .unified-tabs,
+  .rp-unified-toolbar,
+  .btn-export,
+  .export-dropdown {
+    display: none !important;
+  }
+  .unified-panel[hidden] {
+    display: block !important;
+  }
+  .kpi-rail {
+    flex-wrap: wrap;
+  }
+}
+
+/*
+ * reports_additions.css — v2
+ * Tambahkan di AKHIR reports.css (atau load sebagai file terpisah setelah reports.css)
+ *
+ * Fix & redesign:
+ *   1. rp-masthead — cleaner, lebih tipografi-editorial
+ *   2. kpi-rail — CSS variable driven, satu sumber accent
+ *   3. filter-bar — grouped layout
+ *   4. chart section — layout row: main line + 2 donut
+ *   5. dmt-btn — style lengkap (sebelumnya tidak ada)
+ *   6. heatmap — tanpa summary columns
+ *   7. mini legend items
+ */
+
+/* ── Fonts ── */
+@import url("https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap");
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MASTHEAD — Teks besar, satu baris meta, insight badge inline
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-masthead {
+  padding: 36px var(--rp-px) 28px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  gap: 20px;
+  flex-wrap: wrap;
+  background: var(--rp-white);
+  border-top: 3px solid var(--rp-gold);
+  border-bottom: 1px solid var(--rp-rule);
+}
+
+.rp-masthead-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.rp-masthead-eyebrow {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--rp-gold);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rp-masthead-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 1px;
+  background: var(--rp-gold);
+}
+
+.rp-masthead-title {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  margin: 0;
+}
+.rp-masthead-title em {
+  font-style: italic;
+  color: var(--rp-ink-60);
+  font-weight: 400;
+}
+
+.rp-masthead-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.rp-masthead-meta {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  color: var(--rp-ink-40);
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-masthead-meta::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rp-gold);
+  opacity: 0.55;
+}
+
+.rp-insight-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 9px;
+  border-radius: 4px;
+}
+.badge-good {
+  background: #dcfce7;
+  color: #15803d;
+}
+.badge-warn {
+  background: #fef9c3;
+  color: #854d0e;
+}
+.badge-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.rp-insight-sentence {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.72rem;
+  color: var(--rp-ink-60);
+  font-style: italic;
+  margin-top: 8px;
+  letter-spacing: 0.01em;
+  line-height: 1.6;
+}
+.rp-insight-sentence strong {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--rp-ink);
+}
+
+/* SQL backup btn */
+.btn-export-sql {
+  border-color: rgba(212, 134, 10, 0.3);
+  color: var(--rp-gold-dk);
+  flex-shrink: 0;
+}
+.btn-export-sql:hover {
+  background: rgba(212, 134, 10, 0.05);
+  border-color: var(--rp-gold);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   KPI RAIL — CSS-variable driven accent color, no class-per-color
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.kpi-rail {
+  display: flex;
+  align-items: stretch;
+  background: var(--rp-white);
+  border-bottom: 1px solid var(--rp-rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kpi-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.kpi-item {
+  flex: 1;
+  min-width: 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 16px 16px;
+  border-right: 1px solid var(--rp-rule);
+  cursor: default;
+  transition: background 0.15s;
+  position: relative;
+}
+.kpi-item:last-child {
+  border-right: none;
+}
+.kpi-item:hover {
+  background: rgba(212, 134, 10, 0.03);
+}
+
+/* Top accent — color comes from CSS var on element */
+.kpi-item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--kpi-acc, transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.kpi-item:hover::after {
+  opacity: 1;
+}
+
+.kpi-val {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(1.4rem, 2vw, 2rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transition: color 0.12s;
+}
+.kpi-item:hover .kpi-val {
+  color: var(--kpi-acc, var(--rp-ink));
+}
+
+.kpi-lbl {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  margin-top: 6px;
+}
+
+.kpi-sub {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.58rem;
+  font-weight: 300;
+  font-style: italic;
+  color: var(--rp-ink-40);
+  margin-top: 2px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   FILTER BAR
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.filter-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 11px var(--rp-px) !important;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-group-right {
+  margin-left: auto;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   CHART SECTION — Row layout: big line chart + 2 mini donuts
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-charts-row {
+  display: flex;
+  gap: 16px;
+  margin: 20px var(--rp-px);
+  align-items: flex-start;
+}
+
+.rp-chart-main {
+  flex: 1;
+  min-width: 0;
+  margin: 0 !important;
+}
+
+.rp-charts-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex-shrink: 0;
+  width: 200px;
+}
+
+.rp-chart-mini {
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 16px;
+}
+
+/* Donut wrapper — overflow visible agar animasi tidak terpotong */
+.rp-donut-wrap {
+  width: 180px;
+  height: 180px;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.rp-donut-wrap canvas {
+  overflow: visible;
+}
+
+.rp-mini-header h3 {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  margin: 14px 0 12px;
+  text-align: center;
+}
+
+.rp-mini-legend {
+  width: 100%;
+  padding: 0 12px;
+  margin-top: 10px;
+}
+
+.rp-mini-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  color: var(--rp-ink-60);
+  padding: 2px 0;
+}
+.rp-mini-legend-item span {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.rp-mini-legend-item em {
+  font-style: normal;
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--rp-ink-40);
+  font-size: 0.6rem;
+  margin-left: auto;
+}
+
+/* Chart.js canvas height */
+.rp-chart-canvas-wrap {
+  padding: 12px var(--rp-px-sm) 8px !important;
+  height: 240px;
+  position: relative;
+}
+.rp-chart-canvas-wrap--bar {
+  height: 220px;
+}
+.rp-chart-canvas-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Chart row 2 */
+.rp-charts-row-2 {
+  margin-top: 0;
+}
+.rp-charts-row-2 .rp-chart-main {
+  flex: 1;
+}
+
+/* Legend strip under line chart */
+.rp-chart-legend {
+  display: flex !important;
+  align-items: center;
+  gap: 18px;
+  padding: 12px var(--rp-px-sm) 14px !important;
+  border-top: 1px solid var(--rp-rule);
+  background: var(--rp-paper);
+  flex-wrap: wrap;
+}
+.rp-chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.12s;
+}
+.rp-chart-legend-item:hover {
+  color: var(--rp-ink);
+}
+.rp-chart-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Chart rate badge */
+.rp-chart-rate-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--rp-navy-lt);
+  color: var(--rp-navy);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   UNIFIED SECTION TABS
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-unified-section {
+  margin: 0 var(--rp-px) 24px !important;
+}
+
+.rp-unified-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px var(--rp-px-sm) 0;
+  background: var(--rp-paper);
+  border-bottom: 1px solid var(--rp-rule);
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rp-unified-title h2 {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rp-unified-title h2::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--rp-gold);
+  border-radius: 0;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+.rp-unified-title p {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.67rem;
+  color: var(--rp-ink-40);
+  font-style: italic;
+  margin: 3px 0 0;
+}
+
+.rp-unified-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* ── Tab buttons ── */
+.unified-tabs {
+  display: flex;
+  align-items: stretch;
+  background: var(--rp-white);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  overflow: hidden;
+  margin-bottom: -1px;
+}
+
+.utab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--rp-rule);
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    background 0.12s;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.utab:last-child {
+  border-right: none;
+}
+.utab:hover {
+  color: var(--rp-ink);
+  background: var(--rp-paper);
+}
+.utab.utab-active {
+  color: var(--rp-navy);
+  background: var(--rp-navy-lt);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--rp-navy);
+}
+.utab svg {
+  opacity: 0.65;
+}
+.utab.utab-active svg {
+  opacity: 1;
+}
+
+/* Shared toolbar */
+.rp-unified-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px var(--rp-px-sm);
+  border-bottom: 1px solid var(--rp-rule);
+  background: var(--rp-white);
+  flex-wrap: wrap;
+}
+
+/* Panels */
+.unified-panel {
+  background: var(--rp-white);
+}
+.unified-panel[hidden] {
+  display: none;
+}
+
+/* Heatmap panel scroll */
+.unified-panel .hm-scroll {
+  max-height: 500px;
+  padding: 14px var(--rp-px-sm) 20px;
+}
+
+/* Heatmap legend */
+.hm-legend-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px var(--rp-px-sm);
+  border-bottom: 1px solid var(--rp-rule-lt);
+  background: var(--rp-paper);
+}
+
+/* Log panel scroll */
+#panel-log #log-list-root {
+  max-height: 520px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+
+/* Daily panel scroll */
+#panel-daily #daily-list-root {
+  max-height: 520px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DMT-BTN — Daily view toggle (Jam Masuk / Status)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.daily-view-header {
+  padding: 12px var(--rp-px-sm);
+  border-bottom: 1px solid var(--rp-rule);
+  background: var(--rp-paper);
+}
+
 .daily-mode-toggle {
   display: inline-flex;
-  border: 1.5px solid var(--rp-border);
+  align-items: stretch;
+  border: 1px solid var(--rp-rule);
   border-radius: var(--rp-radius-sm);
   overflow: hidden;
-  background: var(--rp-surface);
+  background: var(--rp-white);
 }
+
 .dmt-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 12px;
-  font-family: inherit;
-  font-size: 12px;
+  padding: 6px 14px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
   font-weight: 500;
-  color: var(--rp-text-sub);
+  color: var(--rp-ink-60);
   background: transparent;
   border: none;
+  border-right: 1px solid var(--rp-rule);
   cursor: pointer;
   transition:
-    background 0.13s,
-    color 0.13s;
+    color 0.12s,
+    background 0.12s;
   white-space: nowrap;
+  letter-spacing: 0.02em;
 }
-.dmt-btn + .dmt-btn {
-  border-left: 1.5px solid var(--rp-border);
+.dmt-btn:last-child {
+  border-right: none;
 }
 .dmt-btn:hover {
-  background: var(--rp-accent-soft);
-  color: var(--rp-accent);
+  color: var(--rp-ink);
+  background: var(--rp-paper);
 }
 .dmt-btn.dmt-active {
-  background: var(--rp-accent-soft);
-  color: var(--rp-accent);
+  color: var(--rp-navy);
+  background: var(--rp-navy-lt);
   font-weight: 600;
 }
 
-.daily-table-wrap {
-  overflow-x: auto;
-  padding: 0 0 4px;
-  /* Pastikan sticky bekerja di dalam overflow container */
-  position: relative;
-}
-.daily-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
-  min-width: 500px;
-}
-.daily-table th,
-.daily-table td {
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--rp-border-lt);
-  white-space: nowrap;
-}
-.daily-table thead th {
-  position: sticky;
-  top: 0;
-  background: #fafafa;
-  z-index: 2;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--rp-text-sub);
-  text-align: left;
-  border-bottom: 1px solid var(--rp-border);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-/* ── Sticky: kolom Tanggal (kiri 0) ── */
-.dt-th-fixed {
-  min-width: 100px;
-  width: 100px;
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  background: #fafafa;
-  box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.07);
-}
-.dt-td-date {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  background: var(--rp-surface);
-  box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.07);
-}
-/* ── Sticky: kolom Hari (kiri setelah tanggal) ── */
-.dt-th-day {
-  min-width: 76px;
-  width: 76px;
-  position: sticky;
-  left: 100px;
-  z-index: 4;
-  background: #fafafa;
-}
-.dt-td-day {
-  position: sticky;
-  left: 100px;
-  z-index: 2;
-  background: var(--rp-surface);
-}
-/* Weekend row: pertahankan sticky background */
-.dt-row-weekend .dt-td-date,
-.dt-row-weekend .dt-td-day {
-  background: #fafbfc;
-  color: var(--rp-text-faint);
-}
-/* Hover: sticky cells ikut highlight */
-.daily-table tbody tr:hover .dt-td-date,
-.daily-table tbody tr:hover .dt-td-day {
-  background: #f8f9ff;
-}
-.dt-th-emp {
-  min-width: 110px;
-  max-width: 140px;
-  text-align: center;
-  vertical-align: bottom;
-  padding-bottom: 10px;
-}
-.dt-emp-name {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--rp-text-main);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 130px;
-}
-.dt-emp-dept {
-  font-size: 10px;
-  color: var(--rp-text-muted);
-  margin-top: 1px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 130px;
+/* ══════════════════════════════════════════════════════════════════════════
+   REKAP — Bank column
+   ══════════════════════════════════════════════════════════════════════════ */
+
+#panel-rekap .rekap-table-wrap {
+  max-height: 520px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-rule) transparent;
 }
 
-.dt-td-date {
-  font-family: "DM Mono", monospace;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--rp-text-main);
-}
-.dt-td-day {
-  font-size: 12px;
-  color: var(--rp-text-sub);
-}
-.dt-td-emp {
-  text-align: center;
-  vertical-align: middle;
-}
-.daily-table tbody tr:hover td {
-  background: #f8f9ff;
-}
-.daily-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-/* Weekend row */
-.dt-row-weekend {
-  background: #fafbfc;
-}
-.dt-row-weekend .dt-td-date,
-.dt-row-weekend .dt-td-day {
-  color: var(--rp-text-faint);
-}
-
-/* Cell contents */
-.dt-cell-time {
-  font-family: "DM Mono", monospace;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--rp-text-main);
-  display: block;
-}
-.dt-cell-late {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 700;
-  color: #b45309;
-  background: #fef3c7;
-  padding: 1px 4px;
-  border-radius: 4px;
-  font-family: "DM Mono", monospace;
-  margin-top: 2px;
-}
-.dt-cell-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-.dt-cell-none {
-  color: var(--rp-text-faint);
-  font-size: 12px;
-}
-.dt-cell-present {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-/* ─── Tabel Rekap ──────────────────────────────────────────────────────────── */
-.rekap-table-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
 .rekap-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-}
-.rekap-table thead th {
-  padding: 8px 12px;
-  background: var(--rp-surface-alt, #f8fafc);
-  border-bottom: 2px solid var(--rp-border, #e5e7eb);
-  text-align: center;
-  font-weight: 600;
-  color: var(--rp-text-dim, #6b7280);
-  font-size: 12px;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-.rekap-th-name {
-  text-align: left !important;
-  min-width: 160px;
-}
-.rekap-th-num {
-  min-width: 60px;
-}
-.rekap-th-pct {
-  min-width: 100px;
-}
-.rekap-tr:hover td {
-  background: var(--rp-surface-alt, #f8fafc);
-}
-.rekap-td-name {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--rp-border, #e5e7eb);
-}
-.rekap-emp-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--rp-text, #111827);
-  line-height: 1.3;
-}
-.rekap-emp-dept {
-  font-size: 11px;
-  color: var(--rp-text-dim, #6b7280);
-}
-.rekap-td-num {
-  text-align: center;
-  padding: 8px 8px;
-  border-bottom: 1px solid var(--rp-border, #e5e7eb);
-  font-family: "DM Mono", monospace;
-  font-size: 13px;
-  font-weight: 600;
-}
-.rekap-td-num.rekap-present {
-  color: #15803d;
-}
-.rekap-td-num.rekap-late {
-  color: #b45309;
-}
-.rekap-td-num.rekap-sick {
-  color: #be185d;
-}
-.rekap-td-num.rekap-extoff {
-  color: #0e7490;
-}
-.rekap-td-num.rekap-absent {
-  color: #b91c1c;
-}
-.rekap-td-pct {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--rp-border, #e5e7eb);
-  min-width: 90px;
-}
-.rekap-pct-val {
-  font-size: 13px;
-  font-weight: 700;
-  margin-bottom: 3px;
-}
-.rekap-bar {
-  height: 4px;
-  background: var(--rp-border, #e5e7eb);
-  border-radius: 2px;
-  overflow: hidden;
-}
-.rekap-bar-fill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.3s ease;
-}
-.rekap-tr-total td {
-  background: var(--rp-surface-alt, #f8fafc);
-  border-top: 2px solid var(--rp-border, #e5e7eb);
-  border-bottom: none;
-  padding: 8px 12px;
-}
-.rekap-tr-total .rekap-td-num {
-  border-top: 2px solid var(--rp-border, #e5e7eb);
 }
 
-/* ─── Daily View Transposed (nama=Y, tanggal=X) ──────────────────────────── */
-.daily-table-transposed .dt-th-fixed {
-  min-width: 160px;
+.rekap-th-bank {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rp-ink-60);
+  padding: 10px 16px;
   text-align: left;
-  padding: 6px 10px;
+  background: var(--rp-paper);
+  border-bottom: 1px solid var(--rp-rule);
+  white-space: nowrap;
+  min-width: 190px;
 }
-.daily-table-transposed .dt-th-emp {
-  min-width: 52px;
-  max-width: 72px;
-  text-align: center;
-  padding: 4px 2px;
+
+.rekap-td-bank {
+  padding: 8px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rp-rule-lt);
 }
-.dt-th-weekend {
-  background: #f9fafb;
-  color: #9ca3af;
+
+.bank-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.dt-date-num {
-  font-size: 11px;
+.bank-entry + .bank-entry {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--rp-rule-lt);
+}
+
+.bank-name {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--rp-navy);
+  background: var(--rp-navy-lt);
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.bank-number {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.bank-holder {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  color: var(--rp-ink-60);
+  white-space: nowrap;
+}
+
+.bank-empty {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  color: var(--rp-ink-40);
+}
+
+.bank-entry-secondary .bank-name {
+  background: var(--rp-paper);
+  color: var(--rp-ink-60);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SPACER & UTILS
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.rp-spacer {
+  height: 64px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ══════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1024px) {
+  .rp-charts-row {
+    flex-direction: column;
+  }
+  .rp-charts-mini {
+    flex-direction: row;
+    width: 100%;
+  }
+  .rp-chart-mini {
+    flex: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .rp-masthead {
+    padding: 28px 20px 20px !important;
+  }
+  .rp-charts-row {
+    margin: 16px 16px;
+  }
+  .rp-unified-section {
+    margin: 0 0 20px !important;
+  }
+  .unified-tabs {
+    flex-wrap: wrap;
+  }
+  .utab {
+    flex: 1;
+    justify-content: center;
+    border-right: none;
+    border-bottom: 1px solid var(--rp-rule);
+  }
+  .utab:last-child {
+    border-bottom: none;
+  }
+  .filter-group-right {
+    margin-left: 0;
+  }
+  .rp-charts-mini {
+    flex-direction: column;
+  }
+  .kpi-item {
+    min-width: 76px;
+    padding: 14px 10px 12px;
+  }
+}
+
+@media print {
+  .unified-tabs,
+  .rp-unified-toolbar,
+  .btn-export,
+  .export-dropdown,
+  .rp-charts-mini {
+    display: none !important;
+  }
+  .unified-panel[hidden] {
+    display: block !important;
+  }
+  .rp-charts-row {
+    flex-direction: column;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   FIX PATCH — v3
+   1. Export dropdown — proper styled dropdown with animation
+   2. Daily cell time — styled badge per status
+   3. Heatmap scroll sticky — shadow separator
+   4. Toast notification
+   5. dt-cell-status as pill
+   6. Chart row 2 single width
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Export Dropdown ── */
+.export-dropdown {
+  position: relative;
+}
+
+#btn-export-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: var(--rp-navy);
+  color: #fff;
+  border: 1px solid var(--rp-navy);
+  border-radius: var(--rp-radius);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background 0.14s,
+    box-shadow 0.14s;
+  white-space: nowrap;
+}
+#btn-export-trigger:hover {
+  background: var(--rp-navy-mid);
+  border-color: var(--rp-navy-mid);
+  box-shadow: 0 2px 8px rgba(27, 79, 114, 0.22);
+}
+#btn-export-trigger[aria-expanded="true"] {
+  background: var(--rp-navy-mid);
+  box-shadow: 0 2px 8px rgba(27, 79, 114, 0.22);
+}
+.exp-caret {
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0.75;
+}
+#btn-export-trigger[aria-expanded="true"] .exp-caret {
+  transform: rotate(180deg);
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 220px;
+  background: var(--rp-white);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  box-shadow:
+    0 4px 20px rgba(15, 37, 64, 0.13),
+    0 1px 4px rgba(15, 37, 64, 0.06);
+  z-index: 200;
+  overflow: hidden;
+  /* animation */
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+  pointer-events: none;
+}
+.export-menu:not([hidden]) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* Jinja renders hidden attr; override animation when visible */
+#export-menu:not([hidden]) {
+  display: block !important;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.export-menu::before {
+  content: "";
+  display: block;
+  padding: 6px var(--rp-px-sm) 4px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rp-ink-40);
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+
+.export-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--rp-rule-lt);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--rp-ink);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.1s,
+    color 0.1s;
+  letter-spacing: 0.01em;
+}
+.export-menu-item:last-child {
+  border-bottom: none;
+}
+.export-menu-item:hover {
+  background: var(--rp-navy-lt);
+  color: var(--rp-navy);
+}
+.export-menu-item svg {
+  flex-shrink: 0;
+  opacity: 0.55;
+  color: var(--rp-ink-60);
+}
+.export-menu-item:hover svg {
+  opacity: 1;
+  color: var(--rp-navy);
+}
+
+/* ── 2. Daily cell time — styled badge ── */
+.dt-cell-time {
+  display: inline-block;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 5px;
+  border-radius: 3px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+.dt-cell-time.s-present {
+  background: #bbf7d0;
+  color: #14532d;
+}
+.dt-cell-time.s-late {
+  background: #fde68a;
+  color: #78350f;
+}
+.dt-cell-time.s-absent {
+  background: #fecaca;
+  color: #7f1d1d;
+}
+.dt-cell-time.s-dayoff {
+  background: #bfdbfe;
+  color: #1e3a5f;
+}
+.dt-cell-time.s-extoff {
+  background: #bae6fd;
+  color: #0c4a6e;
+}
+.dt-cell-time.s-sick {
+  background: #fef08a;
+  color: #713f12;
+}
+.dt-cell-time.s-remote {
+  background: #bbf7d0;
+  color: #14532d;
+}
+
+/* dt-cell-status as pill (status view) */
+.dt-cell-status {
+  display: inline-block;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+}
+.dt-cell-status.s-present {
+  background: #bbf7d0;
+  color: #14532d;
+}
+.dt-cell-status.s-late {
+  background: #fde68a;
+  color: #78350f;
+}
+.dt-cell-status.s-absent {
+  background: #fecaca;
+  color: #7f1d1d;
+}
+.dt-cell-status.s-dayoff {
+  background: #bfdbfe;
+  color: #1e3a5f;
+}
+.dt-cell-status.s-extoff {
+  background: #bae6fd;
+  color: #0c4a6e;
+}
+.dt-cell-status.s-sick {
+  background: #fef08a;
+  color: #713f12;
+}
+.dt-cell-status.s-remote {
+  background: #bbf7d0;
+  color: #14532d;
+}
+
+/* ── 3. Heatmap sticky column shadow separator ── */
+.hm-name-th,
+.hm-name-cell {
+  background: var(--rp-white) !important;
+  box-shadow: 2px 0 6px rgba(15, 37, 64, 0.06);
+}
+
+/* ── 4. Toast notification ── */
+.rp-toast {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  background: var(--rp-ink);
+  color: #fff;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 400;
+  border-radius: var(--rp-radius);
+  box-shadow: 0 4px 20px rgba(15, 37, 64, 0.22);
+  opacity: 0;
+  transform: translateY(12px) scale(0.97);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+  pointer-events: none;
+  max-width: 320px;
+  letter-spacing: 0.01em;
+}
+.rp-toast.rp-toast-show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.rp-toast.rp-toast-success svg {
+  color: #86efac;
+}
+.rp-toast.rp-toast-error {
+  background: #991b1b;
+}
+.rp-toast.rp-toast-error svg {
+  color: #fca5a5;
+}
+
+/* ── 5. Chart row-2 single chart full width ── */
+.rp-charts-row-2 {
+  margin-top: 0;
+}
+.rp-charts-row-2 .rp-chart-main {
+  flex: 1;
+  max-width: 100%;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   MASTHEAD v2 — redesigned header card
+════════════════════════════════════════════════════════════════ */
+.rp-masthead-v2 {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 28px;
+  background: var(--rp-white);
+  border-bottom: 1px solid var(--rp-rule);
+  border-top: 3px solid var(--brand);
+  flex-wrap: wrap;
+}
+
+.rp-mh-brand {
+  flex: 1;
+  min-width: 220px;
+}
+.rp-mh-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.rp-mh-org {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: 1.05rem;
+  color: var(--rp-ink);
+  letter-spacing: -0.01em;
+}
+.rp-mh-divider {
+  color: var(--rp-ink-30);
+  font-size: 0.9rem;
+}
+.rp-mh-module {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--brand);
+}
+.rp-mh-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.rp-mh-period-icon {
+  color: var(--rp-ink-40);
+  flex-shrink: 0;
+}
+.rp-mh-period-range {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  color: var(--rp-ink-60);
+}
+.rp-mh-period-days {
+  font-size: 0.66rem;
+  background: var(--rp-gold-xlt);
+  color: var(--brand);
+  border: 1px solid var(--rp-rule);
+  border-radius: 20px;
+  padding: 1px 8px;
+  font-weight: 500;
+}
+.rp-mh-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rp-mh-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+.rp-mh-stat--ok {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.rp-mh-stat--warn {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+.rp-mh-stat--bad {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.rp-mh-stat--muted {
+  background: var(--rp-paper);
+  color: var(--rp-ink-60);
+  border: 1px solid var(--rp-rule);
+}
+
+/* Gauge ring */
+.rp-mh-gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.rp-mh-gauge-svg {
+  display: block;
+  overflow: visible;
+}
+.rp-gauge-big {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: 20px;
+  fill: var(--rp-ink);
+}
+.rp-gauge-small {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 8px;
+  fill: var(--rp-ink-40);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rp-mh-gauge-badge {
+  font-size: 0.63rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2px 10px;
+  border-radius: 20px;
+}
+.rp-mh-gauge-badge.badge-good {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.rp-mh-gauge-badge.badge-warn {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+.rp-mh-gauge-badge.badge-bad {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+/* Right actions */
+.rp-mh-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.rp-mh-emp-count {
+  text-align: right;
+}
+.rp-mh-emp-num {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: 1.9rem;
+  color: var(--brand);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.rp-mh-emp-lbl {
+  display: block;
+  font-size: 0.63rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rp-ink-40);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   KPI RAIL v2 — card-based grid
+════════════════════════════════════════════════════════════════ */
+.kpi-rail-v2 {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  background: var(--rp-white);
+  border-bottom: 1px solid var(--rp-rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kpi-rail-v2::-webkit-scrollbar {
+  display: none;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  border-right: 1px solid var(--rp-rule-lt);
+  border-top: 3px solid transparent;
+  transition:
+    background 0.14s,
+    border-top-color 0.14s;
+  cursor: default;
+  position: relative;
+}
+.kpi-card:last-child {
+  border-right: none;
+}
+.kpi-card:hover {
+  background: var(--rp-gold-xlt);
+  border-top-color: var(--kpi-acc);
+}
+.kpi-card-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 100%;
+  background: var(--kpi-acc);
+  opacity: 0;
+  transition: opacity 0.14s;
+  border-radius: 0 2px 2px 0;
+}
+.kpi-card:hover .kpi-card-accent {
+  opacity: 1;
+}
+
+.kpi-card-val {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(1.4rem, 2vw, 2rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.kpi-card:hover .kpi-card-val {
+  color: var(--kpi-acc);
+}
+
+.kpi-card-lbl {
+  font-size: 0.63rem;
   font-weight: 700;
-  color: var(--rp-text, #111827);
-  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rp-ink-60);
+  margin-top: 4px;
 }
-.dt-date-day {
-  font-size: 10px;
-  color: var(--rp-text-dim, #6b7280);
+.kpi-card-sub {
+  font-size: 0.6rem;
+  color: var(--rp-ink-30);
+  margin-top: 2px;
+  font-style: italic;
 }
-.dt-wkend-lbl {
-  color: #9ca3af;
+
+@media (max-width: 1100px) {
+  .kpi-rail-v2 {
+    grid-template-columns: repeat(5, 1fr);
+  }
 }
-.daily-table-transposed .dt-td-date {
-  min-width: 160px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--rp-border, #e5e7eb);
+@media (max-width: 700px) {
+  .kpi-rail-v2 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .rp-masthead-v2 {
+    padding: 14px 16px;
+  }
 }
-.daily-table-transposed .dt-td-emp {
-  text-align: center;
-  padding: 4px 2px;
-  border-bottom: 1px solid var(--rp-border, #e5e7eb);
+
+/* ════════════════════════════════════════════════════════════════
+   CHARTS GRID v2 — CSS grid layout for charts section
+════════════════════════════════════════════════════════════════ */
+.rp-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 180px 180px;
+  grid-template-rows: auto auto;
+  gap: 0;
+  border-bottom: 1px solid var(--rp-rule);
 }
-.dt-td-weekend {
-  background: rgba(243, 244, 246, 0.5);
+.rp-chart-span2 {
+  grid-column: span 2;
 }
-.dt-cell-wkend {
-  color: #d1d5db;
-  font-size: 14px;
+
+/* Donut charts smaller in grid */
+.rp-charts-grid .rp-chart-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 14px 16px;
+  border-left: 1px solid var(--rp-rule-lt);
 }
-.daily-table-transposed tbody tr:hover td {
-  background: var(--rp-surface-alt, #f8fafc);
+.rp-charts-grid .rp-chart-mini:first-of-type {
+  border-top: none;
+}
+.rp-charts-grid .rp-chart-main {
+  border-right: 1px solid var(--rp-rule-lt);
+  border-bottom: 1px solid var(--rp-rule-lt);
+  padding: 20px 20px 16px;
+}
+.rp-charts-grid .rp-chart-span2 {
+  border-right: 1px solid var(--rp-rule-lt);
+  border-bottom: 1px solid var(--rp-rule-lt);
+}
+
+@media (max-width: 1200px) {
+  .rp-charts-grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+  .rp-chart-span2 {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 768px) {
+  .rp-charts-grid {
+    grid-template-columns: 1fr;
+  }
+  .rp-chart-span2 {
+    grid-column: span 1;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   NEW ADDITIONS — Page Heading, Stat Strip, Filter v3, Top Charts
+   + Width fixes, Heatmap bug fix
+════════════════════════════════════════════════════════════════ */
+
+/* ── PAGE HEADING (replaces rp-masthead-v2) ── */
+.rp-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px var(--rp-px) 18px;
+  background: var(--rp-white);
+  border-bottom: none;
+  border-top: 3px solid var(--rp-gold);
+  flex-wrap: wrap;
+}
+.rp-page-heading-left {
+  flex: 1;
+  min-width: 0;
+}
+.rp-page-heading-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--rp-gold);
+  margin-bottom: 6px;
+}
+.rp-page-heading-title {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+  line-height: 1.1;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+/* "LAPORAN" — focal point, large + gold accent */
+.rp-heading-laporan {
+  color: var(--rp-gold, #b58a2a);
+  font-size: clamp(2rem, 4vw, 3rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+/* Tanggal — sekunder, mono, ukuran lebih kecil */
+.rp-heading-period {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: clamp(0.85rem, 1.5vw, 1.1rem);
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  letter-spacing: 0;
+  align-self: flex-end;
+  padding-bottom: 4px;
+}
+.rp-page-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.rp-page-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--rp-paper);
+  color: var(--rp-ink-60);
+  border: 1px solid var(--rp-rule);
+}
+.rp-page-meta-pill--good {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+.rp-page-meta-pill--warn {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+.rp-page-meta-pill--bad {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+.rp-page-heading-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  padding-top: 4px;
+}
+
+/* ── STAT STRIP (replaces kpi-rail-v2) ── */
+.rp-stat-strip {
+  display: flex;
+  align-items: stretch;
+  background: var(--rp-white);
+  border: 1px solid var(--rp-rule);
+  border-bottom: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Jarak dari page-heading, lebar sama dengan unified-panel */
+  margin: 16px var(--rp-px) 0;
+  border-radius: var(--rp-radius) var(--rp-radius) 0 0;
+}
+.rp-stat-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.rp-stat-divider {
+  width: 1px;
+  background: var(--rp-rule);
+  flex-shrink: 0;
+  margin: 12px 0;
+}
+
+.rp-stat-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 14px 20px 12px;
+  border-right: 1px solid var(--rp-rule-lt);
+  flex: 1;
+  min-width: 80px;
+  cursor: default;
+  position: relative;
+  transition: background 0.12s;
+}
+.rp-stat-item:last-child {
+  border-right: none;
+}
+.rp-stat-item::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--rp-stat-color, transparent);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.rp-stat-item:hover {
+  background: var(--rp-paper);
+}
+.rp-stat-item:hover::before {
+  opacity: 1;
+}
+
+.rp-stat-val {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(1.3rem, 2vw, 1.8rem);
+  font-weight: 400;
+  color: var(--rp-ink);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transition: color 0.12s;
+}
+.rp-stat-item:hover .rp-stat-val {
+  color: var(--rp-stat-color, var(--rp-ink));
+}
+
+.rp-stat-lbl {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--rp-ink-40);
+}
+
+/* Color variants */
+.rp-stat--neutral {
+  --rp-stat-color: var(--rp-navy);
+}
+.rp-stat--good {
+  --rp-stat-color: #16a34a;
+}
+.rp-stat--warn {
+  --rp-stat-color: #d97706;
+}
+.rp-stat--bad {
+  --rp-stat-color: #dc2626;
+}
+.rp-stat--blue {
+  --rp-stat-color: #0ea5e9;
+}
+.rp-stat--amber {
+  --rp-stat-color: #f59e0b;
+}
+.rp-stat--purple {
+  --rp-stat-color: #818cf8;
+}
+
+/* ── FILTER V3 ── */
+.rp-filter-v3 {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--rp-paper);
+  border: 1px solid var(--rp-rule);
+  border-top: none;
+  padding: 0 16px;
+  min-height: 52px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  /* Langsung menyambung dengan rp-stat-strip — tanpa margin-top */
+  margin: 0 var(--rp-px);
+  border-radius: 0;
+}
+.rp-filter-v3-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.rp-filter-v3-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-left: 1px solid var(--rp-rule);
+  margin-left: 12px;
+  padding-left: 16px;
+}
+.rp-filter-v3-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rp-ink-40);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rp-daterange {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--rp-white);
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.rp-daterange:focus-within {
+  border-color: var(--rp-navy);
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.08);
+}
+.rp-date-input {
+  border: none;
+  outline: none;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  color: var(--rp-ink);
+  background: transparent;
+  padding: 7px 10px;
+  width: 115px;
+  cursor: pointer;
+}
+.rp-daterange-sep {
+  color: var(--rp-ink-40);
+  font-size: 0.8rem;
+  padding: 0 4px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--rp-rule-lt);
+  border-right: 1px solid var(--rp-rule-lt);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  background: var(--rp-paper);
+}
+.rp-quick-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.rp-qpill {
+  padding: 5px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--rp-rule);
+  background: var(--rp-white);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.66rem;
+  font-weight: 500;
+  color: var(--rp-ink-60);
+  cursor: pointer;
+  transition: all 0.12s;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.rp-qpill:hover {
+  border-color: var(--rp-navy);
+  color: var(--rp-navy);
+  background: var(--rp-navy-lt);
+}
+.rp-qpill.active,
+.rp-qpill.qr-pill.active {
+  border-color: var(--rp-gold);
+  color: var(--rp-gold-dk);
+  background: var(--rp-gold-xlt);
+}
+.rp-filter-select {
+  appearance: none;
+  background: var(--rp-white)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
+  border: 1px solid var(--rp-rule);
+  border-radius: var(--rp-radius);
+  padding: 7px 28px 7px 12px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.73rem;
+  color: var(--rp-ink);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.rp-filter-select:focus {
+  border-color: var(--rp-navy);
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.1);
+}
+.rp-btn-apply {
+  padding: 7px 18px;
+  background: var(--rp-ink);
+  color: #fff;
+  border: 1px solid var(--rp-ink);
+  border-radius: var(--rp-radius);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.1s;
+  white-space: nowrap;
+}
+.rp-btn-apply:hover {
+  background: var(--rp-navy);
+  border-color: var(--rp-navy);
+}
+
+/* ── WIDTH FIX: all content sections match unified-panel width ── */
+/* rp-masthead-v2 kept fullwidth intentionally (page-heading replaces it)
+   charts-grid and charts-row should use same horizontal span as unified-panel */
+.rp-charts-grid {
+  margin: 16px var(--rp-px) 0;
+  border-radius: var(--rp-radius) var(--rp-radius) 0 0;
+  border: 1px solid var(--rp-rule);
+  overflow: hidden;
+  background: var(--rp-white);
+  margin-bottom: 0;
+}
+.rp-charts-grid .rp-section {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ── TOP CHARTS ROW — 3 equal horizontal bar cards ── */
+.rp-top-charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0;
+  margin: 0 var(--rp-px) 0;
+  border: 1px solid var(--rp-rule);
+  border-top: none;
+  border-radius: 0 0 var(--rp-radius) var(--rp-radius);
+  overflow: hidden;
+  background: var(--rp-white);
+}
+.rp-top-chart-card {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border-right: 1px solid var(--rp-rule-lt) !important;
+}
+.rp-top-chart-card:last-child {
+  border-right: none !important;
+}
+.rp-top-chart-wrap {
+  /* Dynamic height based on data: 10 items × ~32px + padding */
+  min-height: 240px;
+  height: 340px;
+  padding: 12px 16px 16px;
+  position: relative;
+}
+.rp-top-chart-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Top badge labels */
+.rp-top-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  padding: 3px 9px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.rp-top-badge--bad {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.rp-top-badge--blue {
+  background: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.rp-top-badge--amber {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+/* ── UNIFIED SECTION width alignment ── */
+.rp-unified-section {
+  margin: 20px var(--rp-px) 24px !important;
+  border-top: 1px solid var(--rp-rule) !important;
+  border-radius: var(--rp-radius) !important;
+}
+
+/* ── HEATMAP BUG FIX — tooltip overflow from scrollable container ── */
+/* The ::before/::after pseudo-elements get clipped by overflow:auto on .hm-scroll
+   Fix: remove overflow from hm-table cells causing clipping, use custom JS tooltip
+   Workaround via CSS: allow overflow on the hm-cell parent chain */
+.hm-scroll {
+  overflow: auto;
+}
+/* Ensure the hm-cell tooltips are not clipped by their scroll ancestor */
+/* Use position: fixed-like behavior via JS — or the simplest CSS fix:
+   give hm-cell ::after a fixed position when it overflows.
+   Since CSS alone can't fix this fully without JS, we set overflow: visible on tbody */
+.hm-table {
+  overflow: visible;
+}
+.hm-table thead th {
+  overflow: visible;
+}
+/* The real fix: tooltip uses fixed position by overriding via transform stacking context */
+/* We remove transform from .hm-cell:hover so ::after stays in document flow above scroll */
+.hm-cell {
+  overflow: visible !important;
+}
+/* The parent .hm-scroll has overflow:auto which clips position:absolute children
+   The only pure-CSS solution is to change the tooltip anchor. 
+   We use a trick: since .hm-scroll creates a stacking context, we assign high z-index
+   and ensure the tooltip parents don't have overflow:hidden */
+.hm-tbody {
+  overflow: visible;
+}
+/* Best CSS-only fix: tooltip appears BELOW instead of above when near top,
+   and we allow hm-scroll to not clip by using clip not overflow */
+.hm-cell[data-tip]:hover::after {
+  /* Override position to use sticky-like trick: 
+     Change bottom to top so it appears below the cell when needed */
+  position: absolute;
+  bottom: auto;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: 200px;
+  white-space: pre-wrap;
+}
+.hm-cell[data-tip]:hover::before {
+  bottom: auto;
+  top: calc(100% + 3px);
+  border-top-color: transparent;
+  border-bottom-color: var(--rp-ink);
+  z-index: 9999;
+}
+
+/* Responsive overrides for new sections */
+@media (max-width: 1024px) {
+  .rp-top-charts-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rp-top-chart-card:nth-child(3) {
+    grid-column: 1 / -1;
+    border-right: none !important;
+    border-top: 1px solid var(--rp-rule-lt) !important;
+  }
+  .rp-filter-v3 {
+    padding: 0 var(--rp-px-sm);
+  }
+  .rp-charts-grid {
+    margin: 0 var(--rp-px);
+  }
+  .rp-top-charts-row {
+    margin: 0 var(--rp-px);
+  }
+  .rp-unified-section {
+    margin: 0 var(--rp-px) 24px !important;
+  }
+}
+@media (max-width: 768px) {
+  .rp-top-charts-row {
+    grid-template-columns: 1fr;
+  }
+  .rp-top-chart-card {
+    border-right: none !important;
+    border-bottom: 1px solid var(--rp-rule-lt) !important;
+  }
+  .rp-top-chart-wrap {
+    height: 280px;
+  }
+  .rp-page-heading {
+    padding: 14px 20px 14px;
+  }
+  .rp-quick-pills {
+    display: none;
+  }
+  .rp-filter-v3-right {
+    border-left: none;
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .rp-stat-strip {
+    flex-wrap: wrap;
+  }
+  .rp-stat-item {
+    min-width: calc(33.33% - 1px);
+    flex: unset;
+  }
+  .rp-stat-divider {
+    display: none;
+  }
+}
+
+/* ── Override grid template for new 2-donut-only layout ── */
+.rp-charts-grid {
+  grid-template-columns: 1fr 1fr 180px 180px;
+  grid-template-rows: auto;
+  border-bottom: none !important;
+}
+/* Remove double borders from cells now that grid has outer border */
+.rp-charts-grid .rp-chart-main {
+  padding: 0 !important;
+}
+.rp-charts-grid .rp-chart-span2 {
+  border-right: 1px solid var(--rp-rule-lt);
+  border-bottom: none;
+}
+.rp-charts-grid .rp-chart-mini {
+  border-left: 1px solid var(--rp-rule-lt);
+  border-bottom: none;
+}
+
+/* Adjust spacing inside chart cards inside grid */
+.rp-charts-grid .rp-section-header {
+  background: var(--rp-paper);
+  border-bottom: 1px solid var(--rp-rule);
+}
+.rp-charts-grid .rp-chart-canvas-wrap {
+  padding: 12px 20px 8px !important;
+  height: 240px;
+  position: relative;
+}
+.rp-charts-grid .rp-chart-canvas-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@media (max-width: 1200px) {
+  .rp-charts-grid {
+    grid-template-columns: 1fr 180px 180px;
+  }
+  .rp-chart-span2 {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+}
+@media (max-width: 900px) {
+  .rp-charts-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rp-chart-span2 {
+    grid-column: span 2;
+  }
 }

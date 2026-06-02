@@ -50,6 +50,62 @@ let detUserId = null;
 let detHasPico = false;
 
 /* ══════════════════════════════════════════════════════════════
+   DEPT → SHIFT AUTO-SELECT (form tambah karyawan)
+   Saat departemen dipilih, isi dropdown "Shift Awal" otomatis
+   berdasarkan default_shift_type dari __DEPT_DATA__.
+══════════════════════════════════════════════════════════════ */
+function onAddDeptChange(deptId) {
+  const shiftSel = document.getElementById("add-shift");
+  const shiftHint = document.getElementById("add-shift-hint");
+  if (!shiftSel) return;
+
+  const shifts = window.__SHIFTS_FLAT__ || [];
+  const depts = window.__DEPT_DATA__ || [];
+
+  // Reset dropdown
+  shiftSel.innerHTML = '<option value="">— Otomatis dari Departemen —</option>';
+
+  if (!deptId) {
+    if (shiftHint)
+      shiftHint.textContent =
+        "Pilih departemen untuk menentukan shift default.";
+    return;
+  }
+
+  const dept = depts.find((d) => d.id === deptId);
+  const defaultType = dept ? dept.default_shift_type : null;
+
+  // Isi semua opsi shift dari SHIFTS_FLAT
+  shifts.forEach((s) => {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = s.type_label + " · " + s.time_range;
+    opt.dataset.type = s.type;
+    shiftSel.appendChild(opt);
+  });
+
+  // Auto-select shift default sesuai departemen
+  if (defaultType) {
+    const match = [...shiftSel.options].find(
+      (o) => o.dataset.type === defaultType,
+    );
+    if (match) {
+      shiftSel.value = match.value;
+      if (shiftHint)
+        shiftHint.textContent =
+          'Shift "' +
+          match.textContent +
+          '" dipilih otomatis dari departemen "' +
+          (dept ? dept.name : "") +
+          '". Dapat diubah jika perlu.';
+    }
+  } else {
+    if (shiftHint)
+      shiftHint.textContent = "Pilih shift awal untuk karyawan ini.";
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
    MODAL HELPERS
 ══════════════════════════════════════════════════════════════ */
 function openModal(id) {
@@ -206,7 +262,9 @@ function openDetail(userId) {
         // Email read-only — tampilkan sebagai teks, tidak dikirim saat save
         document.getElementById("det-email").textContent = u.email;
         document.getElementById("det-emp-code").value = u.employee_code || "";
-        document.getElementById("det-dept").value = u.department || "";
+        // Set dropdown departemen — pakai department_id dari response
+        const deptSelect = document.getElementById("det-dept-id");
+        if (deptSelect) deptSelect.value = u.department_id || "";
         document.getElementById("det-phone").value = u.phone || "";
 
         const cb = document.getElementById("det-active");
@@ -242,14 +300,17 @@ async function saveAkun() {
   hideError("det-akun-error");
 
   const name = document.getElementById("det-full-name").value.trim();
-  // Email tidak dikirim ke backend (read-only by design — backend mengabaikannya)
   const empCode = document.getElementById("det-emp-code").value.trim() || null;
-  const dept = document.getElementById("det-dept").value.trim() || null;
+  const deptId = document.getElementById("det-dept-id").value;
   const phone = document.getElementById("det-phone").value.trim() || null;
   const isActive = document.getElementById("det-active").checked;
 
   if (!name) {
     showError("det-akun-error", EMP_I18N.errNameEmpty);
+    return;
+  }
+  if (!deptId) {
+    showError("det-akun-error", EMP_I18N.errDeptRequired);
     return;
   }
 
@@ -259,7 +320,7 @@ async function saveAkun() {
     const resp = await apiFetch("/manager/employees/" + detUserId, "PUT", {
       full_name: name,
       employee_code: empCode,
-      department: dept,
+      department_id: deptId,
       phone,
       is_active: isActive,
     });
@@ -268,7 +329,11 @@ async function saveAkun() {
     setLoading("btn-det-akun-save", false);
 
     if (resp.ok && d.status === "ok") {
-      showToast(EMP_I18N.savedOk);
+      // Jika dept berubah dan shift ikut diupdate, tampilkan di toast
+      const toastMsg = d.shift_updated
+        ? EMP_I18N.savedOk + " Shift diperbarui ke " + d.new_shift_label + "."
+        : EMP_I18N.savedOk;
+      showToast(toastMsg);
 
       // Update header modal
       document.querySelector("#modal-detail-title").textContent = name;
@@ -282,7 +347,11 @@ async function saveAkun() {
       document.getElementById("det-avatar-text").textContent = initials;
 
       // Update baris di tabel langsung (tanpa reload)
-      _updateTableRow(detUserId, { full_name: name, is_active: isActive });
+      _updateTableRow(detUserId, {
+        full_name: name,
+        is_active: isActive,
+        department_id: deptId,
+      });
     } else {
       // Server menolak — tampilkan pesan error dari backend
       showError("det-akun-error", d.message || EMP_I18N.errSave);
@@ -302,6 +371,16 @@ function _updateTableRow(userId, data) {
 
   const nameEl = row.querySelector(".emp-fullname");
   if (nameEl) nameEl.textContent = data.full_name;
+
+  // Update kolom departemen di tabel — cari nama dari __DEPT_DATA__
+  const deptCell = row.querySelector(".td-dept");
+  if (deptCell && data.department_id) {
+    const deptMap = {};
+    (window.__DEPT_DATA__ || []).forEach((d) => {
+      deptMap[d.id] = d.name;
+    });
+    deptCell.textContent = deptMap[data.department_id] || "—";
+  }
 
   // Update avatar inisial
   const avatarEl = row.querySelector(".emp-avatar");
@@ -400,13 +479,17 @@ async function submitAdd() {
   const name = document.getElementById("add-name").value.trim();
   const email = document.getElementById("add-email").value.trim();
   const pass = document.getElementById("add-password").value;
-  const dept = document.getElementById("add-dept").value.trim();
+  const deptId = document.getElementById("add-dept-id").value;
   const phone = document.getElementById("add-phone").value.trim();
   const office = document.getElementById("add-office").value;
   const shift = document.getElementById("add-shift")?.value || null; // BUG-4
 
   if (!name || !email || !pass || !office) {
     showError("add-error", EMP_I18N.errRequired);
+    return;
+  }
+  if (!deptId) {
+    showError("add-error", EMP_I18N.errDeptRequired);
     return;
   }
   if (pass.length < 6) {
@@ -421,10 +504,10 @@ async function submitAdd() {
     full_name: name,
     email,
     password: pass,
-    department: dept || null,
+    department_id: deptId,
     phone: phone || null,
     office_id: office,
-    shift_id: shift || null, // BUG-4 fix
+    shift_id: shift || null,
   };
   if (picoUsername) {
     body.pico_username = picoUsername;

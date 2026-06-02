@@ -1,0 +1,949 @@
+{% extends "base.html" %} {% block title %}{{ _('Profil Saya') }} — CC
+Indonesia{% endblock %} {% block head %}
+<link
+  rel="stylesheet"
+  href="{{ url_for('static', filename='css/profile.css') }}"
+/>
+{% endblock %} {# ── Override mobile topbar: tampilkan nama + kode karyawan ──
+#} {% block mobile_topbar %}
+<div class="mobile-topbar">
+  <div class="mobile-topbar-inner">
+    <div class="mobile-topbar-left">
+      <div class="topbar-avatar">{{ current_user.full_name[:2]|upper }}</div>
+      <div>
+        <div class="mobile-topbar-title">
+          {{ current_user.full_name.split()[0] }}
+        </div>
+        {% if current_user.employee_code %}
+        <div class="mobile-topbar-sub">{{ current_user.employee_code }}</div>
+        {% endif %}
+      </div>
+    </div>
+    <div
+      class="lang-switcher lang-switcher--mobile"
+      aria-label="{{ _('Pilih bahasa') }}"
+    >
+      {% set cur = get_locale() %} {% for code, label in LANGUAGES.items() %}
+      <a
+        href="{{ url_for('set_language', lang=code) }}"
+        class="lang-btn{{ ' active' if code == cur }}"
+        title="{{ label }}"
+        aria-current="{{ 'true' if code == cur else 'false' }}"
+        >{{ code|upper }}</a
+      >
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %} {% block content %}
+<div class="profile-wrap">
+  {# ── Flash messages ── #} {% with messages =
+  get_flashed_messages(with_categories=true) %} {% if messages %}
+  <div class="flash-container">
+    {% for category, message in messages %}
+    <div class="flash flash-{{ category }}">
+      {% if category == 'success' %}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
+        <polyline points="22 4 12 15.01 9 12.01" />
+      </svg>
+      {% else %}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="12" />
+        <line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+      {% endif %} {{ message }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %} {% endwith %} {# ══ TWO-COLUMN LAYOUT
+  ════════════════════════════════════════════ #}
+  <div class="profile-layout">
+    {# ── Left sidebar: hero + jadwal kerja ── #}
+    <aside class="profile-sidebar">
+      {# ══ HERO CARD ══════════════════════════════════════════════════════ #}
+      <div class="profile-hero">
+        <div class="profile-hero-bg"></div>
+        <div class="profile-hero-body">
+          <div class="profile-avatar-ring">
+            <div class="profile-avatar-circle">
+              {{ current_user.full_name[:2]|upper }}
+            </div>
+          </div>
+          <div class="profile-hero-info">
+            <h1 class="profile-hero-name">{{ current_user.full_name }}</h1>
+            <div class="profile-hero-meta">
+              {% if current_user.department %}
+              <span class="profile-dept-badge"
+                >{{ current_user.department }}</span
+              >
+              {% endif %} {% if shift %}
+              <span
+                class="profile-shift-badge shift-badge shift-badge--{{ shift.slug|default('') }}"
+                >{{ shift.name }}</span
+              >
+              {% endif %}
+            </div>
+            {% if current_user.employee_code %}
+            <div class="profile-emp-code">{{ current_user.employee_code }}</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      {# ══ JADWAL KERJA ════════════════════════════════════════════ #}
+      <section class="profile-section profile-section--shift">
+        <div class="profile-section-header">
+          <div class="profile-section-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </div>
+          <h2 class="profile-section-title">{{ _('Jadwal Kerja') }}</h2>
+        </div>
+
+        {% if shift %}
+        <div
+          class="profile-shift-card shift-info-card shift-info-card--{{ shift.slug|default('') }}"
+        >
+          <div class="shift-info-header">
+            <span class="shift-label">{{ shift.name }}</span>
+            {# ── FASE 1 FIX: ganti start_time/end_time → work_start/work_end ──
+            #}
+            <span class="shift-time-badge">
+              {{ shift.work_start.strftime('%H:%M') if shift.work_start else '—'
+              }} – {{ shift.work_end.strftime('%H:%M') if shift.work_end else
+              '—' }}
+            </span>
+          </div>
+          <div class="shift-windows">
+            <div class="shift-window-item shift-window-item--in">
+              <svg
+                class="shift-window-icon"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4" />
+                <polyline points="10 17 15 12 10 7" />
+                <line x1="15" y1="12" x2="3" y2="12" />
+              </svg>
+              <span class="shift-window-label">{{ _('Buka Check-in') }}</span>
+              {# ── FASE 1 FIX: open_checkin tidak ada di model; gunakan
+              open_checkin_time yang dihitung di routes.py ── #}
+              <span class="shift-window-value">
+                {{ open_checkin_time.strftime('%H:%M') if open_checkin_time else
+                '—' }}
+              </span>
+            </div>
+            <div class="shift-window-sep"></div>
+            <div class="shift-window-item shift-window-item--out">
+              <svg
+                class="shift-window-icon"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span class="shift-window-label">{{ _('Cutoff Hadir') }}</span>
+              {# ── FASE 1 FIX: ganti late_cutoff → cutoff_time ── #}
+              <span class="shift-window-value">
+                {{ shift.cutoff_time.strftime('%H:%M') if shift.cutoff_time else
+                '—' }}
+              </span>
+            </div>
+          </div>
+          {% set work_days = schedule.work_days if schedule and
+          schedule.work_days else (shift.work_days if shift.work_days else [])
+          %} {% if work_days %}
+          <div class="profile-workdays">
+            {% set day_labels = [_('Sen'), _('Sel'), _('Rab'), _('Kam'),
+            _('Jum'), _('Sab'), _('Min')] %} {% set day_nums = [1, 2, 3, 4, 5,
+            6, 0] %} {% for i in range(7) %}
+            <span
+              class="profile-workday-chip{{ ' active' if day_nums[i] in work_days else '' }}"
+              >{{ day_labels[i] }}</span
+            >
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="profile-empty-state">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <p>{{ _('Belum ada jadwal shift') }}</p>
+          <small>{{ _('Hubungi manajer untuk pengaturan shift.') }}</small>
+        </div>
+        {% endif %}
+      </section>
+    </aside>
+    {# end .profile-sidebar #} {# ── Right main: data sections ── #}
+    <div class="profile-main">
+      {# ══ INFORMASI DASAR ══════════════════════════════════════════ #}
+      <section class="profile-section profile-section--basic">
+        <div class="profile-section-header">
+          <div class="profile-section-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </div>
+          <h2 class="profile-section-title">{{ _('Informasi Dasar') }}</h2>
+        </div>
+        <div class="profile-fields">
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Nama Lengkap') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-fullname">
+                {{ current_user.full_name }}
+              </div>
+              <button
+                class="profile-edit-btn"
+                data-field="fullname"
+                data-current="{{ current_user.full_name }}"
+                aria-label="{{ _('Edit nama lengkap') }}"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                  />
+                  <path
+                    d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Email') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value profile-field-value--readonly">
+                {{ current_user.email }}
+              </div>
+              <div class="profile-field-lock">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0110 0v4" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Kode Karyawan') }}</label>
+            <div class="profile-field-row">
+              <div
+                class="profile-field-value profile-field-value--readonly emp-code"
+              >
+                {{ current_user.employee_code or '—' }}
+              </div>
+              <div class="profile-field-lock">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0110 0v4" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Departemen') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value profile-field-value--readonly">
+                {% if current_user.department %} {% set dept_color =
+                current_user.department_obj.color if current_user.department_obj
+                and current_user.department_obj.color else '#1b4f72' %}
+                <span
+                  class="dept-dot"
+                  style="background:{{ dept_color }}"
+                ></span
+                >{{ current_user.department }} {% else %}
+                <span class="text-faint">—</span>
+                {% endif %}
+              </div>
+              <div class="profile-field-lock">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0110 0v4" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('No. Telepon') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-phone">
+                {% if current_user.phone %}{{ current_user.phone }}{% else
+                %}<span class="text-faint">—</span>{% endif %}
+              </div>
+              <button
+                class="profile-edit-btn"
+                data-field="phone"
+                data-current="{{ current_user.phone or '' }}"
+                aria-label="{{ _('Edit no. telepon') }}"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                  />
+                  <path
+                    d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ══ REKENING BANK ════════════════════════════════════════════ #}
+      <section class="profile-section profile-section--bank">
+        <div class="profile-section-header">
+          <div class="profile-section-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <line x1="2" y1="10" x2="22" y2="10" />
+            </svg>
+          </div>
+          <h2 class="profile-section-title">{{ _('Rekening Bank') }}</h2>
+          <button
+            class="profile-edit-btn profile-bank-edit-btn"
+            id="btn-edit-bank"
+            aria-label="{{ _('Edit rekening bank') }}"
+            data-account="{{ bank.account_number if bank and bank.account_number else '' }}"
+            data-account-name="{{ bank.account_name if bank and bank.account_name else '' }}"
+            data-bank="{{ bank.bank_name if bank and bank.bank_name else '' }}"
+            data-branch="{{ bank.bank_branch if bank and bank.bank_branch else '' }}"
+            data-type="{{ bank.account_type if bank and bank.account_type else 'bank' }}"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+            {{ _('Edit') }}
+          </button>
+        </div>
+        <div class="profile-fields">
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('No. Rekening') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-account_number">
+                {% if bank and bank.account_number %}
+                <span class="emp-code">{{ bank.account_number }}</span>
+                {% if bank.is_verified %}
+                <span class="profile-verified-badge">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    width="11"
+                    height="11"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  {{ _('Terverifikasi') }}
+                </span>
+                {% else %}
+                <span class="profile-unverified-badge"
+                  >{{ _('Belum diverifikasi') }}</span
+                >
+                {% endif %} {% else %}
+                <span class="text-faint">—</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Nama Pemilik') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-account_name">
+                {% if bank and bank.account_name %}{{ bank.account_name }}{%
+                else %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Nama Bank') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-bank_name">
+                {% if bank and bank.bank_name %}{{ bank.bank_name }}{% else
+                %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Kota Pembukaan') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-bank_branch">
+                {% if bank and bank.bank_branch %}{{ bank.bank_branch }}{% else
+                %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ══ KEAMANAN AKUN ════════════════════════════════════════════ #}
+      <section class="profile-section profile-section--security">
+        <div class="profile-section-header">
+          <div class="profile-section-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0110 0v4" />
+            </svg>
+          </div>
+          <h2 class="profile-section-title">{{ _('Keamanan Akun') }}</h2>
+        </div>
+        <div class="profile-fields">
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Kata Sandi') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value profile-field-value--readonly">
+                <span class="profile-password-dots">••••••••</span>
+                {% if current_user.password_changed_at %}
+                <span class="profile-password-changed-at">
+                  {{ _('Diubah') }} {{ current_user.password_changed_at |
+                  format_date }}
+                </span>
+                {% endif %}
+              </div>
+              <button
+                class="profile-edit-btn"
+                id="btn-change-password"
+                aria-label="{{ _('Ganti kata sandi') }}"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                  />
+                  <path
+                    d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    {# end .profile-main #}
+  </div>
+  {# end .profile-layout #}
+</div>
+{# end .profile-wrap #} {# ══ MODAL — Edit field umum
+══════════════════════════════════ #}
+<div
+  class="profile-modal-overlay"
+  id="edit-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="modal-title"
+>
+  <div class="profile-modal-box">
+    <div class="profile-modal-header">
+      <span class="profile-modal-title" id="modal-title">{{ _('Edit') }}</span>
+      <button
+        class="profile-modal-close"
+        id="modal-close"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="profile-modal-body">
+      <p class="profile-modal-desc" id="modal-desc"></p>
+      <label
+        class="profile-modal-label"
+        id="modal-input-label"
+        for="modal-input"
+      ></label>
+      <input
+        class="profile-modal-input"
+        id="modal-input"
+        type="text"
+        autocomplete="off"
+      />
+      <span class="profile-modal-error" id="modal-error" role="alert"></span>
+    </div>
+    <div class="profile-modal-footer">
+      <button class="btn btn-outline profile-modal-cancel" id="modal-cancel">
+        {{ _('Batal') }}
+      </button>
+      <button class="btn btn-primary profile-modal-save" id="modal-save">
+        <span class="profile-spinner" id="modal-spinner"></span>
+        {{ _('Simpan') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ══ MODAL — Ganti Kata Sandi ══════════════════════════════════ #}
+<div
+  class="profile-modal-overlay"
+  id="password-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="pwd-modal-title"
+>
+  <div class="profile-modal-box">
+    <div class="profile-modal-header">
+      <span class="profile-modal-title" id="pwd-modal-title"
+        >{{ _('Ganti Kata Sandi') }}</span
+      >
+      <button
+        class="profile-modal-close"
+        id="pwd-modal-close"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="profile-modal-body">
+      <div class="profile-pwd-field-group">
+        <label class="profile-modal-label" for="pwd-current"
+          >{{ _('Kata Sandi Saat Ini') }}</label
+        >
+        <div class="profile-pwd-input-wrap">
+          <input
+            class="profile-modal-input"
+            id="pwd-current"
+            type="password"
+            autocomplete="current-password"
+          />
+          <button
+            type="button"
+            class="profile-pwd-toggle"
+            data-target="pwd-current"
+            aria-label="{{ _('Tampilkan/sembunyikan') }}"
+          ></button>
+        </div>
+      </div>
+      <div class="profile-pwd-field-group">
+        <label class="profile-modal-label" for="pwd-new"
+          >{{ _('Kata Sandi Baru') }}</label
+        >
+        <div class="profile-pwd-input-wrap">
+          <input
+            class="profile-modal-input"
+            id="pwd-new"
+            type="password"
+            autocomplete="new-password"
+          />
+          <button
+            type="button"
+            class="profile-pwd-toggle"
+            data-target="pwd-new"
+            aria-label="{{ _('Tampilkan/sembunyikan') }}"
+          ></button>
+        </div>
+        <span class="profile-pwd-strength" id="pwd-strength"></span>
+      </div>
+      <div class="profile-pwd-field-group">
+        <label class="profile-modal-label" for="pwd-confirm"
+          >{{ _('Konfirmasi Kata Sandi Baru') }}</label
+        >
+        <div class="profile-pwd-input-wrap">
+          <input
+            class="profile-modal-input"
+            id="pwd-confirm"
+            type="password"
+            autocomplete="new-password"
+          />
+          <button
+            type="button"
+            class="profile-pwd-toggle"
+            data-target="pwd-confirm"
+            aria-label="{{ _('Tampilkan/sembunyikan') }}"
+          ></button>
+        </div>
+      </div>
+      <span class="profile-modal-error" id="pwd-error" role="alert"></span>
+    </div>
+    <div class="profile-modal-footer">
+      <button
+        class="btn btn-outline profile-modal-cancel"
+        id="pwd-modal-cancel"
+      >
+        {{ _('Batal') }}
+      </button>
+      <button class="btn btn-primary profile-modal-save" id="pwd-modal-save">
+        <span class="profile-spinner" id="pwd-spinner"></span>
+        {{ _('Simpan') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ══ MODAL — Edit Rekening Bank (Terintegrasi) ══════════════════════════ #}
+<div
+  class="profile-modal-overlay profile-modal-overlay--wide"
+  id="bank-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="bank-modal-title"
+>
+  <div class="profile-modal-box profile-modal-box--bank">
+    <div class="profile-modal-header">
+      <span class="profile-modal-title" id="bank-modal-title"
+        >{{ _('Edit Rekening Bank') }}</span
+      >
+      <button
+        class="profile-modal-close"
+        id="bank-modal-close"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="profile-modal-body">
+      {# ── Pilih Bank ── #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="bank-select"
+          >{{ _('Bank / E-Wallet') }}</label
+        >
+        <div class="profile-bank-select-wrap">
+          <select
+            class="profile-modal-input profile-bank-select"
+            id="bank-select"
+          >
+            <option value="">— {{ _('Pilih Bank') }} —</option>
+            <optgroup label="{{ _('Bank Umum') }}">
+              <option value="BCA" data-digits="10" data-type="bank">
+                BCA — Bank Central Asia
+              </option>
+              <option value="BNI" data-digits="10" data-type="bank">
+                BNI — Bank Negara Indonesia
+              </option>
+              <option value="BRI" data-digits="15" data-type="bank">
+                BRI — Bank Rakyat Indonesia
+              </option>
+              <option value="Mandiri" data-digits="13" data-type="bank">
+                Mandiri — Bank Mandiri
+              </option>
+              <option value="BSI" data-digits="10" data-type="bank">
+                BSI — Bank Syariah Indonesia
+              </option>
+              <option value="CIMB Niaga" data-digits="13" data-type="bank">
+                CIMB Niaga
+              </option>
+              <option value="Danamon" data-digits="10" data-type="bank">
+                Danamon
+              </option>
+              <option value="Permata" data-digits="10" data-type="bank">
+                Permata Bank
+              </option>
+              <option value="BTN" data-digits="13" data-type="bank">
+                BTN — Bank Tabungan Negara
+              </option>
+              <option value="Maybank" data-digits="12" data-type="bank">
+                Maybank Indonesia
+              </option>
+              <option value="Panin" data-digits="15" data-type="bank">
+                Panin Bank
+              </option>
+              <option value="OCBC" data-digits="10" data-type="bank">
+                OCBC NISP
+              </option>
+              <option value="UOB" data-digits="13" data-type="bank">
+                UOB Indonesia
+              </option>
+            </optgroup>
+            <optgroup label="{{ _('Bank Digital') }}">
+              <option value="SeaBank" data-digits="12" data-type="bank">
+                SeaBank
+              </option>
+              <option value="BNC" data-digits="10" data-type="bank">
+                BNC — Bank Neo Commerce
+              </option>
+              <option value="Jenius/SMBC" data-digits="10" data-type="bank">
+                Jenius / SMBC Indonesia
+              </option>
+              <option value="Allo Bank" data-digits="10" data-type="bank">
+                Allo Bank
+              </option>
+              <option value="Jago" data-digits="10" data-type="bank">
+                Bank Jago
+              </option>
+              <option value="Blu BCA Digital" data-digits="16" data-type="bank">
+                Blu — BCA Digital
+              </option>
+              <option value="Motion Banking" data-digits="10" data-type="bank">
+                Motion Banking — MNC Bank
+              </option>
+              <option value="Superbank" data-digits="10" data-type="bank">
+                Superbank
+              </option>
+            </optgroup>
+            <optgroup label="{{ _('E-Wallet') }}">
+              <option value="GoPay" data-digits="ewallet" data-type="ewallet">
+                GoPay
+              </option>
+              <option value="OVO" data-digits="ewallet" data-type="ewallet">
+                OVO
+              </option>
+              <option value="DANA" data-digits="ewallet" data-type="ewallet">
+                DANA
+              </option>
+              <option
+                value="ShopeePay"
+                data-digits="ewallet"
+                data-type="ewallet"
+              >
+                ShopeePay
+              </option>
+              <option value="LinkAja" data-digits="ewallet" data-type="ewallet">
+                LinkAja
+              </option>
+            </optgroup>
+            <optgroup label="{{ _('Lainnya') }}">
+              <option value="__other__" data-digits="other" data-type="bank">
+                {{ _('Bank Lainnya…') }}
+              </option>
+            </optgroup>
+          </select>
+        </div>
+        {# Input nama bank manual (muncul saat pilih "Bank Lainnya") #}
+        <input
+          class="profile-modal-input profile-bank-other-input"
+          id="bank-name-custom"
+          type="text"
+          placeholder="{{ _('Tulis nama bank…') }}"
+          maxlength="100"
+          style="display: none; margin-top: 0.5rem"
+        />
+        <span
+          class="profile-modal-error"
+          id="bank-select-error"
+          role="alert"
+        ></span>
+      </div>
+
+      {# ── No. Rekening ── #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="bank-account-number">
+          {{ _('No. Rekening') }}
+          <span class="profile-bank-hint" id="bank-digit-hint"></span>
+        </label>
+        <input
+          class="profile-modal-input"
+          id="bank-account-number"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="{{ _('Masukkan nomor rekening') }}"
+          maxlength="25"
+        />
+        <span
+          class="profile-modal-error"
+          id="bank-account-error"
+          role="alert"
+        ></span>
+      </div>
+
+      {# ── Konfirmasi No. Rekening ── #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="bank-account-confirm"
+          >{{ _('Konfirmasi No. Rekening') }}</label
+        >
+        <input
+          class="profile-modal-input"
+          id="bank-account-confirm"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="{{ _('Ulangi nomor rekening') }}"
+          maxlength="25"
+        />
+        <span
+          class="profile-modal-error"
+          id="bank-confirm-error"
+          role="alert"
+        ></span>
+      </div>
+
+      {# ── Nama Pemilik Rekening ── #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="bank-account-name"
+          >{{ _('Nama Pemilik Rekening') }}</label
+        >
+        <input
+          class="profile-modal-input"
+          id="bank-account-name"
+          type="text"
+          autocomplete="off"
+          placeholder="{{ _('Sesuai nama di buku tabungan') }}"
+          maxlength="150"
+        />
+        <span
+          class="profile-modal-error"
+          id="bank-account-name-error"
+          role="alert"
+        ></span>
+      </div>
+
+      {# ── Kota Pembukaan Rekening ── #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="bank-branch"
+          >{{ _('Kota Pembukaan Rekening') }}
+          <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
+        </label>
+        <input
+          class="profile-modal-input"
+          id="bank-branch"
+          type="text"
+          autocomplete="off"
+          placeholder="{{ _('Contoh: Jakarta, Surabaya') }}"
+          maxlength="100"
+        />
+        <span
+          class="profile-modal-error"
+          id="bank-branch-error"
+          role="alert"
+        ></span>
+      </div>
+
+      <span
+        class="profile-modal-error"
+        id="bank-general-error"
+        role="alert"
+      ></span>
+    </div>
+    <div class="profile-modal-footer">
+      <button
+        class="btn btn-outline profile-modal-cancel"
+        id="bank-modal-cancel"
+      >
+        {{ _('Batal') }}
+      </button>
+      <button
+        class="btn btn-primary profile-modal-save"
+        id="bank-modal-save"
+        disabled
+      >
+        <span class="profile-spinner" id="bank-spinner"></span>
+        {{ _('Simpan') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+{% endblock %}

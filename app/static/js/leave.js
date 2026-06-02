@@ -99,6 +99,7 @@
   var typeError = document.getElementById("typeError");
   var startError = document.getElementById("startError");
   var endError = document.getElementById("endError");
+  var reasonError = document.getElementById("reasonError");
   var cancelOverlay = document.getElementById("cancelOverlay");
   var btnCloseCancelMd = document.getElementById("btnCloseCancelModal");
   var btnKeepLeave = document.getElementById("btnKeepLeave");
@@ -212,6 +213,11 @@
       recalcDuration();
     });
   }
+  if (reasonArea) {
+    reasonArea.addEventListener("input", function () {
+      if (reasonError && this.value.trim()) reasonError.hidden = true;
+    });
+  }
 
   /* ── Validasi form ───────────────────────────────────────────── */
   function validateLeaveForm() {
@@ -236,6 +242,13 @@
     } else {
       if (endError) endError.hidden = true;
     }
+    var reason = reasonArea ? reasonArea.value.trim() : "";
+    if (!reason) {
+      if (reasonError) reasonError.hidden = false;
+      valid = false;
+    } else {
+      if (reasonError) reasonError.hidden = true;
+    }
     return valid;
   }
 
@@ -250,6 +263,7 @@
     if (typeError) typeError.hidden = true;
     if (startError) startError.hidden = true;
     if (endError) endError.hidden = true;
+    if (reasonError) reasonError.hidden = true;
     if (durSummary) durSummary.hidden = true;
     if (extraOffInfo) extraOffInfo.hidden = true;
     if (reasonHint) reasonHint.textContent = "";

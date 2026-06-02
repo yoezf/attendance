@@ -7,12 +7,14 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <meta name="theme-color" content="#1A4A8C" />
-    <title>{{ _('Masuk — Absensi') }}</title>
+    <meta name="theme-color" content="#0f2537" />
+    <title>{{ _('Masuk') }} — CC Indonesia</title>
+
+    <!-- Typefaces sesuai theme.css: Plus Jakarta Sans + IBM Plex Sans + Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     {% if get_locale() == 'zh' %}
@@ -21,9 +23,14 @@
       rel="stylesheet"
     />
     {% endif %}
+
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/main.css') }}"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/theme.css') }}"
     />
     <link
       rel="stylesheet"
@@ -32,7 +39,7 @@
   </head>
   <body class="role-guest">
     <div class="login-wrap">
-      {# ── Language switcher ── #}
+      {# ── Language switcher (kanan atas) ── #}
       <div class="login-lang-switcher">
         <a
           href="{{ url_for('set_language', lang='id') }}"
@@ -54,41 +61,15 @@
         >
       </div>
 
-      <div class="login-brand">
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-          />
-          <circle cx="12" cy="9" r="2.5" />
-        </svg>
-        <span>Pico Indonesia</span>
-      </div>
-
-      <div class="login-card card">
-        <div class="login-card-head">
-          <h1 class="login-title">{{ _('Selamat datang') }}</h1>
-          <p class="login-sub">
-            {{ _('Masuk dengan akun yang diberikan oleh manajer Anda.') }}
-          </p>
-        </div>
-
-        <div
-          class="login-alert"
-          id="loginAlert"
-          role="alert"
-          aria-live="polite"
-          hidden
-        >
+      {# ══════════════════════════════════════════════════ PANEL KIRI — Brand
+      visual (hanya desktop) ══════════════════════════════════════════════════
+      #}
+      <aside class="login-panel" aria-hidden="true">
+        {# Brand #}
+        <div class="login-panel-brand">
           <svg
+            width="22"
+            height="22"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -97,126 +78,217 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
+            <path
+              d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
+            />
+            <circle cx="12" cy="9" r="2.5" />
           </svg>
-          <span id="loginAlertMsg"></span>
+          <span>CC Indonesia</span>
         </div>
 
-        <form id="loginForm" novalidate>
-          <div class="form-field">
-            <label class="form-label" for="email">{{ _('Email') }}</label>
-            <div class="input-wrap">
-              <span class="input-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="2" y="4" width="20" height="16" rx="3" />
-                  <polyline points="2,4 12,13 22,4" />
-                </svg>
-              </span>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-input"
-                placeholder="{{ _('nama@perusahaan.com') }}"
-                autocomplete="email"
-                inputmode="email"
-                required
-              />
-            </div>
-          </div>
+        {# Body #}
+        <div class="login-panel-body">
+          <p class="login-panel-eyebrow">Portal Karyawan</p>
+          <h2 class="login-panel-heading">
+            Sistem Absensi<br /><em>CC Indonesia</em>
+          </h2>
+          <p class="login-panel-desc">
+            Gunakan akun yang diberikan oleh manajer atau tim IT Anda untuk
+            masuk.
+          </p>
+          <ul class="login-panel-features">
+            <li>Absensi &amp; check-in harian</li>
+            <li>Riwayat kehadiran pribadi</li>
+            <li>Pengajuan izin &amp; cuti</li>
+            <li>Info jadwal shift</li>
+          </ul>
+        </div>
 
-          <div class="form-field">
-            <label class="form-label" for="password"
-              >{{ _('Kata Sandi') }}</label
-            >
-            <div class="input-wrap">
-              <span class="input-icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="11" width="18" height="11" rx="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-              </span>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-input"
-                placeholder="••••••••"
-                autocomplete="current-password"
-                required
-              />
-              <button
-                type="button"
-                class="input-toggle-pw"
-                id="togglePw"
-                aria-label="{{ _('Tampilkan kata sandi') }}"
-              >
-                <svg
-                  id="eyeIcon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </button>
-            </div>
-          </div>
+        {# Footer panel #}
+        <p class="login-panel-foot">CC Indonesia &copy; {{ now.year }}</p>
+      </aside>
 
-          <div class="login-row">
-            <label class="login-remember">
-              <input type="checkbox" name="remember" id="remember" />
-              <span>{{ _('Ingat saya') }}</span>
-            </label>
-            <a
-              href="{{ url_for('auth.forgot_password') }}"
-              class="login-forgot"
-            >
-              {{ _('Lupa kata sandi?') }}
-            </a>
-          </div>
-
-          <button
-            type="submit"
-            class="btn btn-primary btn-full login-btn"
-            id="loginBtn"
+      {# ══════════════════════════════════════════════════ KOLOM FORM (kanan
+      desktop / full mobile) ══════════════════════════════════════════════════
+      #}
+      <main class="login-form-col">
+        {# Brand mobile — hanya tampil < 900px #}
+        <a href="#" class="login-brand-mobile" tabindex="-1" aria-hidden="true">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-            <span class="login-btn-text">{{ _('Masuk') }}</span>
-            <span class="login-spinner" aria-hidden="true"></span>
-          </button>
-        </form>
+            <path
+              d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
+            />
+            <circle cx="12" cy="9" r="2.5" />
+          </svg>
+          <span>CC Indonesia</span>
+        </a>
 
-        <p class="login-help">
-          {{ _('Butuh bantuan? Hubungi') }}
-          <strong>{{ _('manajer IT') }}</strong> {{ _('Anda.') }}
-        </p>
-      </div>
+        {# Card form #}
+        <div class="login-card">
+          {# Header #}
+          <div class="login-card-head">
+            <p class="login-eyebrow">{{ _('CC Indonesia') }}</p>
+            <h1 class="login-title">{{ _('Masuk ke akun Anda') }}</h1>
+            <p class="login-sub">
+              {{ _('Hubungi manajer atau tim IT jika Anda belum memiliki akun.')
+              }}
+            </p>
+          </div>
 
-      <p class="login-footer-note">
-        {{ _('Sistem Absensi Digital') }} &mdash; Pico Indonesia &copy; {{
-        now.year }}
-      </p>
+          {# Alert error #}
+          <div
+            class="login-alert"
+            id="loginAlert"
+            role="alert"
+            aria-live="polite"
+            hidden
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span id="loginAlertMsg"></span>
+          </div>
+
+          {# Form #}
+          <form id="loginForm" novalidate>
+            {# Email #}
+            <div class="form-field">
+              <label class="form-label" for="email">{{ _('Email') }}</label>
+              <div class="input-wrap">
+                <span class="input-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="3" />
+                    <polyline points="2,4 12,13 22,4" />
+                  </svg>
+                </span>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  class="form-input"
+                  placeholder="{{ _('nama@perusahaan.com') }}"
+                  autocomplete="email"
+                  inputmode="email"
+                  required
+                />
+              </div>
+            </div>
+
+            {# Password #}
+            <div class="form-field">
+              <label class="form-label" for="password"
+                >{{ _('Kata Sandi') }}</label
+              >
+              <div class="input-wrap">
+                <span class="input-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </span>
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  class="form-input"
+                  placeholder="••••••••"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="input-toggle-pw"
+                  id="togglePw"
+                  aria-label="{{ _('Tampilkan kata sandi') }}"
+                >
+                  <svg
+                    id="eyeIcon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {# Remember + Lupa sandi #}
+            <div class="login-row">
+              <label class="login-remember">
+                <input type="checkbox" name="remember" id="remember" />
+                <span>{{ _('Ingat saya') }}</span>
+              </label>
+              <a
+                href="{{ url_for('auth.forgot_password') }}"
+                class="login-forgot"
+              >
+                {{ _('Lupa kata sandi?') }}
+              </a>
+            </div>
+
+            {# Submit #}
+            <button
+              type="submit"
+              class="btn btn-primary btn-full login-btn"
+              id="loginBtn"
+            >
+              <span class="login-btn-text">{{ _('Masuk') }}</span>
+              <span class="login-spinner" aria-hidden="true"></span>
+            </button>
+          </form>
+
+          {# Bantuan #}
+          <div class="login-divider">{{ _('perlu bantuan?') }}</div>
+          <p class="login-help">
+            {{ _('Hubungi') }}
+            <strong>{{ _('manajer atau tim IT') }}</strong> {{ _('untuk reset
+            kata sandi atau aktivasi akun.') }}
+          </p>
+        </div>
+        {# /login-card #} {# Footer note — tampil di mobile, disembunyikan di
+        desktop via CSS #}
+        <p class="login-footer-note">CC Indonesia &copy; {{ now.year }}</p>
+      </main>
     </div>
+    {# /login-wrap #}
 
     <script>
       const I18N = {

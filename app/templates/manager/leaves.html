@@ -181,7 +181,7 @@ _('Absensi') }}{% endblock %} {% block head %}
         <tbody>
           {% for req in my_leave_requests %}
           <tr data-status="{{ req.status }}">
-            <td>
+            <td data-label="{{ _('Jenis') }}">
               <span
                 class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
               >
@@ -190,48 +190,34 @@ _('Absensi') }}{% endblock %} {% block head %}
                 %}{{ _('Sakit') }}{% endif %}
               </span>
             </td>
-            <td>
+            <td data-label="{{ _('Tanggal') }}">
               <span class="date-range">
-                {{ req.start_date | format_date }} {% if req.start_date !=
-                req.end_date %}
-                <span class="date-sep">→</span>{{ req.end_date | format_date }}
+                <span class="date-start">{{ req.start_date | format_date }}</span>
+                {% if req.start_date != req.end_date %}
+                <span class="date-sep">→</span><span class="date-end">{{ req.end_date | format_date }}</span>
                 {% endif %}
               </span>
             </td>
-            <td>
-              <span class="duration-badge"
-                >{{ req.total_days }} {{ _('hari') }}</span
-              >
+            <td data-label="{{ _('Durasi') }}">
+              <span class="duration-badge">{{ req.total_days }} {{ _('hari') }}</span>
             </td>
-            <td class="reason-cell">
-              {% if req.reason %}{{ req.reason }}{% else %}<span
-                class="text-muted"
-                >—</span
-              >{% endif %}
+            <td class="reason-cell" data-label="{{ _('Alasan') }}">
+              {% if req.reason %}{{ req.reason }}{% else %}<span class="text-muted">—</span>{% endif %}
             </td>
-            <td>
+            <td data-label="{{ _('Status') }}">
               <span class="badge badge-{{ req.status }}">
-                {% if req.status == 'pending' %}{{ _('Menunggu') }} {% elif
-                req.status == 'approved' %}{{ _('Disetujui') }} {% elif
-                req.status == 'rejected' %}{{ _('Ditolak') }} {% else %}{{
-                _('Dibatalkan') }}{% endif %}
+                {% if req.status == 'pending' %}{{ _('Menunggu') }}
+                {% elif req.status == 'approved' %}{{ _('Disetujui') }}
+                {% elif req.status == 'rejected' %}{{ _('Ditolak') }}
+                {% else %}{{ _('Dibatalkan') }}{% endif %}
               </span>
             </td>
-            <td class="manager-note-cell">
-              {% if req.reviewer %}<span
-                style="
-                  font-size: 0.78rem;
-                  color: var(--text-muted);
-                  display: block;
-                "
-                >{{ req.reviewer.full_name }}</span
-              >{% endif %} {% if req.manager_note %}<span class="manager-note"
-                >{{ req.manager_note }}</span
-              >
-              {% elif not req.reviewer %}<span class="text-muted">—</span>{%
-              endif %}
+            <td class="manager-note-cell" data-label="{{ _('Catatan Reviewer') }}">
+              {% if req.reviewer %}<span class="leave-reviewer-name">{{ req.reviewer.full_name }}</span>{% endif %}
+              {% if req.manager_note %}<span class="manager-note">{{ req.manager_note }}</span>
+              {% elif not req.reviewer %}<span class="text-muted">—</span>{% endif %}
             </td>
-            <td>
+            <td data-label="">
               {% if req.status == 'pending' %}
               <button
                 class="btn-cancel-leave"
@@ -239,16 +225,7 @@ _('Absensi') }}{% endblock %} {% block head %}
                 data-type="{% if req.leave_type == 'day_off' %}{{ _('Libur') }}{% elif req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }}{% else %}{{ _('Sakit') }}{% endif %}"
                 aria-label="{{ _('Batalkan pengajuan') }}"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="14"
-                  height="14"
-                >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -326,7 +303,8 @@ _('Absensi') }}{% endblock %} {% block head %}
     </div>
 
     {% if leave_list %}
-    <div class="table-wrap">
+    <!-- Desktop: tabel biasa -->
+    <div class="table-wrap team-table-wrap">
       <table class="leave-table" id="leaveListTable">
         <thead>
           <tr>
@@ -342,87 +320,50 @@ _('Absensi') }}{% endblock %} {% block head %}
         </thead>
         <tbody>
           {% for req in leave_list %}
-          <tr
-            data-status="{{ req.status }}"
-            {%
-            if
-            req.status
-            !="pending"
-            %}class="row-hidden"
-            {%
-            endif
-            %}
-          >
-            <td>
+          <tr data-status="{{ req.status }}" {% if req.status != "pending" %}class="row-hidden"{% endif %}>
+            <td data-label="{{ _('Karyawan') }}">
               <span class="leave-emp-name">{{ req.user.full_name }}</span>
-              {% if req.user.department %}<span class="leave-emp-dept"
-                >{{ req.user.department }}</span
-              >{% endif %}
+              {% if req.user.department %}<span class="leave-emp-dept">{{ req.user.department }}</span>{% endif %}
             </td>
-            <td>
-              <span
-                class="leave-type-badge leave-type-badge--{{ req.leave_type }}"
-              >
-                {% if req.leave_type == 'day_off' %}{{ _('Libur') }} {% elif
-                req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }} {% else
-                %}{{ _('Sakit') }}{% endif %}
+            <td data-label="{{ _('Jenis') }}">
+              <span class="leave-type-badge leave-type-badge--{{ req.leave_type }}">
+                {% if req.leave_type == 'day_off' %}{{ _('Libur') }}
+                {% elif req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }}
+                {% else %}{{ _('Sakit') }}{% endif %}
               </span>
             </td>
-            <td>
+            <td data-label="{{ _('Tanggal') }}">
               <span class="date-range">
-                {{ req.start_date | format_date }} {% if req.start_date !=
-                req.end_date %}
-                <span class="date-sep">→</span>{{ req.end_date | format_date }}
+                <span class="date-start">{{ req.start_date | format_date }}</span>
+                {% if req.start_date != req.end_date %}
+                <span class="date-sep">→</span><span class="date-end">{{ req.end_date | format_date }}</span>
                 {% endif %}
               </span>
             </td>
-            <td>
-              <span class="duration-badge"
-                >{{ req.total_days }} {{ _('hari') }}</span
-              >
+            <td data-label="{{ _('Durasi') }}">
+              <span class="duration-badge">{{ req.total_days }} {{ _('hari') }}</span>
             </td>
-            <td class="reason-cell">
-              {% if req.reason %}{{ req.reason }}{% else %}<span
-                class="text-muted"
-                >—</span
-              >{% endif %}
+            <td class="reason-cell" data-label="{{ _('Alasan') }}">
+              {% if req.reason %}{{ req.reason }}{% else %}<span class="text-muted">—</span>{% endif %}
             </td>
-            <td>
+            <td data-label="{{ _('Status') }}">
               <span class="badge badge-{{ req.status }}">
-                {% if req.status == 'pending' %}{{ _('Menunggu') }} {% elif
-                req.status == 'approved' %}{{ _('Disetujui') }} {% elif
-                req.status == 'rejected' %}{{ _('Ditolak') }} {% else %}{{
-                _('Dibatalkan') }}{% endif %}
+                {% if req.status == 'pending' %}{{ _('Menunggu') }}
+                {% elif req.status == 'approved' %}{{ _('Disetujui') }}
+                {% elif req.status == 'rejected' %}{{ _('Ditolak') }}
+                {% else %}{{ _('Dibatalkan') }}{% endif %}
               </span>
             </td>
-            <td class="manager-note-cell">
-              {% if req.reviewer %}<span class="leave-reviewer-name"
-                >{{ req.reviewer.full_name }}</span
-              >{% endif %} {% if req.manager_note %}<span class="manager-note"
-                >{{ req.manager_note }}</span
-              >
-              {% elif not req.reviewer %}<span class="text-muted">—</span>{%
-              endif %}
+            <td class="manager-note-cell" data-label="{{ _('Catatan') }}">
+              {% if req.reviewer %}<span class="leave-reviewer-name">{{ req.reviewer.full_name }}</span>{% endif %}
+              {% if req.manager_note %}<span class="manager-note">{{ req.manager_note }}</span>
+              {% elif not req.reviewer %}<span class="text-muted">—</span>{% endif %}
             </td>
-            <td>
+            <td data-label="">
               {% if req.status == 'pending' %}
               <div class="mgr-pending-actions">
-                <button
-                  class="btn-approve btn-review-approve"
-                  data-id="{{ req.id }}"
-                  data-name="{{ req.user.full_name }}"
-                  aria-label="{{ _('Setujui pengajuan') }} {{ req.user.full_name }}"
-                >
-                  ✓ {{ _('Setujui') }}
-                </button>
-                <button
-                  class="btn-reject btn-review-reject"
-                  data-id="{{ req.id }}"
-                  data-name="{{ req.user.full_name }}"
-                  aria-label="{{ _('Tolak pengajuan') }} {{ req.user.full_name }}"
-                >
-                  ✕ {{ _('Tolak') }}
-                </button>
+                <button class="btn-approve btn-review-approve" data-id="{{ req.id }}" data-name="{{ req.user.full_name }}" aria-label="{{ _('Setujui pengajuan') }} {{ req.user.full_name }}">✓ {{ _('Setujui') }}</button>
+                <button class="btn-reject btn-review-reject" data-id="{{ req.id }}" data-name="{{ req.user.full_name }}" aria-label="{{ _('Tolak pengajuan') }} {{ req.user.full_name }}">✕ {{ _('Tolak') }}</button>
               </div>
               {% endif %}
             </td>
@@ -431,6 +372,80 @@ _('Absensi') }}{% endblock %} {% block head %}
         </tbody>
       </table>
     </div>
+
+    <!-- Mobile: kartu dikelompokkan per karyawan -->
+    <div class="team-leave-cards" id="teamLeaveCards">
+      {% set ns = namespace(current_user_id=None) %}
+      {% for req in leave_list %}
+        {% if req.user.id != ns.current_user_id %}
+          {% if ns.current_user_id is not none %}</div>{% endif %}
+          {% set ns.current_user_id = req.user.id %}
+          <div class="team-user-group" data-user-id="{{ req.user.id }}">
+            <div class="team-user-header">
+              <div class="team-user-avatar">{{ req.user.full_name[0] | upper }}</div>
+              <div>
+                <div class="team-user-name">{{ req.user.full_name }}</div>
+                {% if req.user.department %}<div class="team-user-dept">{{ req.user.department }}</div>{% endif %}
+              </div>
+            </div>
+        {% endif %}
+        <div class="team-leave-item{% if req.status != 'pending' %} row-hidden{% endif %}" data-status="{{ req.status }}">
+          <div class="team-leave-item-row">
+            <div class="team-leave-cell">
+              <span class="team-leave-label">{{ _('Jenis') }}</span>
+              <span class="leave-type-badge leave-type-badge--{{ req.leave_type }}">
+                {% if req.leave_type == 'day_off' %}{{ _('Libur') }}
+                {% elif req.leave_type == 'extra_off' %}{{ _('Izin Tambahan') }}
+                {% else %}{{ _('Sakit') }}{% endif %}
+              </span>
+            </div>
+            <div class="team-leave-cell">
+              <span class="team-leave-label">{{ _('Status') }}</span>
+              <span class="badge badge-{{ req.status }}">
+                {% if req.status == 'pending' %}{{ _('Menunggu') }}
+                {% elif req.status == 'approved' %}{{ _('Disetujui') }}
+                {% elif req.status == 'rejected' %}{{ _('Ditolak') }}
+                {% else %}{{ _('Dibatalkan') }}{% endif %}
+              </span>
+            </div>
+          </div>
+          <div class="team-leave-item-row">
+            <div class="team-leave-cell">
+              <span class="team-leave-label">{{ _('Tanggal') }}</span>
+              <span class="date-range">
+                <span class="date-start">{{ req.start_date | format_date }}</span>
+                {% if req.start_date != req.end_date %}
+                <span class="date-sep">→</span><span class="date-end">{{ req.end_date | format_date }}</span>
+                {% endif %}
+              </span>
+            </div>
+            <div class="team-leave-cell">
+              <span class="team-leave-label">{{ _('Durasi') }}</span>
+              <span class="duration-badge">{{ req.total_days }} {{ _('hari') }}</span>
+            </div>
+          </div>
+          <div class="team-leave-cell team-leave-cell--full">
+            <span class="team-leave-label">{{ _('Alasan') }}</span>
+            {% if req.reason %}<span class="reason-text">{{ req.reason }}</span>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          </div>
+          <div class="team-leave-cell team-leave-cell--full">
+            <span class="team-leave-label">{{ _('Catatan') }}</span>
+            {% if req.reviewer %}<span class="leave-reviewer-name">{{ req.reviewer.full_name }}</span>{% endif %}
+            {% if req.manager_note %}<span class="manager-note">{{ req.manager_note }}</span>
+            {% elif not req.reviewer %}<span class="text-muted">—</span>{% endif %}
+          </div>
+          {% if req.status == 'pending' %}
+          <div class="mgr-pending-actions team-leave-actions">
+            <button class="btn-approve btn-review-approve" data-id="{{ req.id }}" data-name="{{ req.user.full_name }}">✓ {{ _('Setujui') }}</button>
+            <button class="btn-reject btn-review-reject" data-id="{{ req.id }}" data-name="{{ req.user.full_name }}">✕ {{ _('Tolak') }}</button>
+          </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if ns.current_user_id is not none %}</div>{% endif %}
+    </div>
+
     {% else %}
     <div class="empty-state">
       <p class="empty-title">
@@ -611,18 +626,17 @@ _('Absensi') }}{% endblock %} {% block head %}
         <span id="durationText">—</span>
       </div>
       <div class="form-group">
-        <label for="reason"
-          >{{ _('Alasan') }}
-          <span class="label-hint" id="reasonHint"
-            >({{ _('opsional untuk sakit') }})</span
-          ></label
-        >
+        <label for="reason">{{ _('Alasan') }} <span class="required">*</span>
+          <span class="label-hint" id="reasonHint"></span></label>
         <textarea
           id="reason"
           name="reason"
           rows="3"
           placeholder="{{ _('Tuliskan alasan pengajuan...') }}"
         ></textarea>
+        <p class="field-error" id="reasonError" hidden>
+          {{ _('Alasan pengajuan wajib diisi.') }}
+        </p>
       </div>
       <div class="info-banner info-banner--warning" id="extraOffInfo" hidden>
         <svg
@@ -760,12 +774,8 @@ _('Absensi') }}{% endblock %} {% block head %}
         {{ _('Batal') }}
       </button>
       <button
-        class="btn btn-primary"
+        class="btn btn-primary btn-success-override"
         id="btnConfirmApprove"
-        style="
-          background: var(--success, #1a7a4a);
-          border-color: var(--success, #1a7a4a);
-        "
       >
         <span id="approveText">{{ _('Ya, Setujui') }}</span>
         <span id="approveSpinner" class="spinner" hidden></span>
@@ -853,7 +863,47 @@ _('Absensi') }}{% endblock %} {% block head %}
     mlThisEmployee: "{{ _('karyawan ini') }}",
     mlClose: "{{ _('Tutup') }}",
     mlDefaultType: "{{ _('izin') }}",
+    mlReasonRequired: "{{ _('Alasan pengajuan wajib diisi.') }}",
   };
 </script>
 <script src="{{ url_for('static', filename='js/manager_leave.js') }}"></script>
+<script>
+/* ── Sync filter tab ke .team-leave-cards (mobile grouped view) ── */
+(function () {
+  var reviewTabs = document.getElementById('reviewStatusTabs');
+  if (!reviewTabs) return;
+  reviewTabs.addEventListener('click', function (e) {
+    var tab = e.target.closest('.tab');
+    if (!tab) return;
+    var filter = tab.dataset.filter;
+    document.querySelectorAll('.team-leave-item').forEach(function (item) {
+      item.classList.toggle('row-hidden',
+        filter !== 'all' && item.dataset.status !== filter);
+    });
+    document.querySelectorAll('.team-user-group').forEach(function (grp) {
+      var hasVisible = Array.from(grp.querySelectorAll('.team-leave-item'))
+        .some(function (i) { return !i.classList.contains('row-hidden'); });
+      grp.style.display = hasVisible ? '' : 'none';
+    });
+  });
+})();
+
+/* ── Validasi alasan wajib pada form pengajuan (capture sebelum manager_leave.js) ── */
+(function () {
+  var btnSubmit = document.getElementById('btnSubmitLeave');
+  var reasonArea = document.getElementById('reason');
+  var reasonError = document.getElementById('reasonError');
+  if (!btnSubmit || !reasonArea) return;
+  reasonArea.addEventListener('input', function () {
+    if (reasonError && this.value.trim()) reasonError.hidden = true;
+  });
+  btnSubmit.addEventListener('click', function (e) {
+    if (!reasonArea.value.trim()) {
+      if (reasonError) reasonError.hidden = false;
+      reasonArea.focus();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+})();
+</script>
 {% endblock %}

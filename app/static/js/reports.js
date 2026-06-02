@@ -1,20 +1,13 @@
 /**
- * reports.js — Laporan Kehadiran
+ * reports.js — Laporan Kehadiran (Redesign)
  *
- * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
- *   rptDays          : array 7 elemen ["Senin","Selasa",…,"Minggu"]
- *   rptStatusPresent, rptStatusLate, rptStatusAbsent, rptStatusDayOff,
- *   rptStatusExtraOff, rptStatusSick, rptStatusRemote
- *   rptSrcGps, rptSrcCorrection, rptSrcManual
- *   rptColDate, rptColDay, rptColCheckIn, rptColStatus, rptColCheckOut,
- *   rptColDuration, rptColSource
- *   rptNoLog, rptNoData, rptNoMatch
- *   rptCount         (template: "{emp} karyawan · {total} log")
- *   rptPagination    (template: "{start}–{end} dari {total} karyawan")
- *   rptLogSubtitle, rptDailySubtitle
- *   rptCsvHeaderNames  (array CSV header untuk format Log, 11 kolom)
- *   rptCsvSummaryLabel ("RINGKASAN")
- *   rptCsvFileLog, rptCsvFileDaily  (prefix nama file, tanpa tanggal/.csv)
+ * Perubahan utama:
+ *   - Unified section: 4 tab (Heatmap, Log, Harian, Rekap)
+ *   - Heatmap: search/filter terintegrasi (filter row .hm-row)
+ *   - Log: accordion per karyawan dengan pagination
+ *   - Harian: pivot table — baris=karyawan, kolom=tanggal
+ *   - Rekap: sudah di HTML, filter JS + export CSV (include bank)
+ *   - Export: context-aware ke tab aktif
  */
 
 (function () {
@@ -65,11 +58,12 @@
     openCards = {};
   var searchQ = "",
     filterSt = "",
-    filterShift = "",
-    viewMode = "log";
+    filterShift = "";
+  var activeTab = "heatmap"; // heatmap | log | daily | rekap
 
   // ─── DOM refs ───────────────────────────────────────────────────────────────
-  var elRoot = document.getElementById("log-list-root");
+  var elLogRoot = document.getElementById("log-list-root");
+  var elDailyRoot = document.getElementById("daily-list-root");
   var elLoading = document.getElementById("log-loading");
   var elCount = document.getElementById("log-count");
   var elPagination = document.getElementById("log-pagination");
@@ -79,21 +73,132 @@
   var elSearch = document.getElementById("log-search");
   var elFilterSt = document.getElementById("log-filter-status");
   var elFilterShift = document.getElementById("log-filter-shift");
-  var elSubtitle = document.getElementById("section-log-subtitle");
   var dateFrom = document.getElementById("dateFrom");
   var dateTo = document.getElementById("dateTo");
-  var btnViewLog = document.getElementById("btn-view-log");
-  var btnViewDaily = document.getElementById("btn-view-daily");
+
+  // Tab buttons
+  var tabBtns = {
+    heatmap: document.getElementById("tab-heatmap"),
+    log: document.getElementById("tab-log"),
+    daily: document.getElementById("tab-daily"),
+    rekap: document.getElementById("tab-rekap"),
+  };
+  // Panels
+  var panels = {
+    heatmap: document.getElementById("panel-heatmap"),
+    log: document.getElementById("panel-log"),
+    daily: document.getElementById("panel-daily"),
+    rekap: document.getElementById("panel-rekap"),
+  };
+
+  var elTitleText = document.getElementById("unified-title-text");
+  var elSubtitleText = document.getElementById("unified-subtitle-text");
+
   var btnExportTrigger = document.getElementById("btn-export-trigger");
   var elExportMenu = document.getElementById("export-menu");
   var btnExportLog = document.getElementById("btn-export-log");
   var btnExportDaily = document.getElementById("btn-export-daily");
+  var btnExportRekap = document.getElementById("btn-export-rekap");
+
+  // ─── Tab navigation ─────────────────────────────────────────────────────────
+  var TAB_META = {
+    heatmap: {
+      title: function () {
+        return I18N.tabTitleHeatmap || "Heatmap Kehadiran";
+      },
+      subtitle: function () {
+        return (
+          I18N.tabSubHeatmap ||
+          "Pola kehadiran per orang per hari — hover untuk detail"
+        );
+      },
+    },
+    log: {
+      title: function () {
+        return I18N.tabTitleLog || "Log Absensi Per Karyawan";
+      },
+      subtitle: function () {
+        return (
+          I18N.tabSubLog ||
+          "Rincian harian: jam masuk, keluar, durasi, sumber data"
+        );
+      },
+    },
+    daily: {
+      title: function () {
+        return I18N.tabTitleDaily || "Absensi Harian";
+      },
+      subtitle: function () {
+        return I18N.tabSubDaily || "Tampilan pivot: setiap baris satu karyawan";
+      },
+    },
+    rekap: {
+      title: function () {
+        return I18N.tabTitleRekap || "Rekap Kehadiran";
+      },
+      subtitle: function () {
+        return I18N.tabSubRekap || "Ringkasan total + rekening bank karyawan";
+      },
+    },
+  };
+
+  function switchTab(name) {
+    if (activeTab === name) return;
+    activeTab = name;
+
+    // Toggle tab buttons
+    Object.keys(tabBtns).forEach(function (k) {
+      var btn = tabBtns[k];
+      if (!btn) return;
+      var active = k === name;
+      btn.classList.toggle("utab-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    // Toggle panels
+    Object.keys(panels).forEach(function (k) {
+      var p = panels[k];
+      if (!p) return;
+      p.hidden = k !== name;
+    });
+
+    // Update title/subtitle
+    var meta = TAB_META[name];
+    if (meta) {
+      if (elTitleText) elTitleText.textContent = meta.title();
+      if (elSubtitleText) elSubtitleText.textContent = meta.subtitle();
+    }
+
+    // Lazy-render log and daily
+    if (name === "log") {
+      if (elLoading && !allData.length) elLoading.hidden = false;
+      applyFilters();
+    }
+    if (name === "daily") {
+      renderDailyPanel();
+    }
+
+    // Apply per-tab filter
+    if (name === "heatmap") filterHeatmap();
+    if (name === "rekap") filterRekap();
+
+    updateCount();
+  }
+
+  // Bind tab buttons
+  Object.keys(tabBtns).forEach(function (k) {
+    var btn = tabBtns[k];
+    if (btn)
+      btn.addEventListener("click", function () {
+        switchTab(k);
+      });
+  });
 
   // ─── Load data ──────────────────────────────────────────────────────────────
   function loadData() {
     var tag = document.getElementById("rpt-log-data");
     if (!tag) {
-      hideLoading();
+      if (elLoading) elLoading.hidden = true;
       return;
     }
     try {
@@ -102,11 +207,8 @@
       allData = [];
       console.error("reports.js: gagal parse data log", e);
     }
-    hideLoading();
-    applyFilters();
-  }
-  function hideLoading() {
     if (elLoading) elLoading.hidden = true;
+    applyFilters();
   }
 
   // ─── Filter & search ────────────────────────────────────────────────────────
@@ -126,7 +228,6 @@
         if (!hasStatus) return false;
       }
       if (filterShift) {
-        // Tampilkan karyawan yang memiliki setidaknya satu log dengan shift ini
         var hasShift = emp.logs.some(function (lg) {
           return lg.shift_type === filterShift;
         });
@@ -135,7 +236,13 @@
       return true;
     });
     currentPage = 0;
-    renderPage();
+
+    // Apply to current panel
+    if (activeTab === "log") renderLogView();
+    if (activeTab === "daily") renderDailyPanel();
+    if (activeTab === "heatmap") filterHeatmap();
+    if (activeTab === "rekap") filterRekap();
+
     updateCount();
   }
 
@@ -158,32 +265,68 @@
       .replace("{total}", total);
   }
 
-  // ─── Render ─────────────────────────────────────────────────────────────────
-  function renderPage() {
-    if (!elRoot) return;
-    var oldCards = elRoot.querySelectorAll(".log-emp-card, .daily-view-wrap");
-    oldCards.forEach(function (c) {
-      c.parentNode.removeChild(c);
+  // ─── HEATMAP FILTER ─────────────────────────────────────────────────────────
+  function filterHeatmap() {
+    var q = searchQ.toLowerCase().trim();
+    // Build a set of visible emp ids from allData filtered by status/shift
+    var visibleNames = null;
+    if (filterSt || filterShift || q) {
+      visibleNames = {};
+      allData.forEach(function (emp) {
+        var nameMatch =
+          !q ||
+          emp.name.toLowerCase().includes(q) ||
+          emp.dept.toLowerCase().includes(q);
+        if (!nameMatch) return;
+        var hasStatus =
+          !filterSt ||
+          emp.logs.some(function (lg) {
+            return lg.status === filterSt;
+          });
+        if (!hasStatus) return;
+        var hasShift =
+          !filterShift ||
+          emp.logs.some(function (lg) {
+            return lg.shift_type === filterShift;
+          });
+        if (!hasShift) return;
+        visibleNames[emp.name.toLowerCase()] = true;
+      });
+    }
+    var rows = document.querySelectorAll(".hm-row");
+    rows.forEach(function (tr) {
+      var name = (tr.dataset.name || "").toLowerCase();
+      var match = !visibleNames || visibleNames[name];
+      tr.style.display = match ? "" : "none";
     });
-    if (viewMode === "daily") renderDailyView();
-    else renderLogView();
   }
 
   // ─── VIEW: Log ──────────────────────────────────────────────────────────────
   function renderLogView() {
-    var start = currentPage * PAGE_SIZE;
-    var slice = filtered.slice(start, start + PAGE_SIZE);
+    if (!elLogRoot) return;
+    // Hide loading indicator
+    if (elLoading) elLoading.hidden = true;
+    // Clear
+    var old = elLogRoot.querySelectorAll(".log-emp-card");
+    old.forEach(function (c) {
+      c.parentNode.removeChild(c);
+    });
+    // Remove empty state
+    var es = document.getElementById("log-empty-state");
+    if (es) es.parentNode.removeChild(es);
+
     if (filtered.length === 0) {
-      showEmpty(true);
+      showEmpty(true, elLogRoot);
       updatePagination();
       return;
     }
-    showEmpty(false);
+    var start = currentPage * PAGE_SIZE;
+    var slice = filtered.slice(start, start + PAGE_SIZE);
     var frag = document.createDocumentFragment();
     slice.forEach(function (emp) {
       frag.appendChild(buildCard(emp));
     });
-    elRoot.appendChild(frag);
+    elLogRoot.appendChild(frag);
     updatePagination();
   }
 
@@ -286,82 +429,69 @@
     });
     thead.appendChild(htr);
     table.appendChild(thead);
-
     var tbody = el("tbody");
     if (!logs.length) {
       var noRow = el("tr");
       var noTd = el("td", { colSpan: "7", className: "log-table-empty" });
-      noTd.textContent = I18N.rptNoLog || "Tidak ada log pada periode ini.";
+      noTd.textContent = I18N.rptNoLog || "Tidak ada log.";
       noRow.appendChild(noTd);
       tbody.appendChild(noRow);
     } else {
       logs.forEach(function (lg) {
         var tr = el("tr");
         var d = new Date(lg.date + "T00:00:00");
-        var dd = td(
-          zeroPad(d.getDate()) +
-            "/" +
-            zeroPad(d.getMonth() + 1) +
-            "/" +
-            d.getFullYear(),
-          "log-td-date",
+        tr.appendChild(
+          td(
+            zeroPad(d.getDate()) +
+              "/" +
+              zeroPad(d.getMonth() + 1) +
+              "/" +
+              d.getFullYear(),
+            "log-td-date",
+          ),
         );
-        var dayTd = td(DAY_FULL[lg.dow] || "", "log-td-day");
-
-        var ciTd = el("td", { className: "log-td-mono" });
-        if (lg.check_in) {
-          ciTd.textContent = lg.check_in;
-          // badge +Xm menit terlambat tidak ditampilkan
-        } else {
-          ciTd.textContent = "—";
-          ciTd.className += " log-td-dash";
-        }
-
+        tr.appendChild(td(DAY_FULL[lg.dow] || "", "log-td-day"));
+        var ciTd = el("td", {
+          className: lg.check_in ? "log-td-mono" : "log-td-dash",
+        });
+        ciTd.textContent = lg.check_in || "—";
+        tr.appendChild(ciTd);
         var stTd = el("td");
         var badge = el("span", {
           className: "log-status-badge " + (STATUS_CLS[lg.status] || ""),
         });
         badge.textContent = STATUS_LABEL[lg.status] || lg.status;
         stTd.appendChild(badge);
-
+        tr.appendChild(stTd);
         var coTd = el("td", {
           className: lg.check_out ? "log-td-mono" : "log-td-dash",
         });
         coTd.textContent = lg.check_out || "—";
-
+        tr.appendChild(coTd);
         var durTd = el("td", { className: "log-td-mono" });
         if (lg.duration > 0) {
-          var h = Math.floor(lg.duration / 60),
-            m = lg.duration % 60;
-          durTd.textContent = h + "j " + zeroPad(m) + "m";
+          var h2 = Math.floor(lg.duration / 60),
+            m2 = lg.duration % 60;
+          durTd.textContent = h2 + "j " + zeroPad(m2) + "m";
         } else {
           durTd.textContent = "—";
           durTd.className += " log-td-dash";
         }
-
+        tr.appendChild(durTd);
         var srcTd = el("td", { className: "log-td-source" });
         if (lg.corrector) {
-          var srcWrap = el("span", { className: "log-src-correction" });
-          srcWrap.textContent = SOURCE_LABEL.correction;
-          var srcBy = el("span", { className: "log-src-by" });
-          srcBy.textContent = lg.corrector;
-          srcTd.appendChild(srcWrap);
-          srcTd.appendChild(srcBy);
+          var sw = el("span", { className: "log-src-correction" });
+          sw.textContent = SOURCE_LABEL.correction;
+          var sb = el("span", { className: "log-src-by" });
+          sb.textContent = lg.corrector;
+          srcTd.appendChild(sw);
+          srcTd.appendChild(sb);
         } else {
-          var srcSpan = el("span", {
-            className: "log-src-" + (lg.source || "gps"),
-          });
-          srcSpan.textContent =
+          var ss = el("span", { className: "log-src-" + (lg.source || "gps") });
+          ss.textContent =
             SOURCE_LABEL[lg.source] || lg.source || SOURCE_LABEL.gps;
-          srcTd.appendChild(srcSpan);
+          srcTd.appendChild(ss);
         }
-
-        tr.appendChild(dd);
-        tr.appendChild(dayTd);
-        tr.appendChild(ciTd);
-        tr.appendChild(stTd);
-        tr.appendChild(coTd);
-        tr.appendChild(durTd);
         tr.appendChild(srcTd);
         tbody.appendChild(tr);
       });
@@ -371,54 +501,50 @@
     return wrap;
   }
 
-  // ─── VIEW: Harian (pivot: baris=nama, kolom=tanggal) ───────────────────────
-  function renderDailyView() {
-    if (filtered.length === 0) {
-      showEmpty(true);
-      updatePagination();
+  // ─── VIEW: Daily (pivot) ────────────────────────────────────────────────────
+  function renderDailyPanel() {
+    if (!elDailyRoot) return;
+    elDailyRoot.innerHTML = "";
+
+    if (!filtered.length) {
+      showEmpty(true, elDailyRoot);
       return;
     }
-    showEmpty(false);
 
-    // Kumpulkan SEMUA tanggal dalam range (dari dateFrom..dateTo), termasuk weekend
-    var dateFrom_val = dateFrom ? dateFrom.value : "";
-    var dateTo_val = dateTo ? dateTo.value : "";
+    var dfVal = dateFrom ? dateFrom.value : "";
+    var dtVal = dateTo ? dateTo.value : "";
     var allDates = [];
 
-    if (dateFrom_val && dateTo_val) {
-      // Generate semua tanggal dalam range
-      var cur = new Date(dateFrom_val + "T00:00:00");
-      var end = new Date(dateTo_val + "T00:00:00");
+    if (dfVal && dtVal) {
+      var cur = new Date(dfVal + "T00:00:00");
+      var end = new Date(dtVal + "T00:00:00");
       while (cur <= end) {
         allDates.push(cur.toISOString().slice(0, 10));
         cur.setDate(cur.getDate() + 1);
       }
     } else {
-      // Fallback: ambil dari data log
-      var dateSet = {};
-      filtered.forEach(function (emp) {
-        emp.logs.forEach(function (lg) {
-          dateSet[lg.date] = lg.dow;
+      var ds = {};
+      filtered.forEach(function (e) {
+        e.logs.forEach(function (lg) {
+          ds[lg.date] = lg.dow;
         });
       });
-      allDates = Object.keys(dateSet).sort();
+      allDates = Object.keys(ds).sort();
     }
 
-    // Index log per (emp_id, date)
-    var logIndex = {};
+    var logIdx = {};
     filtered.forEach(function (emp) {
       emp.logs.forEach(function (lg) {
-        logIndex[emp.id + "|" + lg.date] = lg;
+        logIdx[emp.id + "|" + lg.date] = lg;
       });
     });
 
     var showTime = true;
-
     var wrap = el("div", { className: "daily-view-wrap" });
 
-    // Toggle jam masuk vs status
+    // Toggle time vs status
     var dHeader = el("div", { className: "daily-view-header" });
-    var toggleWrap = el("div", { className: "daily-mode-toggle" });
+    var tWrap = el("div", { className: "daily-mode-toggle" });
     var btnTime = el("button", {
       type: "button",
       className: "dmt-btn dmt-active",
@@ -427,17 +553,17 @@
     btnTime.innerHTML =
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> ' +
       (I18N.rptColCheckIn || "Jam Masuk");
-    var btnStatus = el("button", {
+    var btnSt = el("button", {
       type: "button",
       className: "dmt-btn",
       "aria-pressed": "false",
     });
-    btnStatus.innerHTML =
+    btnSt.innerHTML =
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> ' +
       (I18N.rptColStatus || "Status");
-    toggleWrap.appendChild(btnTime);
-    toggleWrap.appendChild(btnStatus);
-    dHeader.appendChild(toggleWrap);
+    tWrap.appendChild(btnTime);
+    tWrap.appendChild(btnSt);
+    dHeader.appendChild(tWrap);
     wrap.appendChild(dHeader);
 
     var tableWrap = el("div", { className: "daily-table-wrap" });
@@ -445,119 +571,93 @@
       className: "daily-table daily-table-transposed",
     });
 
-    // Header row: kolom pertama = "Nama", lalu setiap tanggal
-    var thead = el("thead");
-    var htr = el("tr");
+    // Header
+    var thead = el("thead"),
+      htr = el("tr");
     var thName = el("th", { className: "dt-th-fixed", scope: "col" });
-    thName.textContent = I18N.rptColDate ? "Nama" : "Nama";
+    thName.textContent = "Nama";
     htr.appendChild(thName);
-
-    allDates.forEach(function (dateStr) {
-      var d = new Date(dateStr + "T00:00:00");
-      var dow = (d.getDay() + 6) % 7; // Senin=0..Minggu=6
-      var isWkend = dow >= 5;
+    allDates.forEach(function (ds2) {
+      var d = new Date(ds2 + "T00:00:00"),
+        dow = (d.getDay() + 6) % 7,
+        isWk = dow >= 5;
       var th = el("th", {
-        className: "dt-th-emp" + (isWkend ? " dt-th-weekend" : ""),
+        className: "dt-th-emp" + (isWk ? " dt-th-weekend" : ""),
         scope: "col",
       });
-      var dateNum = el("div", { className: "dt-date-num" });
-      dateNum.textContent =
-        zeroPad(d.getDate()) + "/" + zeroPad(d.getMonth() + 1);
-      var dayName = el("div", {
-        className: "dt-date-day" + (isWkend ? " dt-wkend-lbl" : ""),
+      var dn = el("div", { className: "dt-date-num" });
+      dn.textContent = zeroPad(d.getDate()) + "/" + zeroPad(d.getMonth() + 1);
+      var dd2 = el("div", {
+        className: "dt-date-day" + (isWk ? " dt-wkend-lbl" : ""),
       });
-      dayName.textContent = DAY_FULL[dow] ? DAY_FULL[dow].slice(0, 3) : "";
-      th.appendChild(dateNum);
-      th.appendChild(dayName);
+      dd2.textContent = (DAY_FULL[dow] || "").slice(0, 3);
+      th.appendChild(dn);
+      th.appendChild(dd2);
       htr.appendChild(th);
     });
     thead.appendChild(htr);
     table.appendChild(thead);
 
-    // Body: setiap baris = satu karyawan
     var tbody = el("tbody");
     filtered.forEach(function (emp) {
       var tr = el("tr");
-      // Kolom nama
-      var nameTd = el("td", { className: "dt-td-date" });
-      var nameDiv = el("div", { className: "dt-emp-name" });
-      nameDiv.textContent = emp.name;
-      var deptDiv = el("div", { className: "dt-emp-dept" });
-      deptDiv.textContent = emp.dept;
-      nameTd.appendChild(nameDiv);
-      nameTd.appendChild(deptDiv);
-      tr.appendChild(nameTd);
-
-      // Kolom per tanggal
-      allDates.forEach(function (dateStr) {
-        var d = new Date(dateStr + "T00:00:00");
-        var dow = (d.getDay() + 6) % 7;
-        var isWkend = dow >= 5;
+      var ntd = el("td", { className: "dt-td-date" });
+      var nd = el("div", { className: "dt-emp-name" });
+      nd.textContent = emp.name;
+      var dd3 = el("div", { className: "dt-emp-dept" });
+      dd3.textContent = emp.dept;
+      ntd.appendChild(nd);
+      ntd.appendChild(dd3);
+      tr.appendChild(ntd);
+      allDates.forEach(function (ds3) {
+        var d = new Date(ds3 + "T00:00:00"),
+          dow = (d.getDay() + 6) % 7,
+          isWk = dow >= 5;
         var tdCell = el("td", {
-          className: "dt-td-emp" + (isWkend ? " dt-td-weekend" : ""),
+          className: "dt-td-emp" + (isWk ? " dt-td-weekend" : ""),
         });
-        var lg = logIndex[emp.id + "|" + dateStr] || null;
+        var lg = logIdx[emp.id + "|" + ds3] || null;
         if (lg) {
           if (showTime) renderDailyCellTime(tdCell, lg);
           else renderDailyCellStatus(tdCell, lg);
-        } else if (isWkend) {
+        } else {
+          // No log → show neutral dot (scheduler would have added absent if it was a work day)
           var dot = el("span", { className: "dt-cell-wkend" });
           dot.textContent = "·";
           tdCell.appendChild(dot);
-        } else {
-          var dash = el("span", { className: "dt-cell-none" });
-          dash.textContent = "—";
-          tdCell.appendChild(dash);
         }
         tr.appendChild(tdCell);
       });
       tbody.appendChild(tr);
     });
-
-    if (!allDates.length) {
-      var noRow = el("tr");
-      var noTd = el("td", {
-        colSpan: String(allDates.length + 1),
-        className: "log-table-empty",
-      });
-      noTd.textContent = I18N.rptNoData || "Tidak ada data pada periode ini.";
-      noRow.appendChild(noTd);
-      tbody.appendChild(noRow);
-    }
     table.appendChild(tbody);
     tableWrap.appendChild(table);
     wrap.appendChild(tableWrap);
-    elRoot.appendChild(wrap);
-    if (elPagination) elPagination.hidden = true;
+    elDailyRoot.appendChild(wrap);
 
     function switchMode(toTime) {
       showTime = toTime;
       btnTime.classList.toggle("dmt-active", toTime);
-      btnStatus.classList.toggle("dmt-active", !toTime);
+      btnSt.classList.toggle("dmt-active", !toTime);
       btnTime.setAttribute("aria-pressed", toTime ? "true" : "false");
-      btnStatus.setAttribute("aria-pressed", toTime ? "false" : "true");
+      btnSt.setAttribute("aria-pressed", toTime ? "false" : "true");
       var cells = table.querySelectorAll("td.dt-td-emp");
       var empIdx = 0,
         dateIdx = 0;
-      cells.forEach(function (tdCell) {
-        tdCell.innerHTML = "";
-        var emp2 = filtered[empIdx];
-        var dateStr2 = allDates[dateIdx];
-        var lg2 =
-          emp2 && dateStr2 ? logIndex[emp2.id + "|" + dateStr2] || null : null;
-        var d2 = dateStr2 ? new Date(dateStr2 + "T00:00:00") : null;
+      cells.forEach(function (tc) {
+        tc.innerHTML = "";
+        var emp2 = filtered[empIdx],
+          ds4 = allDates[dateIdx];
+        var lg2 = emp2 && ds4 ? logIdx[emp2.id + "|" + ds4] || null : null;
+        var d2 = ds4 ? new Date(ds4 + "T00:00:00") : null;
         var dow2 = d2 ? (d2.getDay() + 6) % 7 : 0;
         if (lg2) {
-          if (toTime) renderDailyCellTime(tdCell, lg2);
-          else renderDailyCellStatus(tdCell, lg2);
-        } else if (dow2 >= 5) {
+          if (toTime) renderDailyCellTime(tc, lg2);
+          else renderDailyCellStatus(tc, lg2);
+        } else {
           var dot2 = el("span", { className: "dt-cell-wkend" });
           dot2.textContent = "·";
-          tdCell.appendChild(dot2);
-        } else {
-          var d3 = el("span", { className: "dt-cell-none" });
-          d3.textContent = "—";
-          tdCell.appendChild(d3);
+          tc.appendChild(dot2);
         }
         dateIdx++;
         if (dateIdx >= allDates.length) {
@@ -569,84 +669,111 @@
     btnTime.addEventListener("click", function () {
       if (!showTime) switchMode(true);
     });
-    btnStatus.addEventListener("click", function () {
+    btnSt.addEventListener("click", function () {
       if (showTime) switchMode(false);
     });
   }
 
   function renderDailyCellTime(tdCell, lg) {
+    var cls = STATUS_CLS[lg.status] || "";
     if (lg.check_in) {
-      var timeSpan = el("span", { className: "dt-cell-time" });
-      timeSpan.textContent = lg.check_in;
-      tdCell.appendChild(timeSpan);
-      // badge +Xm menit terlambat sengaja tidak ditampilkan di tampilan harian
-    } else if (lg.status === "day_off" || lg.status === "extra_off") {
-      var badge = el("span", {
-        className: "dt-cell-badge " + (STATUS_CLS[lg.status] || ""),
-      });
-      badge.textContent = lg.status === "day_off" ? "L" : "IZ";
-      tdCell.appendChild(badge);
-    } else if (lg.status === "sick") {
-      var badgeS = el("span", { className: "dt-cell-badge s-sick" });
-      badgeS.textContent = "SK";
-      tdCell.appendChild(badgeS);
-    } else if (lg.status === "absent") {
-      var badgeA = el("span", { className: "dt-cell-badge s-absent" });
-      badgeA.textContent = "AB";
-      tdCell.appendChild(badgeA);
+      var t = el("div", { className: "dt-cell-time " + cls });
+      t.textContent = lg.check_in;
+      tdCell.appendChild(t);
+      if (lg.late_min > 0) {
+        var lb = el("div", { className: "dt-cell-late" });
+        lb.textContent = "+" + lg.late_min + "m";
+        tdCell.appendChild(lb);
+      }
     } else {
-      var dash = el("span", { className: "dt-cell-none" });
-      dash.textContent = "—";
-      tdCell.appendChild(dash);
+      var s = el("span", { className: "dt-cell-status " + cls });
+      s.textContent = STATUS_LABEL[lg.status] || lg.status;
+      tdCell.appendChild(s);
     }
   }
-
   function renderDailyCellStatus(tdCell, lg) {
-    var badge = el("span", {
-      className: "dt-cell-badge " + (STATUS_CLS[lg.status] || ""),
+    var cls = STATUS_CLS[lg.status] || "";
+    var s = el("span", { className: "dt-cell-status " + cls });
+    s.textContent = STATUS_LABEL[lg.status] || lg.status;
+    tdCell.appendChild(s);
+  }
+
+  // ─── REKAP FILTER ───────────────────────────────────────────────────────────
+  function filterRekap() {
+    var q = searchQ.toLowerCase().trim();
+    var hasFilter = !!(q || filterSt || filterShift);
+    var visibleNames = null;
+    if (hasFilter) {
+      visibleNames = {};
+      allData.forEach(function (emp) {
+        var nMatch =
+          !q ||
+          emp.name.toLowerCase().includes(q) ||
+          emp.dept.toLowerCase().includes(q);
+        if (!nMatch) return;
+        var sMatch =
+          !filterSt ||
+          emp.logs.some(function (lg) {
+            return lg.status === filterSt;
+          });
+        if (!sMatch) return;
+        var shMatch =
+          !filterShift ||
+          emp.logs.some(function (lg) {
+            return lg.shift_type === filterShift;
+          });
+        if (!shMatch) return;
+        visibleNames[emp.name.toLowerCase()] = true;
+      });
+    }
+    var rows = document.querySelectorAll(".rekap-tr[data-rekap-name]");
+    rows.forEach(function (tr) {
+      var name = (tr.dataset.rekapName || "").toLowerCase();
+      tr.style.display = !visibleNames || visibleNames[name] ? "" : "none";
     });
-    badge.textContent = STATUS_LABEL[lg.status] || lg.status;
-    tdCell.appendChild(badge);
+    var tfoot = document.querySelector(".rekap-table tfoot");
+    if (tfoot) tfoot.style.display = hasFilter ? "none" : "";
   }
 
   // ─── Pagination ─────────────────────────────────────────────────────────────
   function updatePagination() {
     if (!elPagination) return;
-    var total = filtered.length;
-    var pages = Math.ceil(total / PAGE_SIZE);
-    elPagination.hidden = pages <= 1;
-    if (elPageInfo) {
-      var start = currentPage * PAGE_SIZE + 1;
-      var end = Math.min(start + PAGE_SIZE - 1, total);
+    var pages = Math.ceil(filtered.length / PAGE_SIZE);
+    if (pages <= 1 || activeTab !== "log") {
+      elPagination.hidden = true;
+      return;
+    }
+    elPagination.hidden = false;
+    var start = currentPage * PAGE_SIZE + 1;
+    var end = Math.min((currentPage + 1) * PAGE_SIZE, filtered.length);
+    if (elPageInfo)
       elPageInfo.textContent = (
         I18N.rptPagination || "{start}–{end} dari {total} karyawan"
       )
         .replace("{start}", start)
         .replace("{end}", end)
-        .replace("{total}", total);
-    }
+        .replace("{total}", filtered.length);
     if (elPrev) elPrev.disabled = currentPage === 0;
     if (elNext) elNext.disabled = currentPage >= pages - 1;
   }
 
-  function showEmpty(show) {
-    var existing = document.getElementById("log-empty-state");
+  function showEmpty(show, root) {
+    var existing = (root || document).getElementById("log-empty-state");
     if (show) {
       if (!existing) {
         var e = el("p", {
           id: "log-empty-state",
           className: "log-empty-state",
         });
-        e.textContent =
-          I18N.rptNoMatch || "Tidak ada karyawan yang cocok dengan filter.";
-        elRoot.appendChild(e);
+        e.textContent = I18N.rptNoMatch || "Tidak ada karyawan yang cocok.";
+        (root || document.body).appendChild(e);
       }
     } else {
       if (existing) existing.parentNode.removeChild(existing);
     }
   }
 
-  // ─── Export CSV ─────────────────────────────────────────────────────────────
+  // ─── CSV Exports ─────────────────────────────────────────────────────────────
   function exportCSVLog() {
     var headers = I18N.rptCsvHeadersLog || [
       "Nama",
@@ -693,64 +820,49 @@
     });
     downloadCSV(
       rows,
-      (I18N.rptCsvFileLog || "log_absensi") +
-        "_" +
-        new Date().toISOString().slice(0, 10) +
-        ".csv",
+      (I18N.rptCsvFileLog || "log_absensi") + "_" + today() + ".csv",
     );
   }
 
   function exportCSVDaily() {
-    var dateSet = {};
-    filtered.forEach(function (emp) {
-      var logs = filterSt
-        ? emp.logs.filter(function (l) {
-            return l.status === filterSt;
-          })
-        : emp.logs;
-      logs.forEach(function (lg) {
-        dateSet[lg.date] = lg.dow;
+    var ds = {};
+    filtered.forEach(function (e) {
+      e.logs.forEach(function (lg) {
+        ds[lg.date] = lg.dow;
       });
     });
-    var allDates = Object.keys(dateSet).sort();
-    var colDate = I18N.rptColDate || "Tanggal";
-    var colDay = I18N.rptColDay || "Hari";
-    var headers = [colDate, colDay].concat(
+    var allDates = Object.keys(ds).sort();
+    var headers = [
+      I18N.rptColDate || "Tanggal",
+      I18N.rptColDay || "Hari",
+    ].concat(
       filtered.map(function (e) {
         return e.name;
       }),
     );
     var rows = [headers];
-
-    allDates.forEach(function (dateStr) {
-      var d = new Date(dateStr + "T00:00:00");
-      var dateLabel =
+    allDates.forEach(function (ds2) {
+      var d = new Date(ds2 + "T00:00:00");
+      var row = [
         zeroPad(d.getDate()) +
-        "/" +
-        zeroPad(d.getMonth() + 1) +
-        "/" +
-        d.getFullYear();
-      var row = [dateLabel, DAY_FULL[dateSet[dateStr]] || ""];
+          "/" +
+          zeroPad(d.getMonth() + 1) +
+          "/" +
+          d.getFullYear(),
+        DAY_FULL[ds[ds2]] || "",
+      ];
       filtered.forEach(function (emp) {
         var lg = null;
         for (var i = 0; i < emp.logs.length; i++) {
-          if (emp.logs[i].date === dateStr) {
+          if (emp.logs[i].date === ds2) {
             lg = emp.logs[i];
             break;
           }
         }
-        if (lg) {
-          var cell = lg.check_in ? lg.check_in : "";
-          // menit terlambat tidak disertakan di tampilan harian
-          if (!lg.check_in) cell = STATUS_LABEL[lg.status] || lg.status;
-          row.push(cell);
-        } else {
-          row.push("");
-        }
+        row.push(lg ? lg.check_in || STATUS_LABEL[lg.status] || lg.status : "");
       });
       rows.push(row);
     });
-
     rows.push([]);
     var sumRow = [I18N.rptCsvSummaryLabel || "RINGKASAN", ""];
     filtered.forEach(function (emp) {
@@ -767,14 +879,105 @@
     rows.push(sumRow);
     downloadCSV(
       rows,
-      (I18N.rptCsvFileDaily || "absensi_harian") +
-        "_" +
-        new Date().toISOString().slice(0, 10) +
-        ".csv",
+      (I18N.rptCsvFileDaily || "absensi_harian") + "_" + today() + ".csv",
     );
   }
 
-  // ─── Download CSV helper ─────────────────────────────────────────────────────
+  function exportCSVRekap() {
+    /* Reads from DOM so visible-only rows are exported (respects search filter) */
+    var headers = I18N.rptCsvHeadersRekap || [
+      "Nama",
+      "Departemen",
+      "Hadir",
+      "Terlambat",
+      "Sakit",
+      "Izin",
+      "Alpha",
+      "%",
+      "Bank",
+      "No. Rekening",
+      "Atas Nama",
+    ];
+    var csvRows = [headers];
+    var rekapRows = document.querySelectorAll(".rekap-tr[data-rekap-name]");
+    rekapRows.forEach(function (tr) {
+      if (tr.style.display === "none") return;
+      var cells = tr.querySelectorAll("td");
+      if (cells.length < 7) return;
+      var name = tr.dataset.rekapName || "";
+      var dept = tr.dataset.rekapDept || "";
+      var hadir = cells[1] ? cells[1].textContent.trim() : "";
+      var terlambat = cells[2] ? cells[2].textContent.trim() : "";
+      var sakit = cells[3] ? cells[3].textContent.trim() : "";
+      var izin = cells[4] ? cells[4].textContent.trim() : "";
+      var alpha = cells[5] ? cells[5].textContent.trim() : "";
+      var pctEl = cells[6] ? cells[6].querySelector(".rekap-pct-val") : null;
+      var pct = pctEl ? pctEl.textContent.trim() : "";
+      /* Bank info */
+      var bankCell = cells[7] || null;
+      var bankEntries = bankCell
+        ? bankCell.querySelectorAll(".bank-entry")
+        : [];
+      if (bankEntries.length > 0) {
+        bankEntries.forEach(function (be, i) {
+          var bankName =
+            (be.querySelector(".bank-name") || {}).textContent || "";
+          var bankNum =
+            (be.querySelector(".bank-number") || {}).textContent || "";
+          var bankHolder =
+            (be.querySelector(".bank-holder") || {}).textContent || "";
+          if (i === 0) {
+            csvRows.push([
+              name,
+              dept,
+              hadir,
+              terlambat,
+              sakit,
+              izin,
+              alpha,
+              pct,
+              bankName,
+              bankNum,
+              bankHolder,
+            ]);
+          } else {
+            csvRows.push([
+              name,
+              dept,
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              bankName,
+              bankNum,
+              bankHolder,
+            ]);
+          }
+        });
+      } else {
+        csvRows.push([
+          name,
+          dept,
+          hadir,
+          terlambat,
+          sakit,
+          izin,
+          alpha,
+          pct,
+          "",
+          "",
+          "",
+        ]);
+      }
+    });
+    downloadCSV(
+      csvRows,
+      (I18N.rptCsvFileRekap || "rekap_kehadiran") + "_" + today() + ".csv",
+    );
+  }
+
   function downloadCSV(rows, filename) {
     var csv = rows
       .map(function (r) {
@@ -796,43 +999,150 @@
     URL.revokeObjectURL(url);
   }
 
-  // ─── Quick-range pills ──────────────────────────────────────────────────────
-  function toISO(dt) {
-    // JANGAN gunakan toISOString() — itu UTC dan bisa mundur 1 hari di WIB (UTC+7)
-    var y = dt.getFullYear();
-    var m = String(dt.getMonth() + 1).padStart(2, "0");
-    var d = String(dt.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + d;
+  function today() {
+    return new Date().toISOString().slice(0, 10);
   }
 
+  // ─── Toast notification ─────────────────────────────────────────────────────
+  function showToast(message, type) {
+    var toast = document.createElement("div");
+    toast.className = "rp-toast rp-toast-" + (type || "success");
+    toast.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+      (type === "error"
+        ? '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>'
+        : '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>') +
+      "</svg><span>" +
+      message +
+      "</span>";
+    document.body.appendChild(toast);
+    // Animate in
+    requestAnimationFrame(function () {
+      toast.classList.add("rp-toast-show");
+    });
+    setTimeout(function () {
+      toast.classList.remove("rp-toast-show");
+      setTimeout(function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 300);
+    }, 2800);
+  }
+
+  // ─── Export dropdown ─────────────────────────────────────────────────────────
+  if (btnExportTrigger) {
+    btnExportTrigger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var isOpen = !elExportMenu.hidden;
+      elExportMenu.hidden = isOpen;
+      btnExportTrigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
+    });
+  }
+  document.addEventListener("click", function () {
+    if (elExportMenu && !elExportMenu.hidden) {
+      elExportMenu.hidden = true;
+      if (btnExportTrigger)
+        btnExportTrigger.setAttribute("aria-expanded", "false");
+    }
+  });
+  if (btnExportLog)
+    btnExportLog.addEventListener("click", function () {
+      elExportMenu.hidden = true;
+      btnExportTrigger &&
+        btnExportTrigger.setAttribute("aria-expanded", "false");
+      exportCSVLog();
+      showToast("Log absensi berhasil diunduh", "success");
+    });
+  if (btnExportDaily)
+    btnExportDaily.addEventListener("click", function () {
+      elExportMenu.hidden = true;
+      btnExportTrigger &&
+        btnExportTrigger.setAttribute("aria-expanded", "false");
+      exportCSVDaily();
+      showToast("Format harian berhasil diunduh", "success");
+    });
+  if (btnExportRekap)
+    btnExportRekap.addEventListener("click", function () {
+      elExportMenu.hidden = true;
+      btnExportTrigger &&
+        btnExportTrigger.setAttribute("aria-expanded", "false");
+      exportCSVRekap();
+      showToast("Rekap + bank berhasil diunduh", "success");
+    });
+
+  // ─── Pagination buttons ──────────────────────────────────────────────────────
+  if (elPrev)
+    elPrev.addEventListener("click", function () {
+      if (currentPage > 0) {
+        currentPage--;
+        renderLogView();
+        scrollToSection();
+      }
+    });
+  if (elNext)
+    elNext.addEventListener("click", function () {
+      var pages = Math.ceil(filtered.length / PAGE_SIZE);
+      if (currentPage < pages - 1) {
+        currentPage++;
+        renderLogView();
+        scrollToSection();
+      }
+    });
+  function scrollToSection() {
+    var sec = document.getElementById("section-unified");
+    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ─── Search & filter events ──────────────────────────────────────────────────
+  if (elSearch) {
+    var st;
+    elSearch.addEventListener("input", function () {
+      clearTimeout(st);
+      var val = elSearch.value;
+      st = setTimeout(function () {
+        searchQ = val;
+        applyFilters();
+      }, 200);
+    });
+  }
+  if (elFilterSt)
+    elFilterSt.addEventListener("change", function () {
+      filterSt = elFilterSt.value;
+      applyFilters();
+    });
+  if (elFilterShift)
+    elFilterShift.addEventListener("change", function () {
+      filterShift = elFilterShift.value;
+      applyFilters();
+    });
+
+  // ─── Quick-range pills ──────────────────────────────────────────────────────
+  function toISO(dt) {
+    var y = dt.getFullYear(),
+      m = String(dt.getMonth() + 1).padStart(2, "0"),
+      d = String(dt.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
   function calcRange(range) {
-    // Gunakan tanggal lokal Indonesia (hindari timezone offset)
-    var now = new Date();
-    var y = now.getFullYear(),
+    var now = new Date(),
+      y = now.getFullYear(),
       mo = now.getMonth(),
       d = now.getDate();
-    // Hari dalam minggu: Senin=0 ... Minggu=6
-    var dow = (now.getDay() + 6) % 7; // JS getDay: 0=Sun → kita jadikan Senin=0
-
+    var dow = (now.getDay() + 6) % 7;
     var from, to;
     switch (range) {
       case "thisweek":
-        // Senin minggu ini sampai Minggu minggu ini
         from = new Date(y, mo, d - dow);
         to = new Date(y, mo, d - dow + 6);
         break;
       case "lastweek":
-        // Senin minggu lalu sampai Minggu minggu lalu
         from = new Date(y, mo, d - dow - 7);
         to = new Date(y, mo, d - dow - 1);
         break;
       case "thismonth":
-        // 1 bulan ini sampai hari terakhir bulan ini
         from = new Date(y, mo, 1);
         to = new Date(y, mo + 1, 0);
         break;
       case "lastmonth":
-        // 1 bulan lalu sampai hari terakhir bulan lalu
         from = new Date(y, mo - 1, 1);
         to = new Date(y, mo, 0);
         break;
@@ -841,6 +1151,34 @@
     }
     return { from: from, to: to };
   }
+  document.querySelectorAll(".rp-qpill, .qr-pill").forEach(function (pill) {
+    pill.addEventListener("click", function () {
+      var r = calcRange(this.dataset.range);
+      if (!r || !dateFrom || !dateTo) return;
+      document.querySelectorAll(".rp-qpill, .qr-pill").forEach(function (p) {
+        p.classList.remove("active");
+      });
+      this.classList.add("active");
+      dateFrom.value = toISO(r.from);
+      dateTo.value = toISO(r.to);
+      dateTo.min = dateFrom.value;
+      var mi = document.querySelector('input[name="month"]');
+      if (mi) {
+        mi.value =
+          r.from.getFullYear() +
+          "-" +
+          String(r.from.getMonth() + 1).padStart(2, "0");
+      }
+      var form = dateFrom.closest("form");
+      if (form) form.submit();
+    });
+  });
+  if (dateFrom)
+    dateFrom.addEventListener("change", function () {
+      if (dateTo && dateTo.value && dateTo.value < dateFrom.value)
+        dateTo.value = dateFrom.value;
+      if (dateTo) dateTo.min = dateFrom.value;
+    });
 
   // ─── DOM helpers ────────────────────────────────────────────────────────────
   function el(tag, attrs) {
@@ -863,209 +1201,83 @@
     return n < 10 ? "0" + n : String(n);
   }
 
-  // ─── Event listeners ────────────────────────────────────────────────────────
-  if (elSearch) {
-    var searchTimer;
-    elSearch.addEventListener("input", function () {
-      clearTimeout(searchTimer);
-      var val = elSearch.value;
-      searchTimer = setTimeout(function () {
-        searchQ = val;
-        applyFilters();
-      }, 200);
-    });
-  }
-  if (elFilterSt) {
-    elFilterSt.addEventListener("change", function () {
-      filterSt = elFilterSt.value;
-      applyFilters();
-    });
-  }
-  if (elFilterShift) {
-    elFilterShift.addEventListener("change", function () {
-      filterShift = elFilterShift.value;
-      applyFilters();
-    });
-  }
-  if (elPrev) {
-    elPrev.addEventListener("click", function () {
-      if (currentPage > 0) {
-        currentPage--;
-        renderPage();
-        scrollToLog();
-      }
-    });
-  }
-  if (elNext) {
-    elNext.addEventListener("click", function () {
-      var pages = Math.ceil(filtered.length / PAGE_SIZE);
-      if (currentPage < pages - 1) {
-        currentPage++;
-        renderPage();
-        scrollToLog();
-      }
-    });
-  }
+  // ─── Heatmap JS Tooltip (fixed-position — tidak ter-clip overflow) ──────────
+  (function () {
+    var tip = document.createElement("div");
+    tip.id = "hm-js-tip";
+    tip.style.cssText = [
+      "position:fixed",
+      "z-index:9999",
+      "pointer-events:none",
+      "background:#1b2d3e",
+      "color:#fff",
+      "font-size:0.63rem",
+      "font-family:'IBM Plex Sans',sans-serif",
+      "line-height:1.7",
+      "padding:8px 12px",
+      "border-radius:6px",
+      "box-shadow:0 4px 16px rgba(0,0,0,0.25)",
+      "white-space:pre",
+      "min-width:120px",
+      "display:none",
+      "letter-spacing:0.01em",
+    ].join(";");
+    document.body.appendChild(tip);
 
-  if (btnViewLog) {
-    btnViewLog.addEventListener("click", function () {
-      if (viewMode === "log") return;
-      viewMode = "log";
-      btnViewLog.classList.add("vt-active");
-      btnViewDaily.classList.remove("vt-active");
-      btnViewLog.setAttribute("aria-pressed", "true");
-      btnViewDaily.setAttribute("aria-pressed", "false");
-      if (elSubtitle)
-        elSubtitle.textContent =
-          I18N.rptLogSubtitle ||
-          "Rincian harian: jam masuk, keluar, durasi, sumber data";
-      currentPage = 0;
-      renderPage();
-      updateCount();
-    });
-  }
-  if (btnViewDaily) {
-    btnViewDaily.addEventListener("click", function () {
-      if (viewMode === "daily") return;
-      viewMode = "daily";
-      btnViewDaily.classList.add("vt-active");
-      btnViewLog.classList.remove("vt-active");
-      btnViewDaily.setAttribute("aria-pressed", "true");
-      btnViewLog.setAttribute("aria-pressed", "false");
-      if (elSubtitle)
-        elSubtitle.textContent =
-          I18N.rptDailySubtitle ||
-          "Tampilan pivot: setiap kolom satu karyawan, setiap baris satu hari";
-      currentPage = 0;
-      renderPage();
-      updateCount();
-    });
-  }
+    var GAP = 12; // jarak antara tip dan sel
 
-  if (btnExportTrigger) {
-    btnExportTrigger.addEventListener("click", function (e) {
-      e.stopPropagation();
-      var isOpen = !elExportMenu.hidden;
-      elExportMenu.hidden = isOpen;
-      btnExportTrigger.setAttribute("aria-expanded", isOpen ? "false" : "true");
-    });
-  }
-  document.addEventListener("click", function () {
-    if (elExportMenu && !elExportMenu.hidden) {
-      elExportMenu.hidden = true;
-      if (btnExportTrigger)
-        btnExportTrigger.setAttribute("aria-expanded", "false");
+    function showTip(e) {
+      var cell = e.currentTarget;
+      var text = cell.getAttribute("data-tip");
+      if (!text) return;
+      tip.textContent = text;
+      tip.style.display = "block";
+      positionTip(e);
     }
-  });
-  if (btnExportLog) {
-    btnExportLog.addEventListener("click", function () {
-      elExportMenu.hidden = true;
-      exportCSVLog();
-    });
-  }
-  if (btnExportDaily) {
-    btnExportDaily.addEventListener("click", function () {
-      elExportMenu.hidden = true;
-      exportCSVDaily();
-    });
-  }
+    function moveTip(e) {
+      positionTip(e);
+    }
+    function hideTip() {
+      tip.style.display = "none";
+    }
+    function positionTip(e) {
+      var tw = tip.offsetWidth;
+      var th = tip.offsetHeight;
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      // Coba tampilkan di atas kursor
+      var x = e.clientX - tw / 2;
+      var y = e.clientY - th - GAP;
+      // Jika keluar atas → tampilkan di bawah
+      if (y < 4) y = e.clientY + GAP;
+      // Clamp horizontal
+      if (x < 4) x = 4;
+      if (x + tw > vw - 4) x = vw - tw - 4;
+      // Clamp vertical bawah
+      if (y + th > vh - 4) y = vh - th - 4;
+      tip.style.left = x + "px";
+      tip.style.top = y + "px";
+    }
 
-  function scrollToLog() {
-    var sec = document.getElementById("section-log");
-    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  document.querySelectorAll(".qr-pill").forEach(function (pill) {
-    pill.addEventListener("click", function () {
-      var r = calcRange(this.dataset.range);
-      if (!r || !dateFrom || !dateTo) return;
-      document.querySelectorAll(".qr-pill").forEach(function (p) {
-        p.classList.remove("active");
+    function bindTooltips() {
+      document.querySelectorAll(".hm-cell[data-tip]").forEach(function (cell) {
+        cell.addEventListener("mouseenter", showTip);
+        cell.addEventListener("mousemove", moveTip);
+        cell.addEventListener("mouseleave", hideTip);
       });
-      this.classList.add("active");
-      dateFrom.value = toISO(r.from);
-      dateTo.value = toISO(r.to);
-      dateTo.min = dateFrom.value;
-      // Update hidden month input agar konsisten dengan range yang dipilih
-      var monthInput = document.querySelector('input[name="month"]');
-      if (monthInput) {
-        var y = r.from.getFullYear();
-        var m = String(r.from.getMonth() + 1).padStart(2, "0");
-        monthInput.value = y + "-" + m;
-      }
-      // Auto-submit form agar halaman reload dengan range baru
-      var form = dateFrom.closest("form");
-      if (form) form.submit();
-    });
-  });
-  if (dateFrom) {
-    dateFrom.addEventListener("change", function () {
-      if (dateTo && dateTo.value && dateTo.value < dateFrom.value)
-        dateTo.value = dateFrom.value;
-      if (dateTo) dateTo.min = dateFrom.value;
-    });
-  }
+    }
 
+    // Bind setelah DOM siap; re-bind jika heatmap di-filter/re-render
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bindTooltips);
+    } else {
+      bindTooltips();
+    }
+    // Expose untuk re-bind setelah filter
+    window._hmBindTooltips = bindTooltips;
+  })();
+
+  // ─── Boot ───────────────────────────────────────────────────────────────────
   if (window.requestIdleCallback) requestIdleCallback(loadData);
   else setTimeout(loadData, 0);
-
-  // ─── Rekap Kehadiran: search + CSV export ───────────────────────────────────
-  (function initRekap() {
-    var elRekapSearch = document.getElementById("rekap-search");
-    var elRekapExport = document.getElementById("btn-rekap-export-csv");
-    var rekapRows = document.querySelectorAll(".rekap-tr[data-rekap-name]");
-
-    function filterRekap() {
-      var q = elRekapSearch ? elRekapSearch.value.toLowerCase().trim() : "";
-      rekapRows.forEach(function (tr) {
-        var name = (tr.dataset.rekapName || "").toLowerCase();
-        var dept = (tr.dataset.rekapDept || "").toLowerCase();
-        var match = !q || name.includes(q) || dept.includes(q);
-        tr.style.display = match ? "" : "none";
-      });
-      var tfoot = document.querySelector(".rekap-table tfoot");
-      if (tfoot) tfoot.style.display = q ? "none" : "";
-    }
-
-    if (elRekapSearch) {
-      elRekapSearch.addEventListener("input", filterRekap);
-    }
-
-    if (elRekapExport) {
-      elRekapExport.addEventListener("click", function () {
-        var headers = [
-          "Nama",
-          "Departemen",
-          "Hadir",
-          "Terlambat",
-          "Sakit",
-          "Izin",
-          "Alpha",
-          "%",
-        ];
-        var csvRows = [headers];
-        rekapRows.forEach(function (tr) {
-          if (tr.style.display === "none") return;
-          var cells = tr.querySelectorAll("td");
-          if (cells.length < 7) return;
-          var name = tr.dataset.rekapName || "";
-          var dept = tr.dataset.rekapDept || "";
-          var hadir = cells[1] ? cells[1].textContent.trim() : "";
-          var terlambat = cells[2] ? cells[2].textContent.trim() : "";
-          var sakit = cells[3] ? cells[3].textContent.trim() : "";
-          var izin = cells[4] ? cells[4].textContent.trim() : "";
-          var alpha = cells[5] ? cells[5].textContent.trim() : "";
-          var pctEl = cells[6]
-            ? cells[6].querySelector(".rekap-pct-val")
-            : null;
-          var pct = pctEl ? pctEl.textContent.trim() : "";
-          csvRows.push([name, dept, hadir, terlambat, sakit, izin, alpha, pct]);
-        });
-        downloadCSV(
-          csvRows,
-          "rekap_kehadiran_" + new Date().toISOString().slice(0, 10) + ".csv",
-        );
-      });
-    }
-  })();
 })();

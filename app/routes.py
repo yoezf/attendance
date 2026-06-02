@@ -28,6 +28,7 @@ import csv
 import io
 import json
 import math
+import re
 from datetime import date, datetime, time as dtime, timedelta
 from itertools import groupby
 from functools import wraps
@@ -70,6 +71,7 @@ from .models import (
     Office,
     UserOffice,
     Shift,
+    Department,
     WorkSchedule,
     CompanyDayOff,
     AttendanceLog,
@@ -171,7 +173,9 @@ def get_user_shift(user: User, at: datetime | None = None) -> Shift | None:
     Urutan resolusi:
       1. Ambil WorkSchedule aktif user (effective_from ≤ today ≤ effective_until)
       2. Jika schedule punya shift_id → return Shift tersebut
-      3. Fallback: cari shift 'management' di kantor utama user
+      3. Fallback ke management HANYA jika user tidak punya riwayat schedule
+         sama sekali — mencegah karyawan produksi/inventaris yang schedulenya
+         expired jatuh ke shift "Kantor".
 
     Returns None jika kantor tidak punya shift yang dikonfigurasi.
     """
@@ -191,7 +195,15 @@ def get_user_shift(user: User, at: datetime | None = None) -> Shift | None:
         if shift:
             return shift
 
-    # Fallback: management shift di kantor utama
+    # Fallback ke management HANYA untuk karyawan yang belum pernah
+    # punya schedule sama sekali (karyawan baru tanpa assignment).
+    # Jika karyawan punya riwayat schedule tapi semua expired → return None,
+    # sehingga mereka tidak salah masuk shift "Kantor".
+    has_any_schedule = WorkSchedule.query.filter_by(user_id=user.id).first()
+    if has_any_schedule:
+        return None   # punya riwayat tapi expired — jangan fallback ke Kantor
+
+    # Karyawan baru tanpa riwayat schedule sama sekali → fallback management
     uo = UserOffice.query.filter_by(user_id=user.id, is_primary=True).first()
     if not uo:
         return None
@@ -512,6 +524,7 @@ def _last_n_months(n: int) -> list[dict]:
         })
     return months
 
+DEFAULT_WORK_DAYS = {1, 2, 3, 4, 5, 6}
 
 def _count_working_days(user: User, date_from: date, date_to: date,
                          company_dayoff_dates: set) -> int:
@@ -538,8 +551,8 @@ def _count_working_days(user: User, date_from: date, date_to: date,
         ),
     ).order_by(WorkSchedule.effective_from.desc()).first()
 
-    work_days_set = set(schedule.work_days) if (schedule and schedule.work_days) else {1, 2, 3, 4, 5}
-
+    work_days_set = set(schedule.work_days) if (schedule and schedule.work_days is not None) else {1, 2, 3, 4, 5, 6}
+    
     count  = 0
     cursor = effective_from
     while cursor <= date_to:
@@ -1567,13 +1580,22 @@ def shift_swap():
  
     # Shift karyawan saat ini (untuk info panel atas)
     my_shift = get_user_shift(current_user)
- 
+
+    _my_dept = current_user.department_obj
+    my_dept_name = _my_dept.name if _my_dept else None
+    my_dept_is_rotation = bool(
+        _my_dept and _my_dept.rotation_enabled
+        and _my_dept.rotation_shift_a and _my_dept.rotation_shift_b
+    )
+
     return render_template(
         "employee/shift_swap.html",
         sent=sent,
         received=received,
         my_shift=my_shift,
         today=today_wib(),
+        my_dept_name=my_dept_name,
+        my_dept_is_rotation=my_dept_is_rotation,
     )
  
  
@@ -1639,6 +1661,72 @@ def shift_swap_request():
         flash("Karyawan target tidak ditemukan.", "error")
         return redirect(url_for("employee.shift_swap"))
 
+    # ── Validasi shift swap compatibility ────────────────────────────────────
+    _my_dept  = current_user.department_obj
+    _tgt_dept = target_user.department_obj
+
+    def _is_rotation_dept(dept):
+        return bool(
+            dept and dept.rotation_enabled
+            and dept.rotation_shift_a and dept.rotation_shift_b
+        )
+
+    _my_is_rot  = _is_rotation_dept(_my_dept)
+    _tgt_is_rot = _is_rotation_dept(_tgt_dept)
+
+    # 1. Requester harus dari departemen rotasi (punya shift)
+    if not _my_is_rot:
+        _dept_name = _my_dept.name if _my_dept else "Anda"
+        flash(
+            f"Departemen {_dept_name} tidak memiliki jadwal rotasi shift, "
+            "sehingga tidak dapat mengajukan tukar shift.",
+            "error"
+        )
+        return redirect(url_for("employee.shift_swap"))
+
+    # 2. Target harus dari departemen rotasi yang sama
+    if not _tgt_is_rot:
+        _tgt_name = _tgt_dept.name if _tgt_dept else target_user.full_name
+        flash(
+            f"{target_user.full_name} (departemen {_tgt_name}) tidak memiliki "
+            "jadwal rotasi shift dan tidak dapat diajak tukar shift.",
+            "error"
+        )
+        return redirect(url_for("employee.shift_swap"))
+
+    if _tgt_dept.id != _my_dept.id:
+        flash(
+            f"Tukar shift hanya boleh antar sesama departemen. "
+            f"Kamu ({_my_dept.name}) tidak bisa tukar shift dengan "
+            f"{target_user.full_name} ({_tgt_dept.name}).",
+            "error"
+        )
+        return redirect(url_for("employee.shift_swap"))
+
+    # 3. Resolve shift di tanggal swap — cek setelah validasi dept
+    swap_dt   = datetime.combine(swap_date, dtime(0, 0), tzinfo=WIB)
+    req_shift = get_user_shift(current_user, at=swap_dt)
+    tgt_shift = get_user_shift(target_user,  at=swap_dt)
+
+    if not req_shift:
+        flash("Shift kamu tidak ditemukan untuk tanggal tersebut.", "error")
+        return redirect(url_for("employee.shift_swap"))
+    if not tgt_shift:
+        flash(
+            f"Shift {target_user.full_name} tidak ditemukan untuk tanggal tersebut.",
+            "error"
+        )
+        return redirect(url_for("employee.shift_swap"))
+
+    # 4. Shift harus berbeda (tidak ada gunanya tukar shift yang sama)
+    if req_shift.id == tgt_shift.id or req_shift.shift_type == tgt_shift.shift_type:
+        flash(
+            f"Kamu dan {target_user.full_name} sudah berada di shift yang sama "
+            f"({req_shift.name}) pada tanggal tersebut. Tukar shift tidak diperlukan.",
+            "warning"
+        )
+        return redirect(url_for("employee.shift_swap"))
+
     # ── Cek pengajuan pending yang sudah ada ──────────────────────────────────
     existing = ShiftSwapRequest.query.filter_by(
         requester_id=current_user.id,
@@ -1649,11 +1737,6 @@ def shift_swap_request():
     if existing:
         flash("Sudah ada pengajuan pending untuk tanggal dan karyawan yang sama.", "warning")
         return redirect(url_for("employee.shift_swap"))
-
-    # ── Resolve shift masing-masing di swap_date (tanggal sama) ──────────────
-    swap_dt   = datetime.combine(swap_date, dtime(0, 0), tzinfo=WIB)
-    req_shift = get_user_shift(current_user, at=swap_dt)
-    tgt_shift = get_user_shift(target_user,  at=swap_dt)
 
     # ── Buat pengajuan ────────────────────────────────────────────────────────
     swap_req = ShiftSwapRequest(
@@ -1732,6 +1815,15 @@ def shift_swap_candidates():
         if not uo:
             return jsonify([])
 
+        # Jika bukan rotation dept, tidak bisa swap dengan siapapun
+        _my_dept = current_user.department_obj
+        _is_rot  = bool(
+            _my_dept and _my_dept.rotation_enabled
+            and _my_dept.rotation_shift_a and _my_dept.rotation_shift_b
+        )
+        if not _is_rot:
+            return jsonify([])
+
         query = (
             User.query
             .join(UserOffice, UserOffice.user_id == User.id)
@@ -1742,6 +1834,7 @@ def shift_swap_candidates():
                 User.is_active == True,
                 User.deleted_at == None,
             )
+            .filter(User.department_id == _my_dept.id)
         )
         if q:
             query = query.filter(
@@ -1754,16 +1847,45 @@ def shift_swap_candidates():
         employees = query.order_by(User.full_name).limit(30).all()
 
         target_dt = datetime.combine(target_date, dtime(0, 0), tzinfo=WIB)
+        my_shift  = get_user_shift(current_user, at=target_dt)
+
         result = []
         for emp in employees:
             shift = get_user_shift(emp, at=target_dt)
+
+            # ── Cek kompatibilitas ───────────────────────────────────────────
+            is_compatible = True
+            reject_reason = ""
+
+            emp_dept = emp.department_obj
+            _emp_is_rot = _is_rot and emp_dept and emp_dept.id == _my_dept.id and bool(
+                emp_dept.rotation_enabled
+                and emp_dept.rotation_shift_a and emp_dept.rotation_shift_b
+            )
+
+            if not shift:
+                is_compatible = False
+                reject_reason = "Belum memiliki shift aktif"
+            elif not _is_rot:
+                is_compatible = False
+                reject_reason = "Departemenmu tidak memiliki jadwal rotasi shift"
+            elif not emp_dept or not (emp_dept.rotation_enabled
+                    and emp_dept.rotation_shift_a and emp_dept.rotation_shift_b):
+                is_compatible = False
+                reject_reason = f"Departemen {emp.department or emp.full_name} tidak memiliki rotasi shift"
+            elif my_shift and shift.shift_type == my_shift.shift_type:
+                is_compatible = False
+                reject_reason = f"Shift sama ({shift.name}) — tidak perlu ditukar"
+
             result.append({
-                "id":         emp.id,
-                "full_name":  emp.full_name,
-                "department": emp.department or "",
-                "shift_name": shift.name             if shift else "Belum di-assign",
-                "shift_type": shift.shift_type       if shift else "",
-                "shift_time": shift.time_range_label if shift else "",
+                "id":            emp.id,
+                "full_name":     emp.full_name,
+                "department":    emp.department or "",
+                "shift_name":    shift.name             if shift else "Belum di-assign",
+                "shift_type":    shift.shift_type       if shift else "",
+                "shift_time":    shift.time_range_label if shift else "",
+                "is_compatible": is_compatible,
+                "reject_reason": reject_reason,
             })
 
         return jsonify(result)
@@ -2087,6 +2209,392 @@ def bank_account_delete(account_id):
 
 
 # =============================================================================
+#  Employee: Profil Karyawan
+#  GET  /employee/profile        → halaman profil (employee only)
+#  POST /employee/profile/update → update field via AJAX modal
+# =============================================================================
+
+@employee_bp.route("/profile")
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def profile():
+    """
+    Halaman profil karyawan.
+    Template: employee/profile.html
+    Context:
+      shift             → Shift aktif user saat ini (atau None)
+      bank              → BankAccount primary user (atau None)
+      schedule          → WorkSchedule aktif user (atau None)
+      open_checkin_time → time — waktu buka check-in dihitung dari
+                          shift.work_start - checkin_open_before_minutes
+                          (atau None jika shift tidak ada / work_start None)
+ 
+    FASE 1 FIX: open_checkin_time dihitung di sini karena model Shift tidak
+    memiliki atribut open_checkin; nilai ini dipakai di profile.html sebagai
+    pengganti shift.open_checkin yang tidak ada.
+    """
+    today = today_wib()
+ 
+    # ── Shift aktif ─────────────────────────────────────────────────────────
+    shift = get_user_shift(current_user)
+ 
+    # ── FASE 1 FIX: Hitung waktu buka check-in ──────────────────────────────
+    # Model Shift tidak punya atribut open_checkin — hitung dari work_start.
+    # Logika sama dengan is_too_early_for_user() & _build_checkin_status().
+    open_checkin_time = None
+    if shift and getattr(shift, "work_start", None):
+        try:
+            open_before = getattr(shift, "checkin_open_before_minutes", 120) or 120
+            open_dt     = datetime.combine(today, shift.work_start) - timedelta(minutes=open_before)
+            open_checkin_time = open_dt.time()
+        except Exception:
+            open_checkin_time = None
+ 
+    # ── Rekening bank utama ──────────────────────────────────────────────────
+    bank = (
+        BankAccount.query
+        .filter_by(user_id=current_user.id, is_primary=True, deleted_at=None)
+        .first()
+    )
+    if not bank:
+        bank = (
+            BankAccount.query
+            .filter_by(user_id=current_user.id, deleted_at=None)
+            .first()
+        )
+ 
+    # ── Jadwal kerja aktif ───────────────────────────────────────────────────
+    schedule = (
+        WorkSchedule.query
+        .filter(
+            WorkSchedule.user_id        == current_user.id,
+            WorkSchedule.effective_from <= today,
+            db.or_(
+                WorkSchedule.effective_until.is_(None),
+                WorkSchedule.effective_until >= today,
+            ),
+        )
+        .order_by(WorkSchedule.effective_from.desc())
+        .first()
+    )
+ 
+    return render_template(
+        "employee/profile.html",
+        shift             = shift,
+        bank              = bank,
+        schedule          = schedule,
+        open_checkin_time = open_checkin_time,   # ← FASE 1 FIX: ditambahkan
+    )
+
+
+@employee_bp.route("/profile/update", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def profile_update():
+    """
+    Update satu field profil via AJAX (JSON request dari profile.js).
+    Body: { "field": "<nama_field>", "value": "<nilai_baru>" }
+    Response: { "ok": true } atau { "ok": false, "error": "<pesan>" }
+
+    Field yang diizinkan:
+      fullname       → User.full_name
+      phone          → User.phone
+      account_number → BankAccount.account_number  (upsert)
+      bank_name      → BankAccount.bank_name
+      bank_branch    → BankAccount.bank_branch
+    """
+    data  = request.get_json(silent=True) or {}
+    field = data.get("field", "").strip()
+    value = (data.get("value") or "").strip()
+
+    ALLOWED_FIELDS = {"fullname", "phone", "account_number", "bank_name", "bank_branch"}
+    if field not in ALLOWED_FIELDS:
+        return jsonify({"ok": False, "error": "Field tidak valid."}), 400
+
+    try:
+        # ── User fields ──────────────────────────────────────────────────────
+        if field == "fullname":
+            v = value[:150].strip()
+            if len(v) < 2:
+                return jsonify({"ok": False, "error": "Nama terlalu pendek (min 2 karakter)."}), 400
+            current_user.full_name = v
+            db.session.commit()
+
+        elif field == "phone":
+            current_user.phone = value[:20] if value else None
+            db.session.commit()
+
+        # ── Bank fields ──────────────────────────────────────────────────────
+        else:
+            bank = (
+                BankAccount.query
+                .filter_by(user_id=current_user.id, is_primary=True, deleted_at=None)
+                .first()
+            )
+            if not bank:
+                bank = (
+                    BankAccount.query
+                    .filter_by(user_id=current_user.id, deleted_at=None)
+                    .first()
+                )
+
+            if not bank:
+                # Hanya izinkan membuat rekening baru jika nomor rekening diberikan
+                if field != "account_number":
+                    return jsonify({
+                        "ok": False,
+                        "error": "Isi nomor rekening terlebih dahulu.",
+                    }), 400
+                if not value:
+                    return jsonify({"ok": False, "error": "Nomor rekening tidak boleh kosong."}), 400
+                # Buat rekening baru sebagai primary
+                bank = BankAccount(
+                    user_id        = current_user.id,
+                    account_type   = "bank",
+                    account_number = value[:50],
+                    account_name   = current_user.full_name,
+                    is_primary     = True,
+                )
+                db.session.add(bank)
+            else:
+                # Update field rekening yang ada
+                if field == "account_number":
+                    if not value:
+                        return jsonify({"ok": False, "error": "Nomor rekening tidak boleh kosong."}), 400
+                    bank.account_number = value[:50]
+                    # Reset verifikasi jika nomor berubah
+                    if bank.is_verified:
+                        bank.is_verified  = False
+                        bank.verified_by  = None
+                        bank.verified_at  = None
+                elif field == "bank_name":
+                    bank.bank_name = value[:100] if value else None
+                elif field == "bank_branch":
+                    bank.bank_branch = value[:100] if value else None
+
+            db.session.commit()
+
+        return jsonify({"ok": True})
+
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error(f"[profile_update] ERROR user={current_user.id} field={field}: {exc}", exc_info=True)
+        return jsonify({"ok": False, "error": "Gagal menyimpan. Coba lagi."}), 500
+
+
+# =============================================================================
+#  POST /employee/profile/change-password  → ganti kata sandi dengan verifikasi
+# =============================================================================
+
+@employee_bp.route("/profile/change-password", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def profile_change_password():
+    """
+    Ganti kata sandi karyawan via AJAX (JSON request dari profile.js).
+    Body: { "current_password": "...", "new_password": "...", "confirm_password": "..." }
+    Response: { "ok": true } atau { "ok": false, "error": "<pesan>" }
+
+    Validasi:
+      - current_password  → harus cocok dengan hash di database
+      - new_password      → minimal 8 karakter
+      - confirm_password  → harus sama dengan new_password
+    """
+    data             = request.get_json(silent=True) or {}
+    current_password = (data.get("current_password") or "").strip()
+    new_password     = (data.get("new_password") or "").strip()
+    confirm_password = (data.get("confirm_password") or "").strip()
+
+    # ── Validasi input ────────────────────────────────────────────────────────
+    if not current_password:
+        return jsonify({"ok": False, "field": "current_password",
+                        "error": "Kata sandi saat ini tidak boleh kosong."}), 400
+
+    if not new_password:
+        return jsonify({"ok": False, "field": "new_password",
+                        "error": "Kata sandi baru tidak boleh kosong."}), 400
+
+    if len(new_password) < 8:
+        return jsonify({"ok": False, "field": "new_password",
+                        "error": "Kata sandi baru minimal 8 karakter."}), 400
+
+    if new_password != confirm_password:
+        return jsonify({"ok": False, "field": "confirm_password",
+                        "error": "Konfirmasi kata sandi tidak cocok."}), 400
+
+    # ── Verifikasi kata sandi lama ────────────────────────────────────────────
+    if not check_password_hash(current_user.password_hash, current_password):
+        return jsonify({"ok": False, "field": "current_password",
+                        "error": "Kata sandi saat ini tidak sesuai."}), 400
+
+    # ── Cegah penggunaan kata sandi yang sama ─────────────────────────────────
+    if check_password_hash(current_user.password_hash, new_password):
+        return jsonify({"ok": False, "field": "new_password",
+                        "error": "Kata sandi baru tidak boleh sama dengan kata sandi lama."}), 400
+
+    try:
+        current_user.password_hash       = generate_password_hash(new_password)
+        current_user.password_changed_at = now_wib()
+        db.session.commit()
+
+        write_audit(
+            "change_password",
+            table     = "users",
+            record_id = current_user.id,
+            old_data  = {"password_changed_at": str(current_user.password_changed_at)},
+            new_data  = {"password_changed_at": str(now_wib())},
+        )
+
+        current_app.logger.info(
+            f"[profile_change_password] user={current_user.id} berhasil ganti kata sandi."
+        )
+        return jsonify({"ok": True})
+
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error(
+            f"[profile_change_password] ERROR user={current_user.id}: {exc}", exc_info=True
+        )
+        return jsonify({"ok": False, "error": "Gagal menyimpan. Coba lagi."}), 500
+
+
+# =============================================================================
+#  POST /employee/profile/update-bank  → update rekening bank (terintegrasi)
+#  FASE 3 — endpoint baru; menerima account_number + bank_name + bank_branch
+#            sekaligus dengan validasi terpadu di backend.
+#  Endpoint lama /profile/update TIDAK diubah — ini hanya TAMBAHAN.
+# =============================================================================
+
+# ── Konstanta validasi bank (module-level) ────────────────────────────────────
+_EWALLET_NAMES   = {"gopay", "ovo", "dana", "shopeepay", "linkaja"}
+_EWALLET_RE      = re.compile(r"^(\+62|08)[0-9]{8,11}$")
+_BANK_DIGITS_MAP: "dict[str, int]" = {
+    "bca": 10, "bni": 10, "bri": 15, "mandiri": 13, "bsi": 10,
+    "cimb niaga": 13, "danamon": 10, "permata": 10, "btn": 13,
+    "maybank": 12, "panin": 15, "ocbc": 10, "uob": 13,
+    "seabank": 12, "bnc": 10, "jenius/smbc": 10, "allo bank": 10,
+    "jago": 10, "blu bca digital": 16, "motion banking": 10, "superbank": 10,
+}
+
+
+def _validate_bank_account_number(account_number: str, bank_name: str) -> "str | None":
+    """
+    Validasi nomor rekening / e-wallet sesuai nama bank.
+    Return: pesan error (str) jika tidak valid, None jika valid.
+    """
+    if not account_number:
+        return "Nomor rekening tidak boleh kosong."
+
+    key = (bank_name or "").strip().lower()
+
+    if key in _EWALLET_NAMES:
+        if not _EWALLET_RE.match(account_number):
+            return "Format nomor e-wallet tidak valid (08xx atau +628xx, 10–13 digit)."
+        return None
+
+    if not account_number.isdigit():
+        return "Nomor rekening hanya boleh berisi angka."
+
+    expected = _BANK_DIGITS_MAP.get(key)
+    if expected and len(account_number) != expected:
+        return f"Nomor rekening {bank_name} harus tepat {expected} digit."
+
+    if len(account_number) < 6 or len(account_number) > 20:
+        return "Nomor rekening harus 6–20 digit."
+
+    return None
+
+
+@employee_bp.route("/profile/update-bank", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def profile_update_bank():
+    """
+    FASE 3 — Update rekening bank sekaligus (terintegrasi).
+    Body  : { "account_number": "...", "bank_name": "...", "bank_branch": "..." }
+    Response: { "ok": true }
+            | { "ok": false, "field": "<field>", "error": "<pesan>" }
+
+    Validasi terpadu:
+      - account_number tidak kosong dan sesuai format bank
+      - bank_name tidak kosong
+    Endpoint lama (/profile/update) TIDAK diubah; ini endpoint baru.
+    """
+    data           = request.get_json(silent=True) or {}
+    account_number = (data.get("account_number") or "").strip()
+    bank_name      = (data.get("bank_name")      or "").strip()
+    bank_branch    = (data.get("bank_branch")     or "").strip()
+
+    # ── Validasi bank_name ────────────────────────────────────────────────────
+    if not bank_name:
+        return jsonify({"ok": False, "field": "bank_name",
+                        "error": "Nama bank tidak boleh kosong."}), 400
+    if len(bank_name) > 100:
+        return jsonify({"ok": False, "field": "bank_name",
+                        "error": "Nama bank terlalu panjang (maks 100 karakter)."}), 400
+
+    # ── Validasi account_number ───────────────────────────────────────────────
+    acc_error = _validate_bank_account_number(account_number, bank_name)
+    if acc_error:
+        return jsonify({"ok": False, "field": "account_number", "error": acc_error}), 400
+
+    # ── Validasi bank_branch (opsional) ──────────────────────────────────────
+    if bank_branch and len(bank_branch) > 100:
+        return jsonify({"ok": False, "field": "bank_branch",
+                        "error": "Nama kota/cabang terlalu panjang (maks 100 karakter)."}), 400
+
+    try:
+        # Ambil atau buat BankAccount
+        bank = (
+            BankAccount.query
+            .filter_by(user_id=current_user.id, is_primary=True, deleted_at=None)
+            .first()
+        )
+        if not bank:
+            bank = (
+                BankAccount.query
+                .filter_by(user_id=current_user.id, deleted_at=None)
+                .first()
+            )
+
+        if not bank:
+            bank = BankAccount(
+                user_id      = current_user.id,
+                account_type = "ewallet" if bank_name.lower() in _EWALLET_NAMES else "bank",
+                account_name = current_user.full_name,
+                is_primary   = True,
+            )
+            db.session.add(bank)
+        else:
+            # Reset verifikasi jika nomor rekening berubah
+            if bank.account_number != account_number:
+                bank.is_verified = False
+                bank.verified_by = None
+                bank.verified_at = None
+            bank.account_type = "ewallet" if bank_name.lower() in _EWALLET_NAMES else "bank"
+
+        bank.account_number = account_number[:50]
+        bank.bank_name      = bank_name[:100]
+        bank.bank_branch    = bank_branch[:100] if bank_branch else None
+
+        db.session.commit()
+
+        current_app.logger.info(
+            f"[profile_update_bank] user={current_user.id} "
+            f"bank={bank_name} account=***{account_number[-4:]}"
+        )
+        return jsonify({"ok": True})
+
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error(
+            f"[profile_update_bank] ERROR user={current_user.id}: {exc}",
+            exc_info=True,
+        )
+        return jsonify({"ok": False, "error": "Gagal menyimpan. Coba lagi."}), 500
+
+
+# =============================================================================
 #  Blueprint: manager
 # =============================================================================
 
@@ -2363,14 +2871,39 @@ def employees():
             (User.email.ilike(f"%{q}%")) |
             (User.department.ilike(f"%{q}%"))
         )
-    users       = query.order_by(User.full_name).all()
-    all_offices = Office.query.filter_by(is_active=True).all()
+    users            = query.order_by(User.full_name).all()
+    all_offices      = Office.query.filter_by(is_active=True).all()
+    all_departments  = Department.query.order_by(Department.name).all()
+    departments_data = [{"id": d.id, "name": d.name} for d in all_departments]
+    all_shifts_raw   = Shift.query.filter_by(is_active=True).order_by(Shift.shift_type).all()
+
+    # shifts_flat: deduplicated per shift_type untuk auto-select by dept
+    _SS_ORDER = ["management","shift_1","shift_2","shift_3","shift_4","shift_5","shift_6"]
+    _ss_map   = {}
+    for _s in all_shifts_raw:
+        if _s.shift_type not in _ss_map:
+            _ss_map[_s.shift_type] = {
+                "id":         str(_s.id),
+                "type":       _s.shift_type,
+                "type_label": _s.type_label,
+                "time_range": _s.time_range_label,
+            }
+    shifts_flat = [_ss_map[t] for t in _SS_ORDER if t in _ss_map]
+
+    departments_data = [
+        {"id": d.id, "name": d.name, "default_shift_type": d.default_shift_type or ""}
+        for d in all_departments
+    ]
 
     return render_template(
         "manager/employees.html",
-        users       = users,
-        all_offices = all_offices,
-        search_q    = q,
+        users            = users,
+        all_offices      = all_offices,
+        all_departments  = all_departments,
+        departments_data = departments_data,
+        all_shifts       = all_shifts_raw,
+        shifts_flat      = shifts_flat,
+        search_q         = q,
     )
 
 
@@ -2396,12 +2929,21 @@ def employee_create():
     if pico_username and PicoAccount.query.filter_by(pico_username=pico_username).first():
         return jsonify({"message": f"Username Pico '{pico_username}' sudah terdaftar."}), 409
  
+    # Validasi department_id — wajib diisi
+    dept_id = (data.get("department_id") or "").strip() or None
+    if not dept_id:
+        return jsonify({"message": "Departemen wajib dipilih."}), 400
+    dept_obj = Department.query.get(dept_id)
+    if not dept_obj:
+        return jsonify({"message": "Departemen tidak ditemukan."}), 400
+
     user = User(
         full_name     = data["full_name"].strip(),
         email         = email,
         password_hash = generate_password_hash(data["password"]),
         role          = ROLE_EMPLOYEE,
-        department    = (data.get("department") or "").strip() or None,
+        department_id = dept_obj.id,
+        department    = dept_obj.name,   # sinkron kolom legacy
         phone         = (data.get("phone") or "").strip() or None,
         employee_code = (data.get("employee_code") or "").strip() or None,
         is_active     = True,
@@ -2417,17 +2959,24 @@ def employee_create():
             assigned_by = current_user.id,
         ))
  
-    # [BUG-4 FIX] Auto-assign WorkSchedule default dengan shift management
-    # agar karyawan baru langsung bisa check-in tanpa perlu assign jadwal dulu.
+    # Auto-assign WorkSchedule: prioritas (1) pilihan manager, (2) default dept, (3) management
     default_shift_id = data.get("shift_id") or None
     if not default_shift_id:
-        # Coba cari shift management di kantor utama
+        # Resolusi berdasarkan default_shift_type departemen
+        _default_type = dept_obj.default_shift_type if dept_obj else None
+        if not _default_type:
+            _default_type = "management"  # fallback universal
+
         default_shift = Shift.query.filter_by(
             office_id  = primary_office.id,
-            shift_type = "management",
+            shift_type = _default_type,
             is_active  = True,
         ).first()
-        # Fallback: shift apapun di kantor itu
+        if not default_shift:
+            default_shift = Shift.query.filter_by(
+                shift_type = _default_type,
+                is_active  = True,
+            ).first()
         if not default_shift:
             default_shift = Shift.query.filter_by(
                 office_id = primary_office.id,
@@ -2503,10 +3052,11 @@ def employee_update(user_id):
         return jsonify({"message": "Tidak ada data yang diterima. Pastikan Content-Type: application/json."}), 400
  
     old = {
-        "full_name":  user.full_name,
-        "department": user.department,
-        "phone":      user.phone,
-        "is_active":  user.is_active,
+        "full_name":     user.full_name,
+        "department_id": user.department_id,
+        "department":    user.department,
+        "phone":         user.phone,
+        "is_active":     user.is_active,
         "employee_code": user.employee_code,
     }
  
@@ -2520,11 +3070,70 @@ def employee_update(user_id):
             user.full_name = new_name
             changed = True
  
-    if "department" in data:
-        new_dept = (data["department"] or "").strip() or None
-        if new_dept != user.department:
-            user.department = new_dept
+    if "department_id" in data:
+        new_dept_id = (data["department_id"] or "").strip() or None
+        if not new_dept_id:
+            return jsonify({"message": "Departemen wajib dipilih."}), 400
+        dept_obj = Department.query.get(new_dept_id)
+        if not dept_obj:
+            return jsonify({"message": "Departemen tidak ditemukan."}), 400
+        if new_dept_id != user.department_id:
+            user.department_id = dept_obj.id
+            user.department    = dept_obj.name   # sinkron kolom legacy
             changed = True
+
+            # ── Auto-apply shift default saat dept berubah ────────────────
+            _new_type = dept_obj.default_shift_type
+            if _new_type:
+                _today = today_wib()
+                _active_ws = WorkSchedule.query.filter(
+                    WorkSchedule.user_id        == user.id,
+                    WorkSchedule.effective_from <= _today,
+                    db.or_(
+                        WorkSchedule.effective_until == None,   # noqa: E711
+                        WorkSchedule.effective_until >= _today,
+                    ),
+                ).order_by(WorkSchedule.effective_from.desc()).first()
+
+                _cur_shift = (
+                    Shift.query.get(_active_ws.shift_id)
+                    if _active_ws and _active_ws.shift_id else None
+                )
+                _needs_update = (not _cur_shift or _cur_shift.shift_type != _new_type)
+
+                if _needs_update:
+                    _new_shift = Shift.query.filter_by(
+                        shift_type=_new_type, is_active=True
+                    ).first()
+                    if _new_shift:
+                        if _active_ws:
+                            _active_ws.effective_until = _today - timedelta(days=1)
+                        _uo = UserOffice.query.filter_by(
+                            user_id=user.id, is_primary=True
+                        ).first()
+                        _office_id = (
+                            (_uo.office_id if _uo else None)
+                            or (_active_ws.office_id if _active_ws else None)
+                        )
+                        if _office_id:
+                            db.session.add(WorkSchedule(
+                                user_id         = user.id,
+                                office_id       = _office_id,
+                                shift_id        = _new_shift.id,
+                                work_days       = (
+                                    _active_ws.work_days if _active_ws else [1,2,3,4,5]
+                                ),
+                                day_off_day     = (
+                                    _active_ws.day_off_day if _active_ws else 6
+                                ),
+                                effective_from  = _today,
+                                effective_until = None,
+                                created_by      = current_user.id,
+                            ))
+                            current_app.logger.info(
+                                f"[employee_update] auto-shift: {user.full_name} "
+                                f"dept→{dept_obj.name} shift→{_new_type}"
+                            )
  
     if "phone" in data:
         new_phone = (data["phone"] or "").strip() or None
@@ -2553,8 +3162,14 @@ def employee_update(user_id):
                 new_data={"full_name": user.full_name, "is_active": user.is_active,
                           "department": user.department, "phone": user.phone})
     db.session.commit()
- 
-    return jsonify({"status": "ok", "message": "Data karyawan berhasil diperbarui."})
+
+    resp_body = {"status": "ok", "message": "Data karyawan berhasil diperbarui."}
+    if "department_id" in data:
+        _latest_shift = get_user_shift(user)
+        if _latest_shift:
+            resp_body["shift_updated"]   = True
+            resp_body["new_shift_label"] = _latest_shift.type_label
+    return jsonify(resp_body)
 
 
 @manager_bp.route("/employees/<user_id>", methods=["DELETE"])
@@ -2649,6 +3264,7 @@ def employee_detail(user_id):
             "email":         user.email,
             "employee_code": user.employee_code,
             "department":    user.department,
+            "department_id":  user.department_id,
             "phone":         user.phone,
             "role":          user.role,
             "is_active":     user.is_active,
@@ -3338,11 +3954,12 @@ def shift_schedule():
             ).first()
 
         emp_data.append({
-            "id":          emp.id,
+            "id":          str(emp.id),
             "full_name":   emp.full_name,
             "initials":    emp.initials,
-            "department":  emp.department or "—",
-            "office_id":   str(office.id)   if office else None,
+            "department":    (emp.department.name if hasattr(emp.department, "name") else emp.department) or "—",
+            "department_id": str(emp.department_id) if emp.department_id else "",
+            "office_id":     str(office.id)   if office else None,
             "office_name": office.name      if office else "—",
             "schedule_id": str(schedule.id) if schedule else None,
             # ISO strings untuk JavaScript
@@ -3390,6 +4007,24 @@ def shift_schedule():
             "color_hex":  s.color_hex or "#4f6ef7",
         })
 
+    # shifts_flat: DEDUPLIKASI per shift_type — satu entri per jenis shift
+    # DB menyimpan satu row per kantor, tapi dropdown hanya butuh satu per tipe
+    _seen_types: dict = {}
+    for s in all_shifts:
+        if s.shift_type not in _seen_types:
+            _seen_types[s.shift_type] = s
+    shifts_flat = [
+        {
+            "id":         str(s.id),
+            "name":       s.name,
+            "type":       s.shift_type,
+            "type_label": s.type_label,
+            "time_range": s.time_range_label,
+            "color_hex":  s.color_hex or "#4f6ef7",
+        }
+        for s in _seen_types.values()
+    ]
+
     all_offices      = Office.query.filter_by(is_active=True).all()
     filter_office_id = request.args.get("office_id", "")
 
@@ -3398,13 +4033,22 @@ def shift_schedule():
         for o in all_offices
     ]
 
+    all_departments      = Department.query.order_by(Department.name).all()
+    all_departments_json = [
+        {"id": str(d.id), "name": d.name}
+        for d in all_departments
+    ]
+
     return render_template(
         "manager/shift_schedule.html",
-        emp_data         = emp_data,
-        shifts_by_office = shifts_by_office,
-        all_offices      = all_offices,
-        all_offices_json = all_offices_json,
-        filter_office_id = filter_office_id,
+        emp_data             = emp_data,
+        shifts_flat          = shifts_flat,
+        shifts_by_office     = shifts_by_office,
+        all_offices          = all_offices,
+        all_offices_json     = all_offices_json,
+        filter_office_id     = filter_office_id,
+        all_departments      = all_departments,
+        all_departments_json = all_departments_json,
     )
 
 
@@ -3583,6 +4227,25 @@ def shift_schedule_swap():
 
     if swap_date < today_date:
         return jsonify({"message": _("Tanggal mulai tidak boleh di masa lalu.")}), 400
+
+    # ── Validasi dept rotation ────────────────────────────────────────────────
+    _dept_a  = user_a.department_obj
+    _dept_b  = user_b.department_obj
+    _a_rot   = _dept_a and _dept_a.rotation_enabled and _dept_a.rotation_shift_a and _dept_a.rotation_shift_b
+    _b_rot   = _dept_b and _dept_b.rotation_enabled and _dept_b.rotation_shift_a and _dept_b.rotation_shift_b
+    if _a_rot or _b_rot:
+        _aid = _dept_a.id if _dept_a else None
+        _bid = _dept_b.id if _dept_b else None
+        if _aid != _bid:
+            return jsonify({
+                "message": _(
+                    "Tukar shift lintas departemen tidak diizinkan: "
+                    "%(a)s (%(da)s) ↔ %(b)s (%(db)s). "
+                    "Karyawan produksi/rotasi hanya bisa tukar dengan sesama departemen.",
+                    a=user_a.full_name, da=(_dept_a.name if _dept_a else "—"),
+                    b=user_b.full_name, db=(_dept_b.name if _dept_b else "—"),
+                )
+            }), 400
 
     def _active_sched_at(uid, on_date):
         return WorkSchedule.query.filter(
@@ -4227,17 +4890,45 @@ def company_dayoffs_update(dayoff_id):
 def corrections():
     """
     [BUG-10 FIX] Tambah server-side paginasi + filter action_type.
-    Default: tampilkan hanya koreksi biasa (exclude delete/merge/bulk).
+    [SEARCH-FIX] Tambah server-side filter by user name (search param).
     """
     page     = max(1, int(request.args.get("page", 1)))
     per_page = min(100, max(10, int(request.args.get("per_page", 50))))
-    action   = request.args.get("action", "").strip()   # "" | correction | manual | delete | merge
+    action   = request.args.get("action",    "").strip()
+    search   = request.args.get("search",    "").strip()  # [SEARCH-FIX] filter nama karyawan
+    uid      = request.args.get("user_id",   "").strip()  # advanced filter
+    dfrom    = request.args.get("date_from", "").strip()
+    dto      = request.args.get("date_to",   "").strip()
 
     q = (
         AttendanceCorrection.query
         .join(AttendanceLog, AttendanceCorrection.attendance_id == AttendanceLog.id)
         .join(User, AttendanceLog.user_id == User.id)
     )
+
+    # [SEARCH-FIX] Filter nama karyawan (server-side, partial match)
+    if search:
+        q = q.filter(User.full_name.ilike(f"%{search}%"))
+
+    # Filter user_id dari advanced filter
+    if uid:
+        q = q.filter(AttendanceLog.user_id == uid)
+
+    # Filter rentang tanggal dari advanced filter
+    if dfrom:
+        try:
+            q = q.filter(AttendanceCorrection.created_at >= date.fromisoformat(dfrom))
+        except ValueError:
+            pass
+    if dto:
+        try:
+            q = q.filter(
+                AttendanceCorrection.created_at < (
+                    datetime.combine(date.fromisoformat(dto), dtime(0, 0)) + timedelta(days=1)
+                )
+            )
+        except ValueError:
+            pass
 
     # Server-side filter action type
     if action == "delete":
@@ -4280,14 +4971,14 @@ def corrections():
 
     history = []
     for c in paginated.items:
-        lg   = c.attendance_log
+        lg  = c.attendance_log
         if not lg:
             continue
-        user = lg.user
+        usr = lg.user
         history.append({
             "log_id":         lg.id,
-            "employee":       user.full_name if user else "—",
-            "dept":           (user.department or "") if user else "",
+            "employee":       usr.full_name if usr else "—",
+            "dept":           (usr.department or "") if usr else "",
             "work_date":      str(lg.shift_date or lg.work_date),
             "old_in":         _fmt_time(c.old_check_in_at),
             "old_out":        _fmt_time(c.old_check_out_at),
@@ -4302,11 +4993,86 @@ def corrections():
 
     return render_template(
         "manager/corrections.html",
-        corrections  = history,
-        employees    = employees,
-        pagination   = paginated,     # ← baru: untuk render pagination di template
+        corrections    = history,
+        employees      = employees,
+        pagination     = paginated,
         current_action = action,
+        current_search = search,   # [SEARCH-FIX] dikirim ke template untuk pre-fill input
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# HELPER: Validasi waktu terhadap window shift
+# ─────────────────────────────────────────────────────────────────────────────
+def _validate_shift_window(shift, new_check_in: str | None, new_check_out: str | None) -> str | None:
+    """
+    Validasi bahwa new_check_in dan/atau new_check_out berada di dalam window
+    yang diizinkan untuk shift tersebut.
+
+    Kembalikan string pesan error jika tidak valid, atau None jika valid / tidak ada shift.
+
+    Window check-in  : work_start − checkin_open_before_minutes  …  cutoff_time
+    Window check-out : work_start  …  work_end + checkout_grace_minutes
+                       (untuk crosses_midnight: menerima >= work_start ATAU <= work_end+grace mod 24h)
+    """
+    if not shift:
+        return None
+
+    if new_check_in:
+        try:
+            h, m      = map(int, new_check_in.split(":"))
+            entered   = h * 60 + m
+            open_min  = (shift.work_start.hour * 60 + shift.work_start.minute
+                         - (shift.checkin_open_before_minutes or 120))
+            if open_min < 0:
+                open_min += 24 * 60
+            cutoff_min = shift.cutoff_time.hour * 60 + shift.cutoff_time.minute
+            if not (open_min <= entered <= cutoff_min):
+                open_str   = f"{open_min // 60:02d}:{open_min % 60:02d}"
+                cutoff_str = shift.cutoff_time.strftime("%H:%M")
+                return (
+                    f"Jam check-in {new_check_in} di luar window shift "
+                    f"{shift.type_label} ({open_str}–{cutoff_str}). "
+                    f"Shift ini: {shift.work_start.strftime('%H:%M')}–{shift.work_end.strftime('%H:%M')}."
+                )
+        except (ValueError, TypeError, AttributeError):
+            pass  # biarkan backend melanjutkan jika parse gagal
+
+    if new_check_out:
+        try:
+            h, m      = map(int, new_check_out.split(":"))
+            entered   = h * 60 + m
+            grace     = shift.checkout_grace_minutes or 120
+            ws_min    = shift.work_start.hour * 60 + shift.work_start.minute
+            we_min    = shift.work_end.hour * 60 + shift.work_end.minute
+
+            if not shift.crosses_midnight:
+                close_min = we_min + grace
+                if close_min >= 24 * 60:
+                    close_min -= 24 * 60
+                valid = ws_min <= entered <= close_min
+            else:
+                # Shift malam: valid jika >= work_start (hari shift)
+                # ATAU <= work_end + grace (dini hari berikutnya)
+                we_plus_grace = we_min + grace
+                if we_plus_grace >= 24 * 60:
+                    we_plus_grace -= 24 * 60
+                valid = (entered >= ws_min) or (entered <= we_plus_grace)
+
+            if not valid:
+                we_plus   = we_min + grace
+                close_str = (f"+{we_plus % (24*60) // 60:02d}:{we_plus % (24*60) % 60:02d}"
+                             if shift.crosses_midnight
+                             else f"{(we_plus % (24*60)) // 60:02d}:{(we_plus % (24*60)) % 60:02d}")
+                return (
+                    f"Jam check-out {new_check_out} di luar window shift "
+                    f"{shift.type_label} ({shift.work_start.strftime('%H:%M')}–{close_str}). "
+                    f"Shift ini: {shift.work_start.strftime('%H:%M')}–{shift.work_end.strftime('%H:%M')}."
+                )
+        except (ValueError, TypeError, AttributeError):
+            pass
+
+    return None
 
 
 @manager_bp.route("/corrections", methods=["POST"])
@@ -4318,6 +5084,7 @@ def correction_submit():
                 saat datetime.combine — penting untuk shift malam.
     [BUG-8 FIX] Deteksi crosses_midnight pada working_minutes:
                 jika check_out < check_in, tambah +1 hari ke check_out.
+    [SHIFT-VALID] Tolak koreksi yang waktunya di luar window shift.
     """
     data          = request.get_json(silent=True) or {}
     attendance_id = data.get("attendance_id")
@@ -4331,6 +5098,15 @@ def correction_submit():
     log = AttendanceLog.query.get(attendance_id)
     if not log:
         return jsonify({"message": _("Data absensi tidak ditemukan.")}), 404
+
+    # [SHIFT-VALID] Validasi waktu terhadap window shift SEBELUM memodifikasi data
+    window_err = _validate_shift_window(
+        log.shift,
+        data.get("new_check_in")  or None,
+        data.get("new_check_out") or None,
+    )
+    if window_err:
+        return jsonify({"message": window_err}), 400
 
     correction = AttendanceCorrection(
         attendance_id    = log.id,
@@ -4548,24 +5324,33 @@ def attendance_log_lookup():
     office_data = {}
     if shift:
         office_data = {
-            "work_start":     shift.work_start.strftime("%H:%M"),
-            "late_tolerance": shift.late_tolerance_minutes,
-            "office_name":    shift.office.name if shift.office else None,
-            "shift_type":     shift.shift_type,
-            "shift_label":    shift.type_label,
-            "cutoff":         shift.cutoff_label,
+            "work_start":           shift.work_start.strftime("%H:%M"),
+            "work_end":             shift.work_end.strftime("%H:%M"),
+            "late_tolerance":       shift.late_tolerance_minutes,
+            "office_name":          shift.office.name if shift.office else None,
+            "shift_type":           shift.shift_type,
+            "shift_label":          shift.type_label,
+            "cutoff":               shift.cutoff_label,
+            # Window params untuk validasi di frontend & backend
+            "checkin_open_before":  shift.checkin_open_before_minutes,
+            "checkout_grace":       shift.checkout_grace_minutes,
+            "crosses_midnight":     shift.crosses_midnight,
         }
     else:
         user_office = UserOffice.query.filter_by(user_id=user_id_str, is_primary=True).first()
         if user_office and user_office.office:
             o = user_office.office
             office_data = {
-                "work_start":     o.work_start.strftime("%H:%M"),
-                "late_tolerance": o.late_tolerance_minutes,
-                "office_name":    o.name,
-                "shift_type":     None,
-                "shift_label":    None,
-                "cutoff":         None,
+                "work_start":          o.work_start.strftime("%H:%M"),
+                "work_end":            o.work_end.strftime("%H:%M"),
+                "late_tolerance":      o.late_tolerance_minutes,
+                "office_name":         o.name,
+                "shift_type":          None,
+                "shift_label":         None,
+                "cutoff":              None,
+                "checkin_open_before": None,
+                "checkout_grace":      None,
+                "crosses_midnight":    False,
             }
  
     candidate_logs = AttendanceLog.query.filter(
@@ -4647,10 +5432,14 @@ def attendance_log_lookup():
 @role_required(ROLE_MANAGER)
 def correction_create_log():
     """
-    [BUG-2 FIX] Duplikat check menggunakan shift_date OR work_date,
-                konsisten dengan pola attendance_log_lookup.
+    [BUG-2 FIX] Duplikat check menggunakan shift_date OR work_date.
     [BUG-8 FIX] working_minutes handles crosses_midnight dengan benar.
+    [LEAVE-FIX] check-in tidak wajib untuk status absent/sick/day_off/extra_off.
+    [SHIFT-VALID] Tolak koreksi yang waktunya di luar window shift.
     """
+    # Status yang tidak memerlukan jam check-in (absen/sakit/izin/libur)
+    NO_CHECKIN_STATUSES = {"absent", "sick", "day_off", "extra_off"}
+
     data     = request.get_json(silent=True) or {}
     user_id  = (data.get("user_id")   or "").strip()
     date_str = (data.get("work_date") or "").strip()
@@ -4661,8 +5450,6 @@ def correction_create_log():
         return jsonify({"message": _("user_id wajib diisi.")}), 400
     if not date_str:
         return jsonify({"message": _("work_date wajib diisi.")}), 400
-    if not check_in:
-        return jsonify({"message": _("Jam check-in wajib diisi.")}), 400
     if not reason:
         return jsonify({"message": _("Alasan wajib diisi.")}), 400
 
@@ -4674,6 +5461,10 @@ def correction_create_log():
     new_status = data.get("status", "present")
     if new_status not in ["present", "late", "absent", "day_off", "extra_off", "sick", "remote"]:
         return jsonify({"message": _("Status tidak valid.")}), 400
+
+    # [LEAVE-FIX] Wajib check-in hanya untuk status hadir/terlambat/remote
+    if not check_in and new_status not in NO_CHECKIN_STATUSES:
+        return jsonify({"message": _("Jam check-in wajib diisi.")}), 400
 
     user = User.query.filter_by(id=user_id, role=ROLE_EMPLOYEE, deleted_at=None).first()
     if not user:
@@ -4707,35 +5498,48 @@ def correction_create_log():
 
     tz = ZoneInfo(user_office.office.timezone if user_office.office else "Asia/Jakarta")
 
-    h_in, m_in  = map(int, check_in.split(":"))
-    check_in_dt = datetime.combine(work_date, dtime(h_in, m_in)).replace(tzinfo=tz)
+    # Resolve shift untuk validasi window dan deteksi crosses_midnight
+    shift            = get_user_shift(user)
+    crosses_midnight = getattr(shift, "crosses_midnight", False) if shift else False
+
+    # [LEAVE-FIX] Parse check-in hanya jika diberikan
+    check_in_dt = None
+    if check_in:
+        h_in, m_in  = map(int, check_in.split(":"))
+        check_in_dt = datetime.combine(work_date, dtime(h_in, m_in)).replace(tzinfo=tz)
+
+    # [SHIFT-VALID] Validasi window shift terhadap waktu yang diberikan
+    check_out_str = (data.get("check_out") or "").strip()
+    window_err = _validate_shift_window(
+        shift,
+        check_in  or None,
+        check_out_str or None,
+    )
+    if window_err:
+        return jsonify({"message": window_err}), 400
 
     check_out_dt    = None
     working_minutes = None
-    check_out_str   = (data.get("check_out") or "").strip()
-
-    # Resolve shift untuk deteksi crosses_midnight
-    shift = get_user_shift(user)
-    crosses_midnight = getattr(shift, "crosses_midnight", False) if shift else False
 
     if check_out_str:
         h_out, m_out = map(int, check_out_str.split(":"))
         check_out_dt = datetime.combine(work_date, dtime(h_out, m_out)).replace(tzinfo=tz)
 
         # [BUG-8 FIX] Shift malam: check_out mungkin dini hari keesokan harinya
-        if check_out_dt < check_in_dt:
+        if check_in_dt and check_out_dt < check_in_dt:
             if crosses_midnight:
                 check_out_dt += timedelta(days=1)
             # jika bukan crosses_midnight tapi check_out < check_in → tolak
             else:
                 return jsonify({"message": _("Jam check-out tidak boleh lebih awal dari check-in.")}), 400
 
-        delta = check_out_dt - check_in_dt
-        if delta.total_seconds() > 0:
-            working_minutes = int(delta.total_seconds() / 60)
+        if check_in_dt:
+            delta = check_out_dt - check_in_dt
+            if delta.total_seconds() > 0:
+                working_minutes = int(delta.total_seconds() / 60)
 
     late_minutes = 0
-    if new_status == "late":
+    if new_status == "late" and check_in_dt:
         if shift:
             late_minutes = shift.late_minutes_for(check_in_dt)
         elif user_office.office:
@@ -5408,6 +6212,7 @@ def reports():
     from collections import defaultdict as _defaultdict
 
     filter_office_id = request.args.get("office_id", "")
+    filter_dept_id   = request.args.get("dept", "").strip()
     date_from_str    = request.args.get("date_from", "").strip()
     date_to_str      = request.args.get("date_to",   "").strip()
     month_str        = request.args.get("month", "").strip()
@@ -5436,6 +6241,7 @@ def reports():
     month = range_start.month
  
     all_offices      = Office.query.filter_by(is_active=True).all()
+    all_departments  = Department.query.order_by(Department.name).all()
     available_months = _last_n_months(12)
  
     log_query = (
@@ -5471,6 +6277,9 @@ def reports():
             UserOffice,
             (UserOffice.user_id == AttendanceLog.user_id) & (UserOffice.is_primary == True),
         ).filter(UserOffice.office_id == filter_office_id)
+
+    if filter_dept_id:
+        log_query = log_query.filter(User.department_id == filter_dept_id)
  
     all_logs = log_query.all()
  
@@ -5572,8 +6381,10 @@ def reports():
         year             = year,
         month            = month,
         all_offices      = all_offices,
+        all_departments  = all_departments,
         available_months = available_months,
         filter_office_id = filter_office_id,
+        filter_dept_id   = filter_dept_id,
     )
 
 
@@ -6889,6 +7700,536 @@ def notifications_read_all():
     return jsonify({"status": "ok"})
 
 
+# =============================================================================
+#  DEPARTMENTS — Halaman & REST API  (manager only)
+#
+#  GET  /manager/departments          → render halaman departments.html
+#  GET  /manager/departments/api      → list semua departemen (JSON)
+#  POST /manager/departments/api      → buat departemen baru (JSON)
+#  PUT  /manager/departments/api/<id> → update departemen (JSON)
+#  DELETE /manager/departments/api/<id> → hapus departemen (JSON)
+# =============================================================================
+
+# ── Label shift untuk tampilan ────────────────────────────────────────────────
+_SHIFT_LABELS = {
+    "management": "Kantor",
+    "shift_1":    "Produksi 1",
+    "shift_2":    "Produksi 2",
+    "shift_3":    "Inventaris 1",
+    "shift_4":    "Inventaris 2",
+    "shift_5":    "Inventaris 3",
+    "shift_6":    "Security",
+}
+_SHIFT_OPTIONS = list(_SHIFT_LABELS.items())  # [(key, label), ...]
+ 
+ 
+# =============================================================================
+#  ROUTE: Halaman departemen
+# =============================================================================
+ 
+@manager_bp.route("/departments")
+@login_required
+@role_required(ROLE_MANAGER)
+def departments():
+    """Render halaman manajemen departemen."""
+    all_depts = Department.query.order_by(Department.name).all()
+ 
+    # Stat: total karyawan & belum di-assign
+    total_employees  = User.query.filter_by(
+        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None
+    ).count()
+    unassigned_count = User.query.filter_by(
+        role=ROLE_EMPLOYEE, is_active=True, deleted_at=None, department_id=None
+    ).count()
+ 
+    return render_template(
+        "manager/departments.html",
+        departments      = all_depts,
+        departments_data = [d.to_dict() for d in all_depts],
+        shift_labels     = _SHIFT_LABELS,
+        shift_options    = _SHIFT_OPTIONS,
+        today_label      = now_wib().strftime("%A, %d %B %Y"),
+        total_employees  = total_employees,
+        unassigned_count = unassigned_count,
+    )
+ 
+ 
+# =============================================================================
+#  ROUTE: CRUD API departemen
+# =============================================================================
+ 
+@manager_bp.route("/departments/api", methods=["GET", "POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def departments_api():
+    """GET — list JSON; POST — buat departemen baru."""
+    if request.method == "GET":
+        depts = Department.query.order_by(Department.name).all()
+        return jsonify([d.to_dict() for d in depts])
+ 
+    # ── POST: create ──────────────────────────────────────────────────────────
+    data = request.get_json(force=True) or {}
+    name = (data.get("name") or "").strip()
+ 
+    if not name:
+        return jsonify({"error": _("Nama departemen tidak boleh kosong.")}), 400
+    if Department.query.filter_by(name=name).first():
+        return jsonify({"error": _("Nama departemen sudah digunakan.")}), 409
+ 
+    rot_en = bool(data.get("rotation_enabled"))
+    rot_a  = data.get("rotation_shift_a") or None
+    rot_b  = data.get("rotation_shift_b") or None
+ 
+    if rot_en and (not rot_a or not rot_b):
+        return jsonify({"error": _("Pilih kedua shift untuk pasangan rotasi.")}), 400
+    if rot_en and rot_a == rot_b:
+        return jsonify({"error": _("Shift A dan B tidak boleh sama.")}), 400
+ 
+    dept = Department(
+        name               = name,
+        description        = (data.get("description") or "").strip() or None,
+        color              = data.get("color") or "#4f6ef7",
+        default_shift_type = data.get("default_shift_type") or None,
+        rotation_enabled   = rot_en,
+        rotation_shift_a   = rot_a if rot_en else None,
+        rotation_shift_b   = rot_b if rot_en else None,
+    )
+    db.session.add(dept)
+    db.session.commit()
+    current_app.logger.info(
+        f"[departments] Buat departemen baru: {name} (id={dept.id}) "
+        f"rotation={rot_en} oleh manager={current_user.id}"
+    )
+    return jsonify(dept.to_dict()), 201
+ 
+ 
+@manager_bp.route("/departments/api/<dept_id>", methods=["PUT", "DELETE"])
+@login_required
+@role_required(ROLE_MANAGER)
+def departments_api_detail(dept_id):
+    """PUT — update; DELETE — hapus departemen."""
+    dept = Department.query.get_or_404(dept_id)
+ 
+    if request.method == "DELETE":
+        if dept.employee_count > 0:
+            return jsonify({
+                "error": _(
+                    "Departemen ini masih memiliki %(n)s karyawan. "
+                    "Lepas karyawan terlebih dahulu.",
+                    n=dept.employee_count,
+                )
+            }), 409
+        db.session.delete(dept)
+        db.session.commit()
+        current_app.logger.info(
+            f"[departments] Hapus departemen: {dept.name} (id={dept_id}) "
+            f"oleh manager={current_user.id}"
+        )
+        return jsonify({"status": "ok", "id": dept_id})
+ 
+    # ── PUT: update ──────────────────────────────────────────────────────────
+    data = request.get_json(force=True) or {}
+    name = (data.get("name") or "").strip()
+ 
+    if not name:
+        return jsonify({"error": _("Nama departemen tidak boleh kosong.")}), 400
+    if Department.query.filter(Department.name == name, Department.id != dept_id).first():
+        return jsonify({"error": _("Nama departemen sudah digunakan.")}), 409
+ 
+    rot_en = bool(data.get("rotation_enabled"))
+    rot_a  = data.get("rotation_shift_a") or None
+    rot_b  = data.get("rotation_shift_b") or None
+ 
+    if rot_en and (not rot_a or not rot_b):
+        return jsonify({"error": _("Pilih kedua shift untuk pasangan rotasi.")}), 400
+    if rot_en and rot_a == rot_b:
+        return jsonify({"error": _("Shift A dan B tidak boleh sama.")}), 400
+ 
+    dept.name               = name
+    dept.description        = (data.get("description") or "").strip() or None
+    dept.color              = data.get("color") or dept.color
+    dept.default_shift_type = data.get("default_shift_type") or None
+    dept.rotation_enabled   = rot_en
+    dept.rotation_shift_a   = rot_a if rot_en else None
+    dept.rotation_shift_b   = rot_b if rot_en else None
+    db.session.commit()
+    current_app.logger.info(
+        f"[departments] Update departemen: {name} (id={dept_id}) "
+        f"rotation={rot_en} oleh manager={current_user.id}"
+    )
+    return jsonify(dept.to_dict())
+ 
+ 
+# =============================================================================
+#  ROUTE: List semua karyawan untuk modal members
+# =============================================================================
+ 
+@manager_bp.route("/departments/employees")
+@login_required
+@role_required(ROLE_MANAGER)
+def departments_employees_api():
+    """
+    GET /manager/departments/employees
+    Kembalikan semua karyawan aktif dengan info department_id & department_name.
+    Dipakai oleh modal "Kelola Anggota" di departments.js.
+ 
+    Query dioptimasi dengan joinedload untuk menghindari N+1 queries.
+    """
+    employees = (
+        User.query
+        .options(joinedload(User.department_obj))
+        .filter_by(role=ROLE_EMPLOYEE, is_active=True, deleted_at=None)
+        .order_by(User.full_name)
+        .all()
+    )
+ 
+    data = [
+        {
+            "id":              emp.id,
+            "full_name":       emp.full_name,
+            "email":           emp.email or "",
+            "employee_code":   emp.employee_code or "",
+            "department_id":   emp.department_id,
+            "department_name": emp.department_obj.name if emp.department_obj else None,
+        }
+        for emp in employees
+    ]
+    return jsonify(data)
+ 
+ 
+# =============================================================================
+#  ROUTE: Bulk assign / remove anggota departemen
+# =============================================================================
+ 
+@manager_bp.route("/departments/api/<dept_id>/members", methods=["PUT"])
+@login_required
+@role_required(ROLE_MANAGER)
+def departments_members_api(dept_id):
+    """
+    PUT /manager/departments/api/<dept_id>/members
+    Body JSON:
+      { "add":    ["user_id_1", "user_id_2", ...] }  — assign ke dept ini
+      { "remove": ["user_id_1", "user_id_2", ...] }  — lepas dari dept ini
+ 
+    Kedua key bisa hadir sekaligus dalam satu request.
+ 
+    Kontrol keamanan:
+      • Hanya user dengan role 'employee' yang bisa di-assign.
+      • Soft-deleted user diabaikan.
+      • Jika dept_id tidak ada → 404.
+      • Tidak ada rollback partial — semua atau tidak sama sekali (transaksi tunggal).
+    """
+    dept = Department.query.get_or_404(dept_id)
+    data = request.get_json(force=True) or {}
+ 
+    add_ids    = [str(i) for i in (data.get("add")    or [])]
+    remove_ids = [str(i) for i in (data.get("remove") or [])]
+ 
+    if not add_ids and not remove_ids:
+        return jsonify({"error": _("Tidak ada perubahan yang dikirim.")}), 400
+ 
+    stats = {"added": 0, "removed": 0, "skipped": 0}
+ 
+    try:
+        # ── Assign ───────────────────────────────────────────────────────────
+        if add_ids:
+            users_to_add = User.query.filter(
+                User.id.in_(add_ids),
+                User.role       == ROLE_EMPLOYEE,
+                User.deleted_at == None,     # noqa: E711
+            ).all()
+ 
+            for user in users_to_add:
+                if user.department_id == dept_id:
+                    stats["skipped"] += 1
+                    continue
+                user.department_id = dept_id
+                user.department    = dept.name   # sinkron kolom legacy
+                stats["added"]    += 1
+ 
+        # ── Remove ───────────────────────────────────────────────────────────
+        if remove_ids:
+            users_to_remove = User.query.filter(
+                User.id.in_(remove_ids),
+                User.department_id == dept_id,
+                User.role          == ROLE_EMPLOYEE,
+                User.deleted_at    == None,   # noqa: E711
+            ).all()
+ 
+            for user in users_to_remove:
+                user.department_id = None
+                user.department    = None    # sinkron kolom legacy
+                stats["removed"]  += 1
+ 
+        db.session.commit()
+ 
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error(
+            f"[departments_members] ERROR dept={dept_id}: {exc}", exc_info=True
+        )
+        return jsonify({"error": _("Terjadi kesalahan. Coba lagi.")}), 500
+ 
+    current_app.logger.info(
+        f"[departments_members] dept={dept.name} ({dept_id}): "
+        f"added={stats['added']} removed={stats['removed']} skipped={stats['skipped']} "
+        f"oleh manager={current_user.id}"
+    )
+    return jsonify({"status": "ok", **stats})
+ 
+ 
+# =============================================================================
+#  FUNGSI: auto_rotate_production_shifts  (GANTI fungsi yang lama)
+#
+#  PERUBAHAN BESAR vs. versi lama:
+#    1. Department-driven — membaca konfigurasi rotasi dari tabel departments,
+#       bukan hardcode shift_1/shift_2. Ini artinya:
+#         • Menambah departemen QC dengan rotation_enabled=True → otomatis ikut rotasi
+#         • Menonaktifkan rotation_enabled di dept → stop rotasi tanpa ubah kode
+#    2. effective_until = None (open-ended) — FIX bug "balik ke Kantor"
+#    3. Idempotency check — aman dijalankan berulang kali
+#    4. Savepoint per user + single batch commit
+#    5. Return dict dengan detail untuk logging lengkap
+# =============================================================================
+ 
+def auto_rotate_production_shifts() -> dict:
+    db.session.expire_all()
+    """
+    Rotasi shift otomatis berbasis konfigurasi Department.
+ 
+    Logika baru (department-driven):
+      1. Ambil semua departemen dengan rotation_enabled = True
+         dan rotation_shift_a / rotation_shift_b terisi.
+      2. Untuk tiap departemen, ambil semua karyawan aktif di departemen itu.
+      3. Untuk tiap karyawan, cek WorkSchedule aktifnya:
+           • Jika shift_type == rotation_shift_a → ganti ke shift_b
+           • Jika shift_type == rotation_shift_b → ganti ke shift_a
+           • Lainnya → skip (karyawan di dept ini tapi bukan shift yang dirotasi)
+      4. effective_until = None (open-ended) → tidak pernah expired sendiri.
+      5. Idempotency: skip jika note "[AUTO-ROTATE] <tanggal>" sudah ada hari ini.
+ 
+    Dipanggil oleh APScheduler setiap Senin 00:01 WIB.
+    Aman dipanggil manual / berkali-kali.
+ 
+    Returns:
+        dict: rotated, skipped, errors, details
+    """
+    from sqlalchemy.exc import IntegrityError
+ 
+    now       = now_wib()
+    today     = now.date()
+    yesterday = today - timedelta(days=1)
+ 
+    result = {"rotated": 0, "skipped": 0, "errors": 0, "details": []}
+ 
+    # ── 1. Ambil semua departemen yang rotation_enabled = True ────────────────
+    rotate_depts = Department.query.filter_by(rotation_enabled=True).all()
+ 
+    # Filter departemen yang konfigurasinya valid
+    valid_depts = [
+        d for d in rotate_depts
+        if d.rotation_shift_a and d.rotation_shift_b
+        and d.rotation_shift_a != d.rotation_shift_b
+    ]
+ 
+    if not valid_depts:
+        current_app.logger.info(
+            "[auto_rotate] Tidak ada departemen dengan rotasi aktif + konfigurasi valid."
+        )
+        return result
+ 
+    current_app.logger.info(
+        f"[auto_rotate] {len(valid_depts)} departemen akan dirotasi: "
+        f"{[d.name for d in valid_depts]}"
+    )
+ 
+    # ── 2. Helper: cari shift partner di kantor yang sama ─────────────────────
+    def _get_partner_shift(current_shift: "Shift", target_type: str) -> "Shift | None":
+        return Shift.query.filter_by(
+            office_id  = current_shift.office_id,
+            shift_type = target_type,
+            is_active  = True,
+        ).first()
+ 
+    # ── 3. Idempotency marker ──────────────────────────────────────────────────
+    _note_marker = f"[AUTO-ROTATE] Rotasi otomatis {today.isoformat()}"
+ 
+    def _already_rotated(user_id: str) -> bool:
+        return WorkSchedule.query.filter(
+            WorkSchedule.user_id        == user_id,
+            WorkSchedule.effective_from == today,
+            WorkSchedule.note           == _note_marker,
+        ).first() is not None
+ 
+    # ── 4. Proses per departemen ───────────────────────────────────────────────
+    for dept in valid_depts:
+        shift_a_type = dept.rotation_shift_a   # e.g. "shift_1"
+        shift_b_type = dept.rotation_shift_b   # e.g. "shift_2"
+ 
+        # Ambil karyawan aktif di departemen ini
+        dept_employees = User.query.filter_by(
+            role          = ROLE_EMPLOYEE,
+            is_active     = True,
+            deleted_at    = None,
+            department_id = dept.id,
+        ).all()
+ 
+        if not dept_employees:
+            current_app.logger.info(
+                f"[auto_rotate] Dept '{dept.name}': tidak ada karyawan aktif — skip."
+            )
+            continue
+ 
+        current_app.logger.info(
+            f"[auto_rotate] Dept '{dept.name}': {len(dept_employees)} kandidat "
+            f"({shift_a_type} ↔ {shift_b_type})"
+        )
+ 
+        for emp in dept_employees:
+            # Idempotency guard
+            if _already_rotated(emp.id):
+                result["skipped"] += 1
+                result["details"].append({
+                    "user":   emp.full_name, "dept":   dept.name,
+                    "status": "skipped_idempotent",
+                })
+                continue
+ 
+            # Ambil WorkSchedule aktif
+            sched = WorkSchedule.query.filter(
+                WorkSchedule.user_id        == emp.id,
+                WorkSchedule.effective_from <= today,
+                db.or_(
+                    WorkSchedule.effective_until == None,    # noqa: E711
+                    WorkSchedule.effective_until >= today,
+                ),
+            ).order_by(WorkSchedule.effective_from.desc()).first()
+ 
+            if not sched or not sched.shift_id:
+                result["skipped"] += 1
+                result["details"].append({
+                    "user": emp.full_name, "dept": dept.name,
+                    "status": "skipped_no_schedule",
+                })
+                continue
+ 
+            current_shift = Shift.query.filter_by(
+                id=sched.shift_id, is_active=True
+            ).first()
+ 
+            if not current_shift:
+                result["skipped"] += 1
+                continue
+ 
+            # Tentukan target shift
+            if current_shift.shift_type == shift_a_type:
+                target_type = shift_b_type
+            elif current_shift.shift_type == shift_b_type:
+                target_type = shift_a_type
+            else:
+                # Karyawan di dept ini tapi shiftnya bukan yang dirotasi → skip
+                result["skipped"] += 1
+                result["details"].append({
+                    "user":   emp.full_name, "dept": dept.name,
+                    "status": "skipped_shift_not_in_pair",
+                    "shift":  current_shift.shift_type,
+                })
+                continue
+ 
+            # Cari shift partner
+            partner_shift = _get_partner_shift(current_shift, target_type)
+            if not partner_shift:
+                current_app.logger.warning(
+                    f"[auto_rotate] SKIP (no partner): {emp.full_name} "
+                    f"shift={current_shift.shift_type} office={current_shift.office_id}"
+                )
+                result["skipped"] += 1
+                result["details"].append({
+                    "user": emp.full_name, "dept": dept.name,
+                    "status": "skipped_no_partner", "shift": current_shift.shift_type,
+                })
+                continue
+ 
+            # ── Eksekusi dengan savepoint ─────────────────────────────────────
+            try:
+                with db.session.begin_nested():   # SAVEPOINT
+ 
+                    if sched.effective_from >= today:
+                        # Schedule mulai hari ini → update in-place
+                        sched.shift_id        = partner_shift.id
+                        sched.effective_until = None    # open-ended
+                        sched.note            = _note_marker
+                    else:
+                        # Schedule lama → potong + buat baru open-ended
+                        sched.effective_until = yesterday
+ 
+                        db.session.add(WorkSchedule(
+                            user_id         = emp.id,
+                            office_id       = sched.office_id,
+                            shift_id        = partner_shift.id,
+                            work_days       = sched.work_days,
+                            day_off_day     = sched.day_off_day,
+                            effective_from  = today,
+                            effective_until = None,        # ← OPEN-ENDED: tidak expired
+                            note            = _note_marker,
+                            created_by      = None,
+                        ))
+ 
+                    db.session.flush()
+ 
+                result["rotated"] += 1
+                result["details"].append({
+                    "user":       emp.full_name,
+                    "dept":       dept.name,
+                    "status":     "rotated",
+                    "shift_from": current_shift.shift_type,
+                    "shift_to":   partner_shift.shift_type,
+                    "effective":  today.isoformat(),
+                })
+                current_app.logger.info(
+                    f"[auto_rotate] ✓ {emp.full_name} ({dept.name}): "
+                    f"{current_shift.shift_type} → {partner_shift.shift_type} "
+                    f"efektif {today.isoformat()} open-ended"
+                )
+ 
+            except IntegrityError as exc:
+                current_app.logger.warning(
+                    f"[auto_rotate] IntegrityError {emp.full_name}: {exc.orig}"
+                )
+                result["errors"] += 1
+                result["details"].append({
+                    "user":   emp.full_name, "dept": dept.name,
+                    "status": "error_integrity", "error": str(exc.orig),
+                })
+            except Exception as exc:
+                current_app.logger.error(
+                    f"[auto_rotate] ERROR {emp.full_name}: {exc}", exc_info=True
+                )
+                result["errors"] += 1
+                result["details"].append({
+                    "user":   emp.full_name, "dept": dept.name,
+                    "status": "error_unexpected", "error": str(exc),
+                })
+ 
+    # ── 5. Single batch commit ─────────────────────────────────────────────────
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.critical(
+            f"[auto_rotate] ⚠ CRITICAL: Final commit GAGAL! Error: {exc}",
+            exc_info=True,
+        )
+        raise
+ 
+    current_app.logger.info(
+        f"[auto_rotate] Selesai — rotated={result['rotated']} "
+        f"skipped={result['skipped']} errors={result['errors']} "
+        f"({today.isoformat()})"
+    )
+    return result
+
+
 @manager_bp.route("/notifications")
 @login_required
 @role_required(ROLE_MANAGER)
@@ -6948,6 +8289,29 @@ def internal_absent_cutoff():
         "marked_absent": count,
     })
 
+@employee_bp.route("/internal/run-rotate", methods=["POST"])
+def internal_run_rotate():
+    """
+    Trigger rotasi shift otomatis via HTTP — dipanggil sistem eksternal/cron.
+    Header X-Internal-Key wajib cocok dengan INTERNAL_SCHEDULER_KEY di .env
+
+    POST /internal/run-rotate
+
+    Returns:
+        { "status", "rotated", "skipped", "errors" }
+    """
+    key      = request.headers.get("X-Internal-Key", "")
+    expected = current_app.config.get("INTERNAL_SCHEDULER_KEY", "")
+    if not expected or key != expected:
+        return jsonify({"error": "unauthorized"}), 401
+
+    result = auto_rotate_production_shifts()
+    return jsonify({
+        "status":  "ok",
+        "rotated": result["rotated"],
+        "skipped": result["skipped"],
+        "errors":  result["errors"],
+    })
 
 def mark_absent_at_cutoff(shift_type=None):
     """
@@ -7108,138 +8472,6 @@ def mark_absent_at_cutoff(shift_type=None):
     )
     return count
  
-
-def auto_rotate_production_shifts():
-    """
-    Rotasi otomatis shift_1 (Produksi 1) ↔ shift_2 (Produksi 2) setiap awal minggu.
-
-    Dipanggil oleh APScheduler setiap Senin jam 00:01 WIB.
-
-    Aturan:
-      • Hanya karyawan dengan schedule aktif shift_1 atau shift_2 yang diproses.
-      • Karyawan shift_1 → pindah shift_2, dan sebaliknya.
-      • Jika tidak ada pasangan di kantor yang sama → skip karyawan itu.
-      • Pola "potong & buat baru": schedule lama di-set effective_until = kemarin,
-        schedule baru dibuat mulai hari ini (Senin) s/d Minggu depan.
-      • Tidak menyentuh shift lain (management, shift_3–6).
-      • Skenario A: rotasi tetap jalan walau ada swap manual sebelumnya.
-
-    Returns:
-        int — jumlah karyawan yang berhasil dirotasi.
-    """
-    from sqlalchemy.exc import IntegrityError
-
-    now         = now_wib()
-    today       = now.date()           # Senin dini hari
-    yesterday   = today - timedelta(days=1)   # Minggu kemarin
-    next_sunday = today + timedelta(days=6)   # Minggu depan
-
-    count = 0
-
-    # ── 1. Kumpulkan karyawan aktif dengan schedule shift_1 atau shift_2 ──────
-    employees = User.query.filter_by(
-        role      = ROLE_EMPLOYEE,
-        is_active = True,
-        deleted_at = None,
-    ).all()
-
-    to_rotate = []  # list of (user, current_schedule, current_shift)
-
-    for emp in employees:
-        sched = WorkSchedule.query.filter(
-            WorkSchedule.user_id        == emp.id,
-            WorkSchedule.effective_from <= today,
-            db.or_(
-                WorkSchedule.effective_until == None,   # noqa: E711
-                WorkSchedule.effective_until >= today,
-            ),
-        ).order_by(WorkSchedule.effective_from.desc()).first()
-
-        if not sched or not sched.shift_id:
-            continue
-
-        shift = Shift.query.filter_by(id=sched.shift_id, is_active=True).first()
-        if not shift or shift.shift_type not in ("shift_1", "shift_2"):
-            continue
-
-        to_rotate.append((emp, sched, shift))
-
-    if not to_rotate:
-        current_app.logger.info(
-            "[auto_rotate] Tidak ada karyawan shift_1/shift_2 aktif — skip."
-        )
-        return 0
-
-    # ── 2. Helper: cari shift pasangan di kantor yang sama ───────────────────
-    def _get_partner_shift(current_shift):
-        target_type = "shift_2" if current_shift.shift_type == "shift_1" else "shift_1"
-        return Shift.query.filter_by(
-            office_id  = current_shift.office_id,
-            shift_type = target_type,
-            is_active  = True,
-        ).first()
-
-    # ── 3. Proses rotasi per karyawan ────────────────────────────────────────
-    for emp, sched, current_shift in to_rotate:
-        try:
-            partner_shift = _get_partner_shift(current_shift)
-
-            if partner_shift is None:
-                current_app.logger.warning(
-                    f"[auto_rotate] Tidak ada partner shift untuk "
-                    f"user={emp.id} shift={current_shift.shift_type} "
-                    f"office={current_shift.office_id} — skip."
-                )
-                continue
-
-            if sched.effective_from >= today:
-                # Schedule mulai hari ini → update langsung, tidak ada histori yang perlu dijaga
-                sched.shift_id        = partner_shift.id
-                sched.effective_until = next_sunday
-                sched.note            = f"[AUTO-ROTATE] Rotasi otomatis {today.isoformat()}"
-            else:
-                # Schedule lama → potong kemarin, buat record baru mulai hari ini
-                sched.effective_until = yesterday
-
-                db.session.add(WorkSchedule(
-                    user_id         = emp.id,
-                    office_id       = sched.office_id,
-                    shift_id        = partner_shift.id,
-                    work_days       = sched.work_days,
-                    day_off_day     = sched.day_off_day,
-                    effective_from  = today,
-                    effective_until = next_sunday,
-                    note            = f"[AUTO-ROTATE] Rotasi otomatis {today.isoformat()}",
-                    created_by      = None,  # system job, bukan user
-                ))
-
-            db.session.commit()
-            count += 1
-
-            current_app.logger.info(
-                f"[auto_rotate] {emp.full_name}: "
-                f"{current_shift.shift_type} → {partner_shift.shift_type} "
-                f"({today.isoformat()} s/d {next_sunday.isoformat()})"
-            )
-
-        except IntegrityError:
-            db.session.rollback()
-            current_app.logger.warning(
-                f"[auto_rotate] IntegrityError user={emp.id} — diabaikan."
-            )
-        except Exception as exc:
-            db.session.rollback()
-            current_app.logger.error(
-                f"[auto_rotate] Error user={emp.id}: {exc}"
-            )
-
-    current_app.logger.info(
-        f"[auto_rotate] Selesai — {count} karyawan dirotasi "
-        f"({today.isoformat()} s/d {next_sunday.isoformat()})."
-    )
-    return count
-
-
 def _notify_managers_absent(
     employee: User,
     work_date: date,

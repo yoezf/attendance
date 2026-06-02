@@ -1,12 +1,845 @@
 /* =============================================================================
    dashboard.css — Manager Dashboard Styles
+   CC Indonesia · Industrial Precision Design System
+   ─────────────────────────────────────────────────────────────────────────────
+
+   COLOUR THEORY FOUNDATION
+   ─────────────────────────────────────────────────────────────────────────────
+   Background surface: #F7F8FA (cool grey, L≈97, slight blue-grey tint)
+
+   Rule: On a cool-grey surface, ALL shift chips must follow one of two modes:
+     A) TINTED LIGHT  — low-saturation tinted background (8–12% saturation),
+                        text colour at ≥4.5:1 contrast against the chip bg.
+                        These feel "filed" — categorised but calm.
+     B) SATURATED     — fully saturated bg, white/near-white text.
+                        Used ONLY for night/dark-shift identity.
+
+   Mixing A and B chips randomly (old code) breaks visual hierarchy — the dark
+   chips (#1E3A5F, #1A1A2E) visually shout while light chips whisper, so the
+   row reads as chaotic rather than systematic.
+
+   SOLUTION: Adopt a unified "tinted pill" system for all shift chips,
+   with a consistent luminance band. Night shifts use the B (saturated-dark)
+   mode but the same structural rules (border, radius, padding).
+
+   SHIFT PALETTE — Analogous hue distribution around the brand's teal (#1B4F72)
+   shift_1  Morning-Day   → Warm amber     hue≈38   (contrast anchor: deep amber text)
+   shift_2  Night A       → Midnight navy  hue≈214  (dark mode chip, white text)
+   shift_3  Inventaris A  → Sage green     hue≈152  (light tinted)
+   shift_4  Inventaris B  → Cool teal      hue≈197  (brand family)
+   shift_5  Alert/Red     → Dusty rose     hue≈6    (danger family)
+   shift_6  Security/Mid  → Graphite-slate hue≈220  (darkest dark chip)
+   management Kantor      → Brand navy     hue≈207  (brand family, medium)
+
+   Every chip: 4px radius (structural, not pill — matches design intent).
+   Every chip: 1px border with shift-matched hue at 35% opacity.
+   Every chip: font IBM Plex Sans 600, 0.70rem, letter-spacing 0.01em.
+
+   TABLE SOLUTION (150+ rows)
+   ─────────────────────────────────────────────────────────────────────────────
+   • Sticky header with amber bottom border (already correct, keep)
+   • max-height: calc(100vh - 420px) with min-height: 320px
+   • Compact row height: 48px (avatar+name still breathes, saves space)
+   • Row counter visible: "Menampilkan X dari Y"
+   • Scrollbar styled, always-visible on webkit to telegraph scrollability
+   • Even/odd row shading: subtle, scannable at a glance
+   • "Jump to top" affordance via table header click
+
    ============================================================================= */
 
-/* ── Notifikasi Panel ────────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────────────────────
+   1. SECTION LABELS
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-section-label {
+  display: block;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--brand, #1b4f72);
+  border-left: 3px solid var(--accent, #d4860a);
+  padding-left: 8px;
+  margin: 1.5rem 0 0.85rem;
+}
+.mgr-section-note {
+  display: inline;
+  font-size: 0.7rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text-faint);
+  letter-spacing: 0;
+  text-transform: none;
+  margin-left: 0.5rem;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   2. STAT NOTE
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-stat-note {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  background: var(--brand-xlight, #f4f9fc);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 0.5rem 0.85rem;
+  margin-top: 0.5rem;
+  line-height: 1.5;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   3. STAT CARDS ROW — 7 uniform columns
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-stat-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+}
+.mgr-stat-card {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e2e8ef);
+  border-radius: var(--radius, 10px);
+  box-shadow: var(--shadow-xs);
+  border-top: 3px solid var(--border);
+  padding: 0.9rem 0.85rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.mgr-stat-card:hover {
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.mgr-stat-num {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f2537);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.mgr-stat-lbl {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint, #8dabbe);
+  line-height: 1.3;
+}
+.mgr-stat-success {
+  border-top-color: var(--success, #16783a);
+}
+.mgr-stat-warn {
+  border-top-color: var(--warning, #c47a00);
+}
+.mgr-stat-danger {
+  border-top-color: var(--danger, #b03a2e);
+}
+.mgr-stat-info {
+  border-top-color: var(--brand-mid, #2874a6);
+}
+.mgr-stat-neutral {
+  border-top-color: var(--text-faint, #8dabbe);
+  background: var(--bg);
+}
+
+@media (max-width: 1100px) {
+  .mgr-stat-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 768px) {
+  .mgr-stat-row {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .mgr-stat-num {
+    font-size: 1.5rem;
+  }
+}
+@media (max-width: 480px) {
+  .mgr-stat-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   4. SHIFT BREAKDOWN CARDS
+   ─────────────────────────────────────────────────────────────────────────────
+   FIX: Semua card mendapat left-border dengan warna sesuai shift-nya masing-
+   masing. Tidak ada card yang polos sedangkan card tetangganya bergaris.
+   Ini menciptakan ritme visual yang konsisten — setiap card IDENTIFIABLE
+   by its left border hue sebelum user membaca teks badge-nya.
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-shift-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.mgr-shift-card {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e2e8ef);
+  /* LEFT BORDER: pakai --s-ink dari token system di section 5 */
+  border-left: 3px solid var(--s-ink, var(--border));
+  border-radius: var(--radius, 10px);
+  box-shadow: var(--shadow-xs);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+  min-height: 110px;
+}
+.mgr-shift-card:hover {
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+
+/* Shift-specific left borders — semua lewat token --s-ink yang sudah dideklarasi
+   di section 5 bersama badge dan chip (SINGLE SOURCE OF TRUTH).
+   Tidak ada lagi nilai warna hardcoded di sini — cukup pastikan
+   .mgr-shift-card sudah pakai border-left-color: var(--s-ink). */
+
+.mgr-shift-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mgr-shift-card-divider {
+  height: 1px;
+  background: var(--border-light, #eef2f6);
+  margin: 0;
+}
+.mgr-shift-total {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: var(--text-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   5. SHIFT COLOUR TOKEN SYSTEM
+   ─────────────────────────────────────────────────────────────────────────────
+   Token warna per shift DIPUSATKAN di theme.css (section 12) melalui
+   variabel --s1-* hingga --sm-*. Dashboard.css hanya membaca variabel
+   tersebut — tidak ada nilai warna hardcoded di sini.
+
+   Palet baru (theme.css):
+   shift_1  Produksi Pagi    hue  38°  Amber       #FEF3DE / #7C3A00
+   shift_2  Produksi Malam   hue 270°  Ungu        #F0EAFF / #3B1A6B  ← BARU
+   shift_3  Inventaris A     hue 152°  Hijau sage  #E6FAF0 / #0F4A26
+   shift_4  Inventaris B     hue 193°  Teal        #E0F4FA / #0B4155
+   shift_5  Alert/Lainnya    hue  12°  Terakota    #FEF0EE / #7A1C0E
+   shift_6  Security         hue 228°  Indigo kuat #E8ECFF / #1A2A6C  ← BARU
+   mgmt     Manajemen/Kantor hue 207°  Navy brand  #E8F2FF / #143358
+
+   Semua ≥ 7:1 WCAG 2.1 §1.4.3. Lihat theme.css untuk nilai lengkap.
+   ─────────────────────────────────────────────────────────────────────────────*/
+
+/* Token per-shift sudah dideklarasi di theme.css section 12.
+   Dashboard.css tidak mendefinisikan ulang — theme.css adalah sumber tunggal. */
+
+/* ── CARD: gunakan --s-ink untuk left border ── */
+.mgr-shift-card {
+  border-left-color: var(--s-ink, var(--border));
+}
+
+/* ── BADGE (dalam card header) ── */
+.mgr-shift-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 3px 8px 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  background: var(--s-bg, #f0f4f8);
+  color: var(--s-text, #2c3e50);
+  border: 1px solid var(--s-border, #cdd8e3);
+}
+
+/* ── CHIP (di tabel kolom Shift) ── */
+.shift-chip {
+  display: inline-block;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  background: var(--s-bg, #f0f4f8);
+  color: var(--s-text, #2c3e50);
+  border: 1px solid var(--s-border, #cdd8e3);
+}
+
+/* ── Stat numbers inside shift card ── */
+.mgr-shift-stats {
+  display: flex;
+  gap: 0;
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.mgr-shift-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  position: relative;
+}
+.mgr-shift-stat + .mgr-shift-stat::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--border-light, #eef2f6);
+}
+.mgr-shift-stat[data-zero="true"] {
+  display: none;
+}
+.mgr-shift-stat-num {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.mgr-shift-stat-lbl {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  text-align: center;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.mgr-shift-stat-sub {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.62rem;
+  color: var(--warning, #c47a00);
+  text-align: center;
+  margin-top: 1px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mgr-shift-stat--hadir .mgr-shift-stat-num {
+  color: var(--success, #16783a);
+}
+.mgr-shift-stat--absent .mgr-shift-stat-num {
+  color: var(--danger, #b03a2e);
+}
+.mgr-shift-stat--izin .mgr-shift-stat-num {
+  color: var(--brand-mid, #2874a6);
+}
+.mgr-shift-stat--sakit .mgr-shift-stat-num {
+  color: var(--warning, #c47a00);
+}
+.mgr-shift-stat--late .mgr-shift-stat-num {
+  color: var(--warning, #c47a00);
+}
+.mgr-shift-stat--pending .mgr-shift-stat-num {
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .mgr-shift-breakdown {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 580px) {
+  .mgr-shift-breakdown {
+    grid-template-columns: 1fr;
+  }
+  .mgr-shift-card {
+    min-height: unset;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   6. ATTENDANCE TABLE CARD
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-table-card {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e2e8ef);
+  border-radius: var(--radius, 10px);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  /* FIX: jarak dari mgr-shift-breakdown — sebelumnya 0, sekarang konsisten
+     dengan gap antar section lain di halaman (≈1.5rem = 24px) */
+  margin-top: 1.5rem;
+}
+.mgr-table-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem 0.75rem;
+  border-bottom: 1px solid var(--border-light);
+  flex-wrap: wrap;
+}
+.mgr-table-title {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f2537);
+  align-self: center;
+  white-space: nowrap;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   7. FILTER TABS
+   ─────────────────────────────────────────────────────────────────────────────
+   FIX: Shift filter tabs kini menggunakan sistem warna SAMA dengan chips.
+   "Semua Shift" → neutral outlined (tidak berwarna, netral).
+   Saat ACTIVE: chip warna tampil solid + ring 2px sesuai hue-nya masing-masing.
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-filter-tabs-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+}
+.mgr-filter-tabs {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.mgr-filter-tabs--shift {
+  justify-content: flex-end;
+}
+
+/* Base status filter tab */
+.mgr-filter-tab {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.73rem;
+  font-weight: 500;
+  padding: 0.28rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
+  white-space: nowrap;
+}
+.mgr-filter-tab:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.mgr-filter-tab.active {
+  background: var(--brand-light, #eaf2f8);
+  border-color: transparent;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* Shift filter tab — warna dari token --s-* yang sama dengan chip dan card
+   Inactive: tampil dengan bg/text/border shift-nya (identik dengan chip di tabel)
+   Active:   lebih tegas — border solid 2px --s-ink + box-shadow tipis
+   Hover:    opacity sedikit turun untuk feedback */
+.mgr-filter-tab--shift {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.26rem 0.65rem;
+  border-radius: 4px;
+  cursor: pointer;
+  /* Token defaults (fallback jika shift tidak dikenali) */
+  background: var(--s-bg, var(--bg-card));
+  color: var(--s-text, var(--text-secondary));
+  border: 1px solid var(--s-border, var(--border));
+  transition:
+    opacity 0.12s,
+    box-shadow 0.12s,
+    border-color 0.12s;
+}
+.mgr-filter-tab--shift:hover {
+  opacity: 0.82;
+}
+.mgr-filter-tab--shift.active {
+  /* Saat aktif: border lebih tebal (2px) dengan warna --s-ink */
+  border: 2px solid var(--s-ink, var(--brand));
+  /* Ring luar tipis untuk emphasis tambahan */
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--s-ink, var(--brand)) 22%, transparent);
+  /* bg dan text SAMA — tidak perlu override, token sudah tepat */
+  background: var(--s-bg, var(--bg-card));
+  color: var(--s-text, var(--text-secondary));
+}
+
+/* "Semua Shift" — neutral, tidak punya hue */
+.mgr-filter-tab--shift[data-shift="all"] {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  --s-ink: var(--brand);
+}
+.mgr-filter-tab--shift[data-shift="all"]:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  opacity: 1;
+}
+.mgr-filter-tab--shift[data-shift="all"].active {
+  background: var(--bg-card);
+  color: var(--brand);
+  border: 2px solid var(--brand);
+  box-shadow: 0 0 0 2px rgba(27, 79, 114, 0.16);
+}
+
+.sft-time {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.62rem;
+  opacity: 0.7;
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+@media (max-width: 640px) {
+  .mgr-filter-tabs-wrap {
+    align-items: flex-start;
+  }
+  .mgr-filter-tabs,
+  .mgr-filter-tabs--shift {
+    justify-content: flex-start;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   8. ATTENDANCE TABLE
+   ─────────────────────────────────────────────────────────────────────────────
+   MASALAH TABEL 150 KARYAWAN:
+   Solusi arsitektur:
+   1. max-height = dynamic viewport minus approx header+filter height
+      → TIDAK perlu scroll seluruh halaman, data grid scrollable mandiri
+   2. min-height agar grid tidak collapse saat data sedikit
+   3. Row height compact: td padding dikurangi dari 0.65rem → 0.5rem
+      → 150 rows × 48px = 7200px; dengan max-height 480px user bisa
+        lihat ±10 rows sekaligus, scroll smooth
+   4. Sticky thead (sudah ada, pertahankan)
+   5. Scrollbar ALWAYS visible (tidak hanya on-hover) — telegraphs overflow
+   6. Zebra striping: odd row putih, even row #F9FAFB — scan 150 rows lebih mudah
+   7. Visible row counter "Menampilkan X dari Y karyawan"
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Row counter bar */
+.table-row-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 1.1rem;
+  background: var(--bg, #f7f8fa);
+  border-bottom: 1px solid var(--border-light);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+.table-row-counter strong {
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.table-scroll-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  opacity: 0.8;
+}
+.table-scroll-hint svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Table wrap — the key fix for large datasets */
+.table-wrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  /* 10 baris × ±49px/baris = ~490px + thead ~42px = ~532px
+     calc ini memastikan minimal 10 baris terlihat sebelum scroll */
+  max-height: calc(100vh - 280px);
+  min-height: 532px;
+  /* Always show scrollbar — user must know there's more data */
+  scrollbar-width: thin;
+  scrollbar-color: #93c4e0 #e8f2fa;
+  /* Smooth scrolling */
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Webkit — ALWAYS visible scrollbar (not just on hover) */
+.table-wrap::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.table-wrap::-webkit-scrollbar-track {
+  background: #e8f2fa;
+  border-radius: 0;
+}
+.table-wrap::-webkit-scrollbar-thumb {
+  background: #93c4e0;
+  border-radius: 99px;
+  border: 1px solid #e8f2fa;
+}
+.table-wrap::-webkit-scrollbar-thumb:hover {
+  background: #1d6fa4;
+}
+.table-wrap::-webkit-scrollbar-corner {
+  background: #e8f2fa;
+}
+
+/* Table itself */
+.mgr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.82rem;
+  /* table-layout: fixed enables faster render for 150 rows */
+  table-layout: auto;
+}
+
+/* Sticky header */
+.mgr-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+  /* Hairline shadow to separate from scrolling rows */
+  box-shadow:
+    0 1px 0 var(--border-light),
+    0 2px 4px rgba(15, 37, 64, 0.04);
+  padding: 0.55rem 1rem;
+  text-align: left;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #7a99b0;
+  border-bottom: 2px solid var(--accent, #d4860a);
+  white-space: nowrap;
+}
+.mgr-table thead th:first-child {
+  padding-left: 1.1rem;
+}
+/* Column widths for scannability */
+.mgr-table thead th:nth-child(1) {
+  min-width: 180px;
+} /* Karyawan */
+.mgr-table thead th:nth-child(2) {
+  min-width: 120px;
+} /* Shift */
+.mgr-table thead th:nth-child(3) {
+  min-width: 80px;
+} /* Masuk */
+.mgr-table thead th:nth-child(4) {
+  min-width: 80px;
+} /* Keluar */
+.mgr-table thead th:nth-child(5) {
+  min-width: 90px;
+} /* Status */
+
+/* Body rows — compact but readable */
+.mgr-table tbody tr {
+  border-bottom: 1px solid var(--border-light, #eef2f6);
+  transition: background 0.08s;
+}
+/* Zebra striping — dramatically improves scan for 150 rows */
+.mgr-table tbody tr:nth-child(even) {
+  background: #f9fafb;
+}
+.mgr-table tbody tr:nth-child(odd) {
+  background: #ffffff;
+}
+.mgr-table tbody tr:last-child {
+  border-bottom: none;
+}
+.mgr-table tbody tr:hover {
+  background: #eaf2f8 !important;
+}
+/* Row that is filtered/hidden */
+.mgr-table tbody tr[style*="display: none"] {
+  display: none;
+}
+
+.mgr-table td {
+  /* Compact: was 0.65rem → now 0.5rem top/bottom = ~48px row height */
+  padding: 0.5rem 1rem;
+  vertical-align: middle;
+  color: var(--text-secondary);
+}
+.mgr-table td:first-child {
+  padding-left: 1.1rem;
+}
+
+/* Mono time cells */
+.mgr-td-mono {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+/* Empty state */
+.mgr-empty {
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 0.83rem;
+  padding: 2.5rem 1rem;
+  font-family: "IBM Plex Sans", sans-serif;
+}
+
+/* Employee cell */
+.mgr-employee-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.mgr-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--brand, #1b4f72);
+  color: #fff;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  /* Subtle ring so avatar reads on both white and grey rows */
+  box-shadow: 0 0 0 1.5px rgba(27, 79, 114, 0.15);
+}
+.mgr-avatar-sm {
+  width: 28px;
+  height: 28px;
+  font-size: 0.62rem;
+  border-radius: 6px;
+}
+.mgr-emp-name {
+  display: block;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--text-primary, #0f2537);
+  line-height: 1.3;
+  /* Truncate long names gracefully */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+.mgr-emp-dept {
+  display: block;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  color: var(--text-faint, #8dabbe);
+  margin-top: 1px;
+  letter-spacing: 0.01em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   9. STATUS PILLS
+   ───────────────────────────────────────────────────────────────────────────── */
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.pill-present {
+  background: var(--success-bg, #e6f4ed);
+  color: var(--success, #16783a);
+  border-color: #a7d7bb;
+}
+.pill-late {
+  background: var(--warning-bg, #fef3c7);
+  color: var(--warning, #c47a00);
+  border-color: #fcd34d;
+}
+.pill-absent {
+  background: var(--danger-bg, #fdecea);
+  color: var(--danger, #b03a2e);
+  border-color: #fecaca;
+}
+.pill-off {
+  background: var(--border);
+  color: var(--text-muted);
+}
+.pill-sick {
+  background: #fef9c3;
+  color: #713f12;
+  border-color: #fde047;
+}
+.pill-izin {
+  background: var(--brand-light, #eaf2f8);
+  color: var(--brand, #1b4f72);
+  border-color: #a8cbdf;
+}
+.pill-pending {
+  background: var(--bg, #f7f8fa);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+/* Late badge */
+.late-badge-sm {
+  display: inline-block;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--warning, #c47a00);
+  background: var(--warning-bg, #fef3c7);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   10. NOTIFICATION PANEL
+   ───────────────────────────────────────────────────────────────────────────── */
 .dash-notif-panel {
-  background: var(--color-background-warning, #fffbeb);
-  border: 1px solid var(--color-border-warning, #fde68a);
-  border-radius: 12px;
+  background: var(--warning-bg, #fef3c7);
+  border: 1px solid #f0e0b0;
+  border-left: 3px solid var(--warning, #c47a00);
+  border-radius: var(--radius, 10px);
   overflow: hidden;
   margin-bottom: 0;
 }
@@ -14,30 +847,32 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-warning, #fde68a);
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid #f0e0b0;
+  gap: 0.5rem;
 }
 .dash-notif-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 7px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: var(--color-text-primary);
+  color: var(--text-primary);
 }
 .dash-notif-title-row svg {
-  color: var(--color-text-warning, #d97706);
+  color: var(--warning);
   flex-shrink: 0;
 }
 .dash-notif-badge {
-  background: var(--color-background-danger, #fee2e2);
-  color: var(--color-text-danger, #dc2626);
-  font-size: 11px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
   font-weight: 700;
-  line-height: 1;
   min-width: 18px;
   height: 18px;
-  border-radius: 9px;
+  border-radius: 4px;
   padding: 0 5px;
   display: flex;
   align-items: center;
@@ -45,19 +880,20 @@
 }
 .dash-notif-read-all-btn {
   background: none;
-  border: 1px solid var(--color-border-secondary);
-  border-radius: 6px;
+  border: 1px solid rgba(176, 114, 0, 0.3);
+  border-radius: var(--radius-xs);
   cursor: pointer;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  padding: 4px 10px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.73rem;
+  color: var(--warning);
+  padding: 3px 9px;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background 0.12s,
+    color 0.12s;
 }
 .dash-notif-read-all-btn:hover {
-  background: var(--color-background-secondary);
-  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--text-primary);
 }
 .dash-notif-list {
   display: flex;
@@ -67,44 +903,45 @@
 .dash-notif-item {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-tertiary, #f3f4f6);
-  transition: background 0.12s;
+  gap: 10px;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid rgba(240, 224, 176, 0.5);
+  transition: background 0.1s;
 }
 .dash-notif-item:last-child {
   border-bottom: none;
 }
 .dash-notif-item:hover {
-  background: var(--color-background-secondary);
+  background: rgba(255, 255, 255, 0.4);
 }
 .dash-notif-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: var(--color-background-warning, #fef3c7);
-  color: var(--color-text-warning, #d97706);
+  background: #fde68a;
+  color: var(--warning);
 }
 .dash-notif-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 .dash-notif-icon.dash-notif-icon--leave_review {
-  background: var(--color-background-info, #eff6ff);
-  color: var(--color-text-info, #3b82f6);
+  background: var(--brand-light);
+  color: var(--brand);
 }
 .dash-notif-content {
   flex: 1;
   min-width: 0;
 }
 .dash-notif-item-title {
-  font-size: 13px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: var(--color-text-primary);
+  color: var(--text-primary);
   margin: 0 0 2px;
   line-height: 1.4;
   white-space: nowrap;
@@ -112,8 +949,9 @@
   text-overflow: ellipsis;
 }
 .dash-notif-item-body {
-  font-size: 12px;
-  color: var(--color-text-secondary);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.75rem;
+  color: var(--text-muted);
   margin: 0 0 3px;
   line-height: 1.45;
   display: -webkit-box;
@@ -122,356 +960,37 @@
   overflow: hidden;
 }
 .dash-notif-item-time {
-  font-size: 11px;
-  color: var(--color-text-tertiary);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  color: var(--text-faint);
   margin: 0;
 }
 .dash-notif-close {
   background: none;
   border: none;
   cursor: pointer;
-  padding: 4px;
-  color: var(--color-text-tertiary);
-  border-radius: 6px;
+  padding: 3px;
+  color: var(--text-faint);
+  border-radius: 4px;
   transition:
-    background 0.12s,
-    color 0.12s;
+    background 0.1s,
+    color 0.1s;
   flex-shrink: 0;
 }
 .dash-notif-close:hover {
-  background: var(--color-background-secondary);
-  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--text-primary);
 }
 .dash-notif-close svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   display: block;
 }
 
-/* ── Section labels ──────────────────────────────────────────────────────── */
-.mgr-section-label {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.mgr-section-note {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--color-text-tertiary);
-  font-style: italic;
-}
-.mgr-stat-note {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  background: var(--color-background-secondary, #f9fafb);
-  border: 1px solid var(--color-border-secondary, #e5e7eb);
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-top: -4px;
-  line-height: 1.5;
-}
-
-/* ── Stat neutral ────────────────────────────────────────────────────────── */
-.mgr-stat-neutral {
-  background: var(--color-background-secondary, #f9fafb);
-  border-color: var(--color-border-secondary, #e5e7eb);
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   SHIFT BREAKDOWN — 7 Shift Grid
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-.mgr-shift-breakdown {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.mgr-shift-card {
-  background: var(--color-background-primary, #fff);
-  border: 1px solid var(--color-border-primary, #e5e7eb);
-  border-radius: 12px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: box-shadow 0.15s;
-}
-.mgr-shift-card:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-/* Midnight shift card — left border indicator untuk shift_2, shift_5, shift_6 */
-.mgr-shift-card--midnight {
-  border-left: 3px solid #6366f1;
-}
-
-.mgr-shift-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mgr-shift-card-divider {
-  height: 1px;
-  background: var(--color-border-primary, #e5e7eb);
-  margin: 0 -2px;
-}
-
-/* ── Badge shift ─────────────────────────────────────────────────────────── */
-.mgr-shift-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 9px 3px 7px;
-  border-radius: 20px;
-}
-
-/* 7 Warna shift */
-.mgr-shift-badge--shift_3 {
-  background: #dcfce7;
-  color: #15803d;
-}
-.mgr-shift-badge--shift_1 {
-  background: #fef9c3;
-  color: #854d0e;
-}
-.mgr-shift-badge--management {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-.mgr-shift-badge--shift_4 {
-  background: #fdf4ff;
-  color: #7e22ce;
-}
-.mgr-shift-badge--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
-}
-.mgr-shift-badge--shift_5 {
-  background: #fef2f2;
-  color: #991b1b;
-}
-.mgr-shift-badge--shift_6 {
-  background: #0f172a;
-  color: #f8fafc;
-}
-
-.mgr-shift-total {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  font-weight: 500;
-}
-
-/* ── Stats row ───────────────────────────────────────────────────────────── */
-.mgr-shift-stats {
-  display: flex;
-  gap: 10px 14px;
-  flex-wrap: wrap;
-}
-.mgr-shift-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 36px;
-}
-.mgr-shift-stat[data-zero="true"] {
-  display: none;
-}
-.mgr-shift-stat-num {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.mgr-shift-stat-lbl {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  text-align: center;
-  margin-top: 2px;
-}
-.mgr-shift-stat-sub {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-  text-align: center;
-  margin-top: 1px;
-  line-height: 1.2;
-}
-
-/* Status colors */
-.mgr-shift-stat--hadir {
-  color: #16a34a;
-}
-.mgr-shift-stat--absent {
-  color: #dc2626;
-}
-.mgr-shift-stat--izin {
-  color: #3b82f6;
-}
-.mgr-shift-stat--sakit {
-  color: #f59e0b;
-}
-.mgr-shift-stat--pending {
-  color: var(--color-text-secondary);
-}
-
-/* Responsive */
-@media (max-width: 900px) {
-  .mgr-shift-breakdown {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
 @media (max-width: 640px) {
-  .mgr-shift-breakdown {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   SHIFT CHIPS di tabel
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-.shift-chip {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 20px;
-  white-space: nowrap;
-}
-.shift-chip--shift_3 {
-  background: #dcfce7;
-  color: #15803d;
-}
-.shift-chip--shift_1 {
-  background: #fef9c3;
-  color: #854d0e;
-}
-.shift-chip--management {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-.shift-chip--shift_4 {
-  background: #fdf4ff;
-  color: #7e22ce;
-}
-.shift-chip--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
-}
-.shift-chip--shift_5 {
-  background: #fef2f2;
-  color: #991b1b;
-}
-.shift-chip--shift_6 {
-  background: #0f172a;
-  color: #f8fafc;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   FILTER TABS — Dua baris: status + shift (7 shift)
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-.mgr-filter-tabs-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-end;
-}
-.mgr-filter-tabs--shift {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.mgr-filter-tab--shift {
-  font-size: 11px;
-  padding: 3px 9px;
-  border-radius: 20px;
-  font-weight: 600;
-  border: 1.5px solid transparent;
-  background: var(--color-background-secondary, #f3f4f6);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.mgr-filter-tab--shift:hover {
-  opacity: 0.85;
-}
-
-/* Warna per shift */
-.mgr-filter-tab--shift.shift-chip--shift_3 {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #bbf7d0;
-}
-.mgr-filter-tab--shift.shift-chip--shift_1 {
-  background: #fef9c3;
-  color: #854d0e;
-  border-color: #fde047;
-}
-.mgr-filter-tab--shift.shift-chip--management {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border-color: #93c5fd;
-}
-.mgr-filter-tab--shift.shift-chip--shift_4 {
-  background: #fdf4ff;
-  color: #7e22ce;
-  border-color: #e9d5ff;
-}
-.mgr-filter-tab--shift.shift-chip--shift_2 {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: #c4b5fd;
-}
-.mgr-filter-tab--shift.shift-chip--shift_5 {
-  background: #fef2f2;
-  color: #991b1b;
-  border-color: #fca5a5;
-}
-.mgr-filter-tab--shift.shift-chip--shift_6 {
-  background: #0f172a;
-  color: #f8fafc;
-  border-color: #475569;
-}
-
-/* Waktu kecil dalam tombol filter */
-.sft-time {
-  font-size: 10px;
-  opacity: 0.75;
-  font-weight: 400;
-  margin-left: 2px;
-}
-
-/* Active state: tambah outline */
-.mgr-filter-tab--shift.active {
-  box-shadow: 0 0 0 2px currentColor;
-}
-.mgr-filter-tab--shift[data-shift="all"].active {
-  background: var(--color-background-secondary);
-  color: var(--color-text-primary);
-  box-shadow: 0 0 0 2px var(--color-border-secondary, #9ca3af);
-}
-
-@media (max-width: 640px) {
-  .mgr-filter-tabs-wrap {
-    align-items: flex-start;
-  }
-  .mgr-filter-tabs--shift {
-    justify-content: flex-start;
-  }
   .dash-notif-header {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
   }
   .dash-notif-item-title {
     white-space: normal;
@@ -480,56 +999,395 @@
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   STATUS PILLS
-   ═══════════════════════════════════════════════════════════════════════════ */
-.pill-izin {
-  background: #dbeafe;
-  color: #1d4ed8;
+/* ─────────────────────────────────────────────────────────────────────────────
+   11. CHECK-IN STRIP (manager's own attendance)
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-checkin-section {
+  margin-bottom: 0;
 }
-.pill-sick {
-  background: #fef3c7;
-  color: #92400e;
-}
-.pill-pending {
-  background: var(--color-background-secondary, #f3f4f6);
-  color: var(--color-text-secondary);
-}
-
-/* ── Late badge kecil (dalam sel tabel) ──────────────────────────────────── */
-.late-badge-sm {
-  display: inline-block;
-  font-size: 10px;
+.mgr-checkin-section-label {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
   font-weight: 700;
-  color: #b45309;
-  background: #fef3c7;
-  border-radius: 4px;
-  padding: 0 4px;
-  margin-left: 4px;
-  vertical-align: middle;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand);
+  border-left: 3px solid var(--accent, #d4860a);
+  padding-left: 8px;
+  margin-bottom: 0.6rem;
+  display: block;
+}
+.mgr-checkin-strip {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 10px);
+  box-shadow: var(--shadow-xs);
+  padding: 0.85rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
-/* ── Chart card ──────────────────────────────────────────────────────────── */
-.mgr-chart-empty {
-  text-align: center;
-  padding: 16px 0 8px;
-  font-size: 13px;
-  color: var(--color-text-tertiary);
-  margin: 0;
+/* GPS status */
+.mgr-gps-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  border: 1px solid var(--border-light);
+  white-space: nowrap;
 }
-.mgr-chart-card {
-  background: var(--color-background-primary, #fff);
-  border: 1px solid var(--color-border-primary, #e5e7eb);
-  border-radius: 12px;
-  padding: 16px;
+.gps-detecting {
+  color: var(--text-muted);
+}
+.gps-inside {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: #a7d7bb;
+}
+.gps-outside {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: #f0e0b0;
+}
+.gps-error {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: #f0e0b0;
+}
+.gps-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.gps-detecting .gps-status-dot {
+  background: var(--text-faint);
+  animation: pulse-dot 1.5s ease infinite;
+}
+.gps-inside .gps-status-dot {
+  background: var(--success);
+}
+.gps-outside .gps-status-dot {
+  background: var(--warning);
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Time row */
+.mgr-time-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 1;
+  min-width: 0;
+}
+.mgr-time-item {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-bottom: 0;
+  align-items: center;
+  padding: 0 1rem;
+  gap: 1px;
+}
+.mgr-time-label {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.mgr-time-value {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.mgr-time-set {
+  color: var(--text-primary);
+}
+.mgr-time-sep {
+  width: 1px;
+  height: 28px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+/* Late badge in check-in strip */
+.late-badge {
+  display: inline-block;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--warning, #c47a00);
+  background: var(--warning-bg);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* Check-in button */
+.btn-mgr-checkin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.52rem 1.1rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s,
+    opacity 0.15s;
+  white-space: nowrap;
+  background: var(--success, #16783a);
+  color: #fff;
+  margin-left: auto;
+}
+.btn-mgr-checkin svg {
+  flex-shrink: 0;
+}
+.btn-mgr-checkin:hover:not(:disabled) {
+  background: #125f2e;
+  box-shadow: 0 2px 8px rgba(22, 120, 58, 0.25);
+}
+.btn-mgr-checkin:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn-mgr-checkout {
+  background: var(--accent, #d4860a);
+}
+.btn-mgr-checkout:hover:not(:disabled) {
+  background: var(--accent-dark, #b45309);
+}
+.btn-mgr-done {
+  background: var(--border);
+  color: var(--text-muted);
+}
+.btn-mgr-absent {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.btn-checkin-out-warning {
+  background: var(--warning-bg) !important;
+  color: var(--warning) !important;
+  border: 1px solid #f0e0b0 !important;
+}
+.btn-checkin-out-warning:hover:not(:disabled) {
+  background: #fde68a !important;
+  color: #78350f !important;
+}
+
+/* Check-in note */
+.checkin-note {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.74rem;
+  color: var(--text-faint);
+  margin-top: 0.35rem;
+  padding: 0 0.1rem;
+  min-height: 1.2em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   12. PENDING LEAVES
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.mgr-pending-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
+  transition: box-shadow 0.12s;
+}
+.mgr-pending-item:hover {
+  box-shadow: var(--shadow);
+}
+.mgr-pending-info {
+  flex: 1;
+  min-width: 0;
+}
+.mgr-pending-name {
+  display: block;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 600;
+  font-size: 0.83rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mgr-pending-detail {
+  display: block;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  margin-top: 1px;
+}
+.mgr-pending-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+.btn-approve {
+  padding: 0.3rem 0.75rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid #a7d7bb;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.btn-approve:hover {
+  background: #c6edd8;
+}
+.btn-reject {
+  padding: 0.3rem 0.75rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.btn-reject:hover {
+  background: #fad3cf;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   13. SHIFT INFO CARD (employee dashboard)
+   ───────────────────────────────────────────────────────────────────────────── */
+.shift-info-card {
+  background: var(--bg, #f7f8fa);
+  border-left: 3px solid var(--shift-color, var(--brand));
+  padding: 0.6rem 0.875rem;
+  border-radius: var(--radius-xs);
+  margin-bottom: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.shift-info-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.shift-info-card .shift-label {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.shift-time-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--shift-color, var(--brand));
+  background: rgba(27, 79, 114, 0.08);
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.shift-windows {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shift-window-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+.shift-window-icon {
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+.shift-window-label {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.62rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+.shift-window-value {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.shift-window-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   14. CHART CARD
+   ───────────────────────────────────────────────────────────────────────────── */
+.mgr-chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.mgr-chart-empty {
+  text-align: center;
+  padding: 1rem 0 0.5rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+  margin: 0;
 }
 .mgr-chart-summary {
   display: flex;
-  gap: 24px;
+  gap: 1.25rem;
   flex-wrap: wrap;
 }
 .mgr-chart-sum-item {
@@ -538,13 +1396,19 @@
   gap: 2px;
 }
 .mgr-chart-sum-num {
-  font-size: 22px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 .mgr-chart-sum-lbl {
-  font-size: 11px;
-  color: var(--color-text-secondary);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
 }
 .mgr-chart-wrap {
   position: relative;
@@ -552,125 +1416,15 @@
   height: 220px;
 }
 
-@media (max-width: 640px) {
-  .mgr-chart-summary {
-    gap: 16px;
-  }
+/* ─────────────────────────────────────────────────────────────────────────────
+   15. MISC
+   ───────────────────────────────────────────────────────────────────────────── */
+tr[data-source="correction"] {
+  background-color: rgba(212, 134, 10, 0.04) !important;
 }
-
-/* =============================================================================
-   BUG-5 FIX — Checkout button warning state
-   Tombol checkout di luar jam kerja → tampilkan kuning sebagai hint,
-   bukan disabled/hidden. Backend yang validasi, bukan frontend.
-   ============================================================================= */
-
-.btn-checkin-out-warning {
-  background: var(--color-background-warning, #fef3c7) !important;
-  color: var(--color-text-warning, #92400e) !important;
-  border-color: var(--color-border-warning, #fde68a) !important;
-}
-
-.btn-checkin-out-warning:hover:not(:disabled) {
-  background: #fde68a !important;
-  color: #78350f !important;
-}
-
-/* =============================================================================
-   BUG-9 FIX — Shift info card di dashboard karyawan
-   Menampilkan info shift aktif dan window check-in/check-out secara jelas.
-   ============================================================================= */
-
-/* ── Shift Info Card (redesign) ───────────────────────────────────────────── */
-.shift-info-card {
-  background: var(--color-background-secondary, #f9fafb);
-  border-left: 3px solid var(--shift-color, #4f6ef7);
-  padding: 0.6rem 0.875rem;
-  border-radius: 0.375rem;
-  margin-bottom: 0.875rem;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.shift-info-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.shift-info-card .shift-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  letter-spacing: 0.01em;
-}
-
-.shift-time-badge {
-  font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--shift-color, #4f6ef7);
-  background: rgba(79, 110, 247, 0.08);
-  padding: 2px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.shift-windows {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.shift-window-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-}
-
-.shift-window-icon {
-  color: var(--color-text-tertiary, #9ca3af);
-  flex-shrink: 0;
-}
-
-.shift-window-item--out .shift-window-icon {
-  color: var(--color-text-tertiary, #9ca3af);
-}
-
-.shift-window-label {
-  font-size: 10px;
-  color: var(--color-text-tertiary, #9ca3af);
-  white-space: nowrap;
-}
-
-.shift-window-value {
-  font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary, #374151);
-  white-space: nowrap;
-}
-
-.shift-window-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--color-border, #e5e7eb);
-  flex-shrink: 0;
-  margin: 0 4px;
-}
-
-/* =============================================================================
-   BUG-8 FIX — Badge koreksi di tabel report
-   Badge source=correction mudah dibedakan dari badge status utama.
-   ============================================================================= */
-
 .badge.bg-secondary {
   opacity: 0.8;
   font-size: 0.65em;
 }
 
-tr[data-source="correction"] {
-  background-color: rgba(255, 193, 7, 0.05);
-}
+/* eof — dashboard.css */

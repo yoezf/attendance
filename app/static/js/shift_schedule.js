@@ -14,6 +14,7 @@
 // ─── State ────────────────────────────────────────────────────────────────────
 let _activeOffice = "";
 let _activeShift = ""; // filter kartu shift
+let _activeDept = ""; // filter departemen
 let _setEmp = null;
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
@@ -101,7 +102,8 @@ function filterTable(officeId, shiftType) {
     const matchOffice =
       !_activeOffice || row.dataset.officeId === _activeOffice;
     const matchShift = !_activeShift || row.dataset.shiftType === _activeShift;
-    row.style.display = matchOffice && matchShift ? "" : "none";
+    const matchDept = !_activeDept || row.dataset.deptId === _activeDept;
+    row.style.display = matchOffice && matchShift && matchDept ? "" : "none";
   });
 
   // Pill filter shift
@@ -320,33 +322,29 @@ function openSetModal(emp) {
     badgeEl.innerHTML = "";
   }
 
-  // Populate shift dropdown (difilter per kantor karyawan)
+  // Populate shift dropdown — gunakan SHIFTS_FLAT (deduplikasi per shift_type)
   const sel = document.getElementById("set-shift-id");
   sel.innerHTML = '<option value="">Pilih shift...</option>';
-  const officeData = SHIFTS_BY_OFFICE[emp.office_id];
-  if (officeData) {
-    officeData.shifts.forEach((s) => {
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = `${s.type_label}  ·  ${s.time_range}`;
-      if (emp.shift && emp.shift.id === s.id) opt.selected = true;
-      sel.appendChild(opt);
-    });
-  }
+  const shiftsFlat = typeof SHIFTS_FLAT !== "undefined" ? SHIFTS_FLAT : [];
+  shiftsFlat.forEach((s) => {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = s.type_label + "  ·  " + s.time_range;
+    if (emp.shift && emp.shift.type === s.type) opt.selected = true;
+    sel.appendChild(opt);
+  });
 
-  // Default: Senin depan → Minggu (1 minggu penuh, Senin–Minggu)
-  // dow: 0=Minggu,1=Sen,2=Sel,...,6=Sab
-  // Minggu → +1 hari, Senin → +7 hari (minggu depan), selain itu → sisa ke Senin berikutnya
+  // Default: mulai Senin depan, tanpa batas akhir (open-ended).
+  // Mengosongkan effective_until agar schedule tidak kadaluarsa otomatis —
+  // manager harus secara eksplisit mengisi batas akhir jika memang diperlukan.
   const today = new Date();
   const dow = today.getDay();
   const toMonday = dow === 0 ? 1 : dow === 1 ? 7 : 8 - dow;
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + toMonday);
-  const nextSunday = new Date(nextMonday);
-  nextSunday.setDate(nextMonday.getDate() + 6); // Senin + 6 = Minggu
 
   document.getElementById("set-eff-from").value = isoDate(nextMonday);
-  document.getElementById("set-eff-until").value = isoDate(nextSunday);
+  document.getElementById("set-eff-until").value = ""; // open-ended: tidak ada tanggal akhir
 
   openModal("modal-set");
 }
@@ -685,6 +683,7 @@ async function submitSwap() {
 /** State bulk modal */
 const _bulk = {
   filteredOffice: "", // office_id aktif di filter dropdown
+  filteredDept: "", // department_id aktif di filter dropdown
   searchText: "", // teks search saat ini
   selectedSet: new Set(), // ← SOURCE OF TRUTH: id karyawan yang dipilih
 };
@@ -694,12 +693,17 @@ const _bulk = {
 function openBulkModal() {
   // Reset state sepenuhnya
   _bulk.filteredOffice = _activeOffice || "";
+  _bulk.filteredDept = _activeDept || "";
   _bulk.searchText = "";
   _bulk.selectedSet = new Set();
 
   // Reset UI
   document.getElementById("bulk-search").value = "";
   document.getElementById("bulk-error").style.display = "none";
+
+  // Reset dept filter dropdown to match current state
+  const deptSel = document.getElementById("bulk-filter-dept");
+  if (deptSel) deptSel.value = _bulk.filteredDept;
 
   // Populate office dropdown filter
   const offSel = document.getElementById("bulk-filter-office");
@@ -719,17 +723,17 @@ function openBulkModal() {
   _renderBulkTable();
   _renderBulkChips();
 
-  // Default dates: Senin depan → Minggu (1 minggu penuh, Senin–Minggu)
+  // Default dates: mulai Senin depan, tanpa batas akhir (open-ended).
+  // effective_until dikosongkan agar schedule berlaku selamanya sampai diganti.
+  // Manager harus mengisi tanggal akhir secara eksplisit jika ingin membatasi periode.
   const today = new Date();
   const dow = today.getDay();
   const toMonday = dow === 0 ? 1 : (8 - dow) % 7 || 7;
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + toMonday);
-  const nextSunday = new Date(nextMonday);
-  nextSunday.setDate(nextMonday.getDate() + 6); // Senin + 6 = Minggu
 
   document.getElementById("bulk-eff-from").value = isoDate(nextMonday);
-  document.getElementById("bulk-eff-until").value = isoDate(nextSunday);
+  document.getElementById("bulk-eff-until").value = ""; // open-ended: tidak ada tanggal akhir
 
   openModal("modal-bulk");
 }
@@ -746,17 +750,19 @@ function _uniqueOffices() {
   return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** List karyawan setelah filter office + search */
+/** List karyawan setelah filter office + dept + search */
 function _filteredEmpList() {
   const q = _bulk.searchText.toLowerCase();
   const oi = _bulk.filteredOffice;
+  const di = _bulk.filteredDept;
   return EMP_DATA.filter((e) => {
     const matchOffice = !oi || e.office_id === oi;
+    const matchDept = !di || e.department_id === di;
     const matchSearch =
       !q ||
       e.full_name.toLowerCase().includes(q) ||
       (e.department || "").toLowerCase().includes(q);
-    return matchOffice && matchSearch;
+    return matchOffice && matchDept && matchSearch;
   });
 }
 
@@ -764,29 +770,20 @@ function _filteredEmpList() {
 
 function _renderBulkShiftDropdown() {
   const sel = document.getElementById("bulk-shift-id");
+  if (!sel) return;
   const prev = sel.value;
   sel.innerHTML = '<option value="">Pilih shift...</option>';
 
-  const officeId = _bulk.filteredOffice;
-  if (officeId && SHIFTS_BY_OFFICE[officeId]) {
-    SHIFTS_BY_OFFICE[officeId].shifts.forEach((s) => {
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = `${s.type_label}  ·  ${s.time_range}`;
-      if (s.id === prev) opt.selected = true;
-      sel.appendChild(opt);
-    });
-  } else {
-    Object.values(SHIFTS_BY_OFFICE).forEach((od) => {
-      od.shifts.forEach((s) => {
-        const opt = document.createElement("option");
-        opt.value = s.id;
-        opt.textContent = `${od.office_name}  ·  ${s.type_label}  ·  ${s.time_range}`;
-        if (s.id === prev) opt.selected = true;
-        sel.appendChild(opt);
-      });
-    });
-  }
+  // Gunakan SHIFTS_FLAT — sudah deduplikasi per shift_type di server
+  const shiftsF = typeof SHIFTS_FLAT !== "undefined" ? SHIFTS_FLAT : [];
+  shiftsF.forEach((s) => {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.dataset.shiftType = s.type; // ← dipakai validasi dept di submitBulk
+    opt.textContent = s.type_label + "  ·  " + s.time_range;
+    if (s.id === prev) opt.selected = true;
+    sel.appendChild(opt);
+  });
 }
 
 // ─── Render: Tabel Karyawan ───────────────────────────────────────────────────
@@ -959,6 +956,84 @@ function onBulkSearch() {
   // selectedSet TIDAK di-reset — seleksi sebelumnya tetap tersimpan
 }
 
+function onBulkDeptChange() {
+  _bulk.filteredDept = document.getElementById("bulk-filter-dept")?.value || "";
+  // Reset pilihan shift dan re-render dropdown sesuai constraint dept
+  const shiftSel = document.getElementById("bulk-shift-id");
+  if (shiftSel) shiftSel.value = "";
+  _renderBulkShiftDropdownForDept(_bulk.filteredDept);
+  _renderBulkTable();
+  // selectedSet TIDAK di-reset — seleksi sebelumnya tetap tersimpan
+}
+
+/**
+ * Render dropdown shift di bulk modal, difilter sesuai dept yang dipilih.
+ * Mapping dept → allowed shift types:
+ *   Manajemen, Human Resource, Quality Control, IT → office (shift kantor)
+ *   Inventaris                                     → inventory_1, inventory_2
+ *   Produksi                                       → production_1, production_2
+ *   Security                                       → security
+ * Jika tidak ada dept dipilih, tampilkan semua shift.
+ */
+function _renderBulkShiftDropdownForDept(deptId) {
+  const sel = document.getElementById("bulk-shift-id");
+  if (!sel) return;
+
+  // Cari allowed shift types dari dept_allowed_shift_types di EMP_DATA
+  let allowedTypes = null;
+  if (deptId) {
+    const empInDept = EMP_DATA.find((e) => e.department_id === deptId);
+    if (
+      empInDept &&
+      empInDept.dept_allowed_shift_types &&
+      empInDept.dept_allowed_shift_types.length > 0
+    ) {
+      allowedTypes = empInDept.dept_allowed_shift_types;
+    }
+  }
+
+  const shiftsF = typeof SHIFTS_FLAT !== "undefined" ? SHIFTS_FLAT : [];
+  sel.innerHTML = '<option value="">Pilih shift...</option>';
+  shiftsF.forEach((s) => {
+    if (allowedTypes && !allowedTypes.includes(s.type)) return;
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.dataset.shiftType = s.type;
+    opt.textContent = s.type_label + "  ·  " + s.time_range;
+    sel.appendChild(opt);
+  });
+
+  // Tampilkan/sembunyikan banner pembatasan dept
+  const banner = document.getElementById("bulk-dept-constraint-banner");
+  const bannerText = document.getElementById("bulk-dept-constraint-text");
+  if (banner && bannerText) {
+    if (allowedTypes && allowedTypes.length > 0) {
+      const labels = allowedTypes.map((t) => {
+        const s = shiftsF.find((x) => x.type === t);
+        return s ? s.type_label : t;
+      });
+      const empInDept = EMP_DATA.find((e) => e.department_id === deptId);
+      const deptName = empInDept ? empInDept.department : "";
+      bannerText.textContent =
+        'Departemen "' +
+        deptName +
+        '" hanya dapat di-assign ke: ' +
+        labels.join(" atau ") +
+        ".";
+      banner.style.display = "flex";
+    } else {
+      banner.style.display = "none";
+    }
+  }
+}
+
+// ─── Filter departemen (tabel utama) ─────────────────────────────────────────
+
+function onDeptFilterChange() {
+  _activeDept = document.getElementById("dept-filter")?.value || "";
+  filterTable();
+}
+
 // ─── Submit ───────────────────────────────────────────────────────────────────
 
 async function submitBulk() {
@@ -984,6 +1059,46 @@ async function submitBulk() {
   if (!effFrom) {
     showError(errEl, "Tanggal mulai wajib diisi.");
     return;
+  }
+
+  // ── Validasi: shift harus sesuai dept karyawan yang dipilih ──────────────
+  const selEl = document.getElementById("bulk-shift-id");
+  const selectedShiftType =
+    selEl.options[selEl.selectedIndex]?.dataset?.shiftType || "";
+  if (selectedShiftType) {
+    const empMap = new Map(EMP_DATA.map((e) => [e.id, e]));
+    const conflictLines = [];
+    const seenDept = new Set();
+    userIds.forEach((id) => {
+      const emp = empMap.get(id);
+      if (!emp) return;
+      const allowed = emp.dept_allowed_shift_types;
+      if (!allowed || allowed.length === 0) return;
+      if (
+        !allowed.includes(selectedShiftType) &&
+        !seenDept.has(emp.department)
+      ) {
+        seenDept.add(emp.department);
+        const shiftsF = typeof SHIFTS_FLAT !== "undefined" ? SHIFTS_FLAT : [];
+        const labels = allowed.map((t) => {
+          const s = shiftsF.find((x) => x.type === t);
+          return s ? s.type_label : t;
+        });
+        conflictLines.push(
+          "• " + emp.department + ": hanya boleh " + labels.join(" / "),
+        );
+      }
+    });
+    if (conflictLines.length > 0) {
+      errEl.style.whiteSpace = "pre-line";
+      showError(
+        errEl,
+        "Shift tidak sesuai untuk departemen berikut:" +
+          "\n" +
+          conflictLines.join("\n"),
+      );
+      return;
+    }
   }
 
   setLoading(btnEl, spinEl, true);

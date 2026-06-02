@@ -1,10 +1,914 @@
-{% extends 'base.html' %} {% block title %}{{ _('Koreksi Absensi') }}{% endblock
-%} {% block head %}
-<link
-  rel="stylesheet"
-  href="{{ url_for('static', filename='css/corrections.css') }}"
-/>
-{% endblock %} {% block content %}
+{% extends 'base.html' %} {% block title %}{{ _('Koreksi Absensi') }}{% endblock %}
+{% block head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/corrections.css') }}" />
+<style>
+/* ═══════════════════════════════════════════════════════════════════════════
+   CORRECTIONS PAGE — Design System Override
+   "Industrial Precision": Plus Jakarta Sans + IBM Plex Sans/Mono
+   Brand: teal-navy #1B4F72 | Accent: amber #D4860A | Sidebar: #0F2537
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── TOKEN OVERRIDES ─────────────────────────────────────────────────────── */
+:root {
+  --brand:          #1B4F72;
+  --brand-mid:      #2874A6;
+  --brand-dark:     #154360;
+  --brand-light:    #EAF2F8;
+  --brand-xlight:   #F4F9FC;
+  --accent:         #D4860A;
+  --accent-dark:    #A96808;
+  --accent-dim:     rgba(212,134,10,0.09);
+  --accent-border:  rgba(212,134,10,0.25);
+  --bg:             #F7F8FA;
+  --bg-card:        #FFFFFF;
+  --bg-raised:      #FAFBFC;
+  --text-primary:   #0F2537;
+  --text-secondary: #3D5166;
+  --text-muted:     #6B8299;
+  --text-faint:     #A8BECC;
+  --border:         #E2E8EF;
+  --border-mid:     #CDD6DF;
+  --font-display:   'Plus Jakarta Sans', sans-serif;
+  --font-body:      'IBM Plex Sans', sans-serif;
+  --font-mono:      'IBM Plex Mono', monospace;
+  --radius:         10px;
+  --radius-sm:      6px;
+  --radius-xs:      4px;
+  --shadow-card:    0 1px 3px rgba(15,37,64,0.06), 0 4px 16px rgba(15,37,64,0.04);
+  --shadow-modal:   0 8px 40px rgba(10,20,30,0.28);
+  --transition:     150ms ease;
+
+  /* Status colors — refined semantic */
+  --s-hadir-bg:     #E8F5ED; --s-hadir-text:   #16783A; --s-hadir-border:  #B8DCCA;
+  --s-late-bg:      #FEF3C7; --s-late-text:    #C47A00; --s-late-border:   #F5D78A;
+  --s-absent-bg:    #FDECEA; --s-absent-text:  #B03A2E; --s-absent-border: #F5B8B4;
+  --s-sick-bg:      #F5F1E0; --s-sick-text:    #7D6608; --s-sick-border:   #DDD3A4;
+  --s-izin-bg:      #EAF2F8; --s-izin-text:    #1A5276; --s-izin-border:   #B8D3E8;
+  --s-libur-bg:     #F0F2F4; --s-libur-text:   #4A5A68; --s-libur-border:  #C8D4DC;
+  --s-remote-bg:    #F0EAF8; --s-remote-text:  #5B2C8D; --s-remote-border: #C8B0E8;
+}
+
+body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+
+/* ── PAGE HEADER ─────────────────────────────────────────────────────────── */
+/* 3px amber top-stripe sebagai visual authority marker pada konten utama */
+.page-header {
+  border-top: 3px solid var(--accent);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  padding: 0;
+}
+.page-header-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 14px 24px;
+}
+.page-header-sub {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-faint);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.page-header-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* ── BUTTONS ─────────────────────────────────────────────────────────────── */
+/* Scan Duplikat — ghost outline */
+.btn-dup-scan {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.8rem; font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+  position: relative;
+}
+.btn-dup-scan:hover { border-color: var(--brand-mid); color: var(--brand); background: var(--brand-light); }
+
+/* Koreksi Baru — amber primary */
+.btn-corr-add {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.82rem; font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  letter-spacing: 0.01em;
+  transition: background var(--transition), box-shadow var(--transition), transform 0.1s;
+}
+.btn-corr-add:hover { background: var(--accent-dark); box-shadow: 0 2px 12px rgba(212,134,10,0.28); }
+.btn-corr-add:active { transform: scale(0.98); }
+
+/* Dup badge di tombol */
+.dup-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: var(--accent); color: #fff;
+  font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700;
+}
+
+/* Secondary / outline */
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 14px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--brand-light);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.8rem; font-weight: 500;
+  color: var(--brand);
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.btn-secondary:hover { background: var(--brand-light); border-color: var(--brand-mid); }
+
+/* Danger solid */
+.btn-danger {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 14px;
+  background: #B03A2E; border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.8rem; font-weight: 600;
+  color: #fff; cursor: pointer;
+  transition: background var(--transition);
+}
+.btn-danger:hover { background: #922E24; }
+
+/* Detail link-style */
+.btn-detail-corr {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--font-body); font-size: 0.75rem;
+  color: var(--text-muted); background: none; border: none;
+  cursor: pointer; padding: 2px 0;
+  transition: color var(--transition);
+}
+.btn-detail-corr:hover { color: var(--brand-mid); }
+.btn-detail-corr svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+/* Link danger */
+.btn-link-danger {
+  background: none; border: none;
+  font-family: var(--font-body); font-size: 0.8rem;
+  color: var(--s-absent-text); cursor: pointer;
+  padding: 4px 0; text-decoration: underline;
+  text-decoration-color: transparent;
+  transition: text-decoration-color var(--transition);
+}
+.btn-link-danger:hover { text-decoration-color: currentColor; }
+
+/* ── SEARCH FILTER ACTIVE STATE ─────────────────────────────────────────── */
+.corr-search-wrap { position: relative; display: flex; align-items: center; }
+.corr-search-clear {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 1rem; color: var(--text-muted); cursor: pointer; line-height: 1;
+  text-decoration: none;
+  transition: color var(--transition);
+}
+.corr-search-clear:hover { color: var(--s-absent-text); }
+.corr-search-active-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 0.72rem;
+  color: var(--brand); background: var(--brand-light);
+  padding: 3px 10px; border-radius: 20px;
+  border: 1px solid var(--brand-light);
+  white-space: nowrap;
+}
+.corr-search-clear-link { color: var(--accent-dark); font-weight: 600; text-decoration: none; }
+.corr-search-clear-link:hover { text-decoration: underline; }
+
+/* ── STATUS HINT (opsional check-in untuk status izin/sakit/libur) ─────── */
+.corr-status-hint-leave {
+  display: block; font-size: 0.72rem; color: var(--brand-mid);
+  margin-top: 4px; font-style: italic;
+}
+
+/* ── TAB NAVIGATION ──────────────────────────────────────────────────────── */
+.corr-tabs {
+  display: flex;
+  background: var(--bg-card);
+  border-bottom: 1.5px solid var(--border);
+  padding: 0 24px;
+}
+.corr-tab {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 11px 16px;
+  font-family: var(--font-body); font-size: 0.8rem; font-weight: 500;
+  color: var(--text-muted);
+  background: none; border: none;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1.5px;
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition);
+  white-space: nowrap; letter-spacing: 0.01em;
+}
+.corr-tab:hover { color: var(--text-primary); }
+/* Amber underline = brand signature pada tab aktif */
+.corr-tab.active { color: var(--brand); border-bottom-color: var(--accent); font-weight: 600; }
+
+.tab-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: var(--accent); color: #fff;
+  font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700;
+}
+.tab-badge-warn { background: #C47A00; }
+
+/* ── CONTAINER ───────────────────────────────────────────────────────────── */
+.container { padding: 20px 24px; max-width: none; }
+
+/* ── CORR PANEL ──────────────────────────────────────────────────────────── */
+.corr-panel { display: none; }
+.corr-panel.active { display: block; }
+
+/* ── SECTION LABEL — amber left accent ──────────────────────────────────── */
+.corr-section-label {
+  display: inline-flex; align-items: center;
+  font-family: var(--font-body); font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--brand);
+  border-left: 3px solid var(--accent);
+  padding-left: 8px; margin-bottom: 12px; line-height: 1;
+}
+
+/* ── FILTER BAR ──────────────────────────────────────────────────────────── */
+.corr-filter-bar-v2 {
+  display: flex; gap: 8px; margin-bottom: 12px;
+  flex-wrap: wrap; align-items: center;
+}
+.corr-search-wrap {
+  position: relative; flex: 1; min-width: 200px;
+}
+.corr-search-wrap svg {
+  position: absolute; left: 10px; top: 50%;
+  transform: translateY(-50%);
+  stroke: var(--text-faint); fill: none; stroke-width: 2;
+  pointer-events: none;
+}
+.corr-search-input {
+  width: 100%; padding: 8px 10px 8px 30px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-family: var(--font-body); font-size: 0.8rem; color: var(--text-primary);
+  outline: none; transition: border-color var(--transition), box-shadow var(--transition);
+}
+.corr-search-input:focus { border-color: var(--brand-mid); box-shadow: 0 0 0 3px rgba(27,79,114,0.08); }
+.corr-search-input::placeholder { color: var(--text-faint); }
+
+.corr-select {
+  padding: 8px 28px 8px 10px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-family: var(--font-body); font-size: 0.8rem; color: var(--text-primary);
+  outline: none; cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238899AA' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center;
+  transition: border-color var(--transition);
+}
+.corr-select:focus { border-color: var(--brand-mid); }
+
+.btn-filter-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px;
+  background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body); font-size: 0.78rem; font-weight: 500;
+  color: var(--text-secondary); cursor: pointer;
+  position: relative; transition: all var(--transition);
+}
+.btn-filter-toggle:hover { border-color: var(--border-mid); color: var(--text-primary); }
+.filter-active-dot {
+  position: absolute; top: -3px; right: -3px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); border: 1.5px solid var(--bg-card);
+}
+
+/* Advanced filter panel */
+.corr-adv-filter {
+  background: #F0F4F7;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 12px 16px; margin-bottom: 12px;
+  animation: slideDown 0.14s ease;
+}
+@keyframes slideDown { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+.corr-adv-inner { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.corr-adv-field { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+.corr-adv-field-wide { flex: 1; min-width: 180px; }
+.corr-adv-label {
+  font-family: var(--font-body); font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+}
+.corr-date-input {
+  padding: 7px 10px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-primary);
+  outline: none; transition: border-color var(--transition);
+}
+.corr-date-input:focus { border-color: var(--brand-mid); }
+.corr-adv-actions { display: flex; align-items: center; gap: 8px; padding-bottom: 1px; }
+.btn-apply-filter {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 14px; background: var(--accent); color: #fff; border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body); font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; transition: background var(--transition);
+}
+.btn-apply-filter:hover { background: var(--accent-dark); }
+.btn-clear-filter {
+  font-family: var(--font-body); font-size: 0.75rem;
+  color: var(--text-muted); background: none; border: none;
+  cursor: pointer; padding: 6px 4px; text-decoration: none;
+  transition: color var(--transition);
+}
+.btn-clear-filter:hover { color: var(--s-absent-text); }
+
+/* ── TABLE CARD ──────────────────────────────────────────────────────────── */
+.corr-table-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+.corr-table-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 16px; border-bottom: 1px solid var(--border);
+}
+.corr-table-title {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: 0.88rem; color: var(--text-primary);
+}
+.corr-count {
+  font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);
+}
+.table-wrap { overflow-x: auto; }
+
+/* ── TABLE ───────────────────────────────────────────────────────────────── */
+.corr-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+
+/* Column headers — amber bottom border sebagai authority visual */
+.corr-table thead th {
+  font-family: var(--font-body); font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 10px 14px; text-align: left;
+  background: var(--bg-raised);
+  border-bottom: 1.5px solid var(--accent);
+  white-space: nowrap;
+}
+.corr-table tbody tr { border-bottom: 1px solid var(--border); transition: background var(--transition); }
+.corr-table tbody tr:last-child { border-bottom: none; }
+.corr-table tbody tr:hover { background: var(--brand-xlight); }
+.corr-table td { padding: 11px 14px; vertical-align: middle; }
+
+/* Employee cell */
+.mgr-employee-cell { display: flex; align-items: center; gap: 10px; }
+.mgr-avatar {
+  width: 30px; height: 30px; border-radius: var(--radius-xs);
+  background: var(--brand); color: #fff;
+  font-family: var(--font-display); font-weight: 700; font-size: 0.65rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; letter-spacing: 0.02em;
+}
+.mgr-avatar-sm { width: 26px; height: 26px; font-size: 0.6rem; }
+.mgr-emp-name {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: 0.82rem; color: var(--text-primary);
+  display: block; line-height: 1.2;
+}
+.mgr-emp-dept {
+  font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-faint);
+  display: block;
+}
+.mgr-td-mono { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-secondary); white-space: nowrap; }
+.mgr-td-muted { font-size: 0.78rem; color: var(--text-muted); }
+
+/* Change cell */
+.corr-change-cell { display: flex; flex-direction: column; gap: 2px; }
+.corr-change-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.corr-change-arrow { font-size: 0.62rem; color: var(--text-faint); padding-left: 2px; line-height: 1; }
+.corr-time-compact { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary); white-space: nowrap; }
+.corr-change-new .corr-time-compact { color: var(--text-primary); }
+
+/* ── STATUS PILLS ────────────────────────────────────────────────────────── */
+/* radius 4px = professional, bukan pill bulat */
+.status-pill {
+  display: inline-flex; align-items: center;
+  padding: 3px 8px; border-radius: var(--radius-xs);
+  font-family: var(--font-body); font-size: 0.68rem; font-weight: 600;
+  white-space: nowrap; border: 1px solid transparent;
+}
+.pill-sm { font-size: 0.62rem !important; padding: 1px 6px !important; }
+
+.pill-present, .pill-hadir      { background: var(--s-hadir-bg);  color: var(--s-hadir-text);  border-color: var(--s-hadir-border); }
+.pill-late,    .pill-terlambat  { background: var(--s-late-bg);   color: var(--s-late-text);   border-color: var(--s-late-border); }
+.pill-absent,  .pill-alpha      { background: var(--s-absent-bg); color: var(--s-absent-text); border-color: var(--s-absent-border); }
+.pill-sick,    .pill-sakit      { background: var(--s-sick-bg);   color: var(--s-sick-text);   border-color: var(--s-sick-border); }
+.pill-extra_off, .pill-izin     { background: var(--s-izin-bg);   color: var(--s-izin-text);   border-color: var(--s-izin-border); }
+.pill-day_off, .pill-libur      { background: var(--s-libur-bg);  color: var(--s-libur-text);  border-color: var(--s-libur-border); }
+.pill-remote                    { background: var(--s-remote-bg); color: var(--s-remote-text); border-color: var(--s-remote-border); }
+
+/* ── ACTION BADGES ───────────────────────────────────────────────────────── */
+/* Tiga warna, tiga makna yang berbeda — tidak ambigu */
+.action-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: var(--radius-xs);
+  font-family: var(--font-body); font-size: 0.68rem; font-weight: 600;
+  border: 1px solid transparent; white-space: nowrap;
+}
+/* Manual/correction = brand teal → pencatatan resmi */
+.action-manual, .action-correction {
+  background: var(--brand-light); color: var(--brand-dark);
+  border-color: rgba(27,79,114,0.2);
+}
+/* Bulk delete/delete = danger → destruktif */
+.action-bulk_delete, .action-delete {
+  background: var(--s-absent-bg); color: var(--s-absent-text);
+  border-color: rgba(176,58,46,0.2);
+}
+/* Merge = amber → intervensi yang disengaja */
+.action-merge {
+  background: var(--accent-dim); color: var(--accent-dark);
+  border-color: var(--accent-border);
+}
+
+/* ── PAGINATION ──────────────────────────────────────────────────────────── */
+.corr-pagination {
+  display: flex; align-items: center; justify-content: center;
+  gap: 10px; padding: 11px 16px; border-top: 1px solid var(--border);
+}
+.btn-page {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 12px;
+  border-radius: var(--radius-xs); border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary);
+  text-decoration: none; cursor: pointer; transition: all var(--transition);
+}
+.btn-page:hover { border-color: var(--brand-mid); color: var(--brand); }
+.page-info { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
+
+/* Empty / no-results state */
+.corr-empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 36px 16px; text-align: center; gap: 10px;
+  color: var(--text-faint);
+}
+.corr-empty-state p { font-size: 0.82rem; color: var(--text-muted); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PANEL: DUPLIKAT
+   ═══════════════════════════════════════════════════════════════════════════ */
+.dup-panel-topbar {
+  display: flex; align-items: flex-end; gap: 8px;
+  margin-bottom: 16px; flex-wrap: wrap;
+}
+.dup-date-field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+.dup-date-label {
+  font-family: var(--font-body); font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+}
+.dup-date-input {
+  padding: 7px 10px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-primary);
+  outline: none; transition: border-color var(--transition);
+}
+.dup-date-input:focus { border-color: var(--brand-mid); }
+.btn-refresh {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px;
+  background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body); font-size: 0.78rem; font-weight: 500;
+  color: var(--text-secondary); cursor: pointer;
+  align-self: flex-end;
+  transition: all var(--transition);
+}
+.btn-refresh:hover { border-color: var(--brand-mid); color: var(--brand); background: var(--brand-light); }
+.dup-summary {
+  font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);
+  align-self: flex-end; padding-bottom: 8px;
+}
+
+/* Dup group card */
+.dup-group {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; margin-bottom: 12px;
+  box-shadow: var(--shadow-card);
+}
+.dup-group-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: var(--bg-raised);
+  border-bottom: 1px solid var(--border); gap: 8px;
+}
+.dup-group-identity { display: flex; align-items: center; gap: 8px; }
+.dup-group-name {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: 0.84rem; color: var(--text-primary);
+}
+.dup-group-dept {
+  font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); margin-left: 4px;
+}
+.dup-group-meta { display: flex; align-items: center; gap: 4px; }
+/* Date badge: informatif, netral */
+.dup-date-badge {
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--border); border: 1px solid var(--border-mid);
+  padding: 2px 8px; border-radius: var(--radius-xs);
+}
+/* Count badge: dark, jumlah duplikat */
+.dup-count-badge {
+  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
+  color: #fff; background: var(--text-muted);
+  padding: 2px 8px; border-radius: var(--radius-xs);
+}
+
+/* Log card */
+.dup-log-card {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  background: var(--bg-card); transition: background var(--transition);
+}
+.dup-log-card:last-of-type { border-bottom: none; }
+.dup-log-card:hover { background: var(--bg-raised); }
+/* Recommended: teal-xlight + left border brand */
+.dup-log-recommended {
+  background: var(--brand-xlight) !important;
+  border-left: 3px solid var(--brand-mid);
+}
+.dup-log-recommended:hover { background: var(--brand-light) !important; }
+
+.dup-log-select-wrap { display: flex; align-items: flex-start; padding-top: 3px; }
+.dup-log-checkbox {
+  width: 15px; height: 15px;
+  border: 1.5px solid var(--border-mid); border-radius: 3px;
+  cursor: pointer; accent-color: var(--brand);
+}
+
+.dup-log-content { flex: 1; min-width: 0; }
+.dup-log-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 4px; flex-wrap: wrap;
+}
+/* Jam: monospace wajib untuk scanability shift supervisor */
+.dup-log-time {
+  font-family: var(--font-mono); font-weight: 600;
+  font-size: 0.88rem; color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+.dup-log-rec-badge {
+  font-family: var(--font-body); font-size: 0.65rem; font-weight: 600;
+  color: var(--accent-dark);
+}
+.dup-log-meta {
+  font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted);
+  display: flex; align-items: center; gap: 10px;
+  flex-wrap: wrap; line-height: 1.4;
+}
+.dup-log-id { font-size: 0.65rem; color: var(--text-faint); }
+.dup-log-flag { font-size: 0.68rem; color: var(--s-absent-text); margin-top: 3px; }
+
+/* Source badges */
+.dup-log-src {
+  display: inline-flex; align-items: center;
+  padding: 2px 6px; border-radius: var(--radius-xs);
+  font-family: var(--font-mono); font-size: 0.6rem; font-weight: 600;
+}
+.src-gps        { background: var(--brand-light);   color: var(--brand-dark);   border: 1px solid rgba(27,79,114,0.15); }
+.src-system     { background: var(--bg-raised);     color: var(--text-muted);   border: 1px solid var(--border); }
+.src-correction { background: var(--accent-dim);    color: var(--accent-dark);  border: 1px solid var(--accent-border); }
+.src-deleted    { background: var(--s-absent-bg);   color: var(--s-absent-text);border: 1px solid var(--s-absent-border); }
+
+.dup-log-actions { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.btn-dup-detail {
+  padding: 4px 10px; border-radius: var(--radius-xs);
+  font-family: var(--font-body); font-size: 0.72rem; font-weight: 500;
+  cursor: pointer; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-secondary);
+  transition: all var(--transition); white-space: nowrap;
+}
+.btn-dup-detail:hover { border-color: var(--brand-mid); color: var(--brand); }
+.btn-dup-keep {
+  padding: 4px 10px; border-radius: var(--radius-xs);
+  font-family: var(--font-body); font-size: 0.72rem; font-weight: 500;
+  cursor: pointer; border: 1px solid var(--brand-light);
+  background: var(--brand-light); color: var(--brand-dark);
+  transition: all var(--transition); white-space: nowrap;
+}
+.btn-dup-keep:hover { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+/* Group actions footer */
+.dup-group-actions {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px; background: var(--bg-raised);
+  border-top: 1px solid var(--border); flex-wrap: wrap;
+}
+.btn-merge-group {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; background: var(--accent); color: #fff; border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body); font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; transition: background var(--transition);
+}
+.btn-merge-group:hover { background: var(--accent-dark); }
+.btn-select-all-group {
+  padding: 6px 12px; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border); background: none;
+  font-family: var(--font-body); font-size: 0.75rem;
+  color: var(--text-muted); cursor: pointer;
+  transition: all var(--transition);
+}
+.btn-select-all-group:hover { border-color: var(--border-mid); color: var(--text-secondary); }
+
+/* ── BULK BAR — sticky bottom ────────────────────────────────────────────── */
+.bulk-bar {
+  position: sticky; bottom: 16px;
+  background: #1E2D3E;
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  display: flex; align-items: center; gap: 12px;
+  box-shadow: 0 4px 24px rgba(10,20,30,0.22);
+  margin-top: 12px;
+}
+.bulk-bar-count {
+  font-family: var(--font-mono); font-size: 0.8rem;
+  color: #fff; font-weight: 600;
+}
+.bulk-bar-actions { display: flex; gap: 8px; margin-left: auto; }
+.btn-bulk-cancel {
+  padding: 6px 12px; border-radius: var(--radius-xs);
+  background: transparent; border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.65);
+  font-family: var(--font-body); font-size: 0.75rem;
+  cursor: pointer; transition: all var(--transition);
+}
+.btn-bulk-cancel:hover { border-color: rgba(255,255,255,0.35); color: #fff; }
+.btn-bulk-delete {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 14px; border-radius: var(--radius-xs);
+  background: #B03A2E; color: #fff; border: none;
+  font-family: var(--font-body); font-size: 0.75rem; font-weight: 600;
+  cursor: pointer; transition: background var(--transition);
+}
+.btn-bulk-delete:hover { background: #922E24; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PANEL: ABSENSI HILANG
+   ═══════════════════════════════════════════════════════════════════════════ */
+.missing-topbar {
+  display: flex; align-items: flex-end; gap: 8px;
+  margin-bottom: 16px; flex-wrap: wrap;
+}
+.missing-filters {
+  display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; flex: 1;
+}
+.missing-filter-field { display: flex; flex-direction: column; gap: 4px; }
+.missing-filter-wide { flex: 1; min-width: 180px; }
+.missing-filter-label {
+  font-family: var(--font-body); font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+}
+.missing-summary {
+  font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);
+  white-space: nowrap; align-self: flex-end; padding-bottom: 8px;
+}
+/* Alert stripe: jumlah absensi hilang */
+.missing-alert {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px;
+  background: #FEF3C7; border-left: 3px solid #C47A00;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin-bottom: 12px;
+  font-family: var(--font-body); font-size: 0.8rem;
+  font-weight: 600; color: #92400E;
+}
+.missing-result-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; border-bottom: 1px solid var(--border);
+  flex-wrap: wrap; gap: 8px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MODAL
+   ═══════════════════════════════════════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(10,20,30,0.60);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; padding: 16px;
+  backdrop-filter: blur(2px);
+}
+.modal-box {
+  background: var(--bg-card); border-radius: var(--radius);
+  box-shadow: var(--shadow-modal);
+  overflow: auto; max-height: 85vh;
+  display: flex; flex-direction: column;
+  animation: modalIn 0.18s ease;
+}
+.modal-md { width: 480px; max-width: 100%; }
+.modal-sm { width: 380px; max-width: 100%; }
+@keyframes modalIn { from { opacity:0; transform:scale(0.97) translateY(6px); } to { opacity:1; transform:none; } }
+
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 15px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.modal-title {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 1rem; color: var(--text-primary);
+}
+.modal-close {
+  width: 28px; height: 28px; border-radius: var(--radius-xs);
+  border: none; background: none; cursor: pointer;
+  color: var(--text-muted); font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition);
+}
+.modal-close:hover { background: #F0F2F4; color: var(--text-primary); }
+.modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+.modal-footer {
+  padding: 12px 20px; border-top: 1px solid var(--border);
+  display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0;
+}
+
+/* ── FORM ────────────────────────────────────────────────────────────────── */
+.form-group { margin-bottom: 15px; }
+.form-group:last-child { margin-bottom: 0; }
+.form-label {
+  display: flex; align-items: center; gap: 5px;
+  font-family: var(--font-body); font-size: 0.72rem; font-weight: 600;
+  color: var(--text-secondary); margin-bottom: 5px; letter-spacing: 0.01em;
+}
+.req { color: var(--s-absent-text); }
+.form-input {
+  width: 100%; padding: 8px 10px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-family: var(--font-body); font-size: 0.82rem; color: var(--text-primary);
+  outline: none; transition: border-color var(--transition), box-shadow var(--transition);
+}
+.form-input:focus { border-color: var(--brand-mid); box-shadow: 0 0 0 3px rgba(27,79,114,0.08); }
+.form-input::placeholder { color: var(--text-faint); }
+.form-hint {
+  display: block; font-family: var(--font-mono); font-size: 0.68rem;
+  color: var(--text-muted); margin-top: 3px;
+}
+.form-error {
+  padding: 8px 12px;
+  background: var(--s-absent-bg); border-left: 3px solid var(--s-absent-text);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  font-size: 0.78rem; color: var(--s-absent-text); margin-top: 8px;
+}
+
+/* Data preview */
+.corr-preview-card {
+  padding: 12px 14px;
+  background: var(--brand-xlight); border: 1px solid var(--brand-light);
+  border-radius: var(--radius-sm); margin-bottom: 14px;
+}
+.corr-preview-label {
+  font-family: var(--font-body); font-size: 0.6rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--brand-mid); margin-bottom: 6px;
+}
+.corr-preview-cols { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.corr-preview-col {}
+.corr-preview-val {
+  font-family: var(--font-mono); font-weight: 600; font-size: 0.9rem;
+  color: var(--text-primary);
+}
+.corr-shift-info {
+  margin-top: 8px; font-size: 0.72rem;
+  font-family: var(--font-mono); color: var(--text-muted);
+}
+/* Deleted preview */
+.corr-preview-deleted { background: var(--s-absent-bg) !important; border-color: var(--s-absent-border) !important; }
+.corr-preview-deleted-banner {
+  font-size: 0.775rem; font-weight: 600; color: #7f1d1d;
+  padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--s-absent-border);
+}
+/* New log */
+.corr-preview-new { background: var(--brand-xlight); }
+.corr-preview-new-label { font-size: 0.82rem; color: var(--brand-dark); font-weight: 500; display: block; }
+.corr-preview-new-ws { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); margin-top: 3px; display: block; }
+
+/* Dup warning */
+#corrDupWarning {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 9px 12px;
+  background: #FEF3C7; border-left: 3px solid #C47A00;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  font-size: 0.8rem; color: #92400E;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+
+/* Autocomplete */
+.corr-emp-wrap { position: relative; }
+.corr-emp-icon {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  stroke: var(--text-faint); fill: none; stroke-width: 2; pointer-events: none;
+}
+.corr-emp-input { padding-left: 30px !important; }
+.corr-emp-clear {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--text-muted);
+  cursor: pointer; font-size: 1rem; padding: 2px 4px;
+  transition: color var(--transition);
+}
+.corr-emp-clear:hover { color: var(--text-primary); }
+.corr-emp-dropdown {
+  position: absolute; top: 100%; left: 0; right: 0;
+  background: var(--bg-card); border: 1.5px solid var(--border-mid);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 20px rgba(15,37,64,0.12);
+  z-index: 200; overflow: hidden; max-height: 200px; overflow-y: auto;
+}
+.emp-option {
+  padding: 8px 12px; font-size: 0.8rem;
+  cursor: pointer; transition: background var(--transition);
+  display: flex; align-items: center; gap: 8px;
+}
+.emp-option:hover { background: var(--brand-xlight); }
+
+/* Auto status badge */
+.corr-auto-badge {
+  display: inline-flex; padding: 1px 6px; border-radius: 3px;
+  font-family: var(--font-mono); font-size: 0.62rem; font-weight: 600;
+}
+.corr-auto-label { font-size: 0.68rem; color: var(--text-faint); font-weight: 400; }
+
+/* Created-at hint */
+.corr-created-hint {
+  display: block; font-family: var(--font-mono); font-size: 0.7rem;
+  color: var(--text-muted); margin-top: 3px;
+  padding: 2px 6px; background: #F0F4F7; border-radius: var(--radius-xs);
+}
+
+/* Merge cards */
+.merge-cards-list { display: flex; flex-direction: column; gap: 8px; }
+.merge-card {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  cursor: pointer; transition: all var(--transition);
+}
+.merge-card:hover { border-color: var(--brand-mid); background: var(--brand-xlight); }
+.merge-card-rec { border-color: var(--brand); background: var(--brand-xlight); }
+.merge-card-content { flex: 1; }
+.merge-card-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 3px; }
+.merge-card-time { font-family: var(--font-mono); font-weight: 600; font-size: 0.88rem; }
+.merge-card-meta { font-size: 0.7rem; font-family: var(--font-mono); color: var(--text-muted); }
+.merge-rec-star { color: var(--accent); }
+
+/* Detail modal */
+#logDetailBody table { width: 100%; font-size: 0.8rem; border-collapse: collapse; }
+#logDetailBody td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+#logDetailBody td:first-child { color: var(--text-muted); width: 38%; font-size: 0.75rem; }
+.detail-corr-history { margin-top: 14px; }
+.detail-corr-item {
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  padding: 8px 12px; margin-bottom: 6px; font-size: 0.8rem;
+}
+.detail-deleted-notice {
+  background: var(--s-absent-bg); border: 1px solid var(--s-absent-border);
+  border-left: 3px solid var(--s-absent-text);
+  border-radius: var(--radius-xs); padding: 8px 12px;
+  font-size: 0.78rem; color: #7f1d1d; margin-bottom: 14px;
+}
+
+/* Spinner */
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+{% endblock %}
+
+{% block content %}
 
 <!-- ── Page Header ───────────────────────────────────────────────────────── -->
 <div class="page-header">
@@ -13,38 +917,18 @@
       <div class="page-header-sub">{{ _('Manajemen') }}</div>
       <div class="page-header-name">{{ _('Koreksi Absensi') }}</div>
     </div>
-    <div
-      class="page-header-right"
-      style="display: flex; align-items: center; gap: 0.5rem"
-    >
+    <div class="page-header-right" style="display:flex;align-items:center;gap:8px">
       <button class="btn-dup-scan" id="btnScanDup">
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <polyline points="21 21 16.65 16.65" />
-          <line x1="11" y1="8" x2="11" y2="14" />
-          <line x1="8" y1="11" x2="14" y2="11" />
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><polyline points="21 21 16.65 16.65"/>
+          <line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
         </svg>
         {{ _('Scan Duplikat') }}
-        <span class="dup-badge" id="dupBadge" style="display: none"></span>
+        <span class="dup-badge" id="dupBadge" style="display:none"></span>
       </button>
       <button class="btn-corr-add" id="btnCorrNew">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-        >
-          <line x1="12" y1="5" x2="12" y2="19" />
-          <line x1="5" y1="12" x2="19" y2="12" />
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
         {{ _('Koreksi Baru') }}
       </button>
@@ -54,33 +938,44 @@
 
 <!-- ── Container ─────────────────────────────────────────────────────────── -->
 <div class="container">
+
   <!-- TAB NAV -->
   <div class="corr-tabs">
-    <button class="corr-tab active" data-tab="history">
-      {{ _('Riwayat Koreksi') }}
-    </button>
+    <button class="corr-tab active" data-tab="history">{{ _('Riwayat Koreksi') }}</button>
     <button class="corr-tab" data-tab="duplicates">
       {{ _('Duplikat') }}
-      <span class="tab-badge" id="tabDupCount" style="display: none"></span>
+      <span class="tab-badge" id="tabDupCount" style="display:none"></span>
     </button>
-    <!-- [BUG-6 FIX] Tab deteksi absensi hilang -->
     <button class="corr-tab" data-tab="missing">
       {{ _('Absensi Hilang') }}
-      <span class="tab-badge tab-badge-warn" id="tabMissingCount" style="display: none"></span>
+      <span class="tab-badge tab-badge-warn" id="tabMissingCount" style="display:none"></span>
     </button>
   </div>
 
-  <!-- ── PANEL: RIWAYAT ─────────────────────────────────────────────────── -->
-  <div id="panelHistory" class="corr-panel active" style="display: block">
+  <!-- ══════════════════════════════════════════════════════════════════════
+       PANEL: RIWAYAT KOREKSI
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="panelHistory" class="corr-panel active" style="display:block">
 
-    <!-- Filter Bar — satu baris compact -->
+    <!-- Filter Bar -->
     <div class="corr-filter-bar-v2">
       <div class="corr-search-wrap">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" class="corr-search-input" placeholder="{{ _('Cari karyawan…') }}" id="corrSearch" />
+        <input type="text" class="corr-search-input" id="corrSearch"
+          placeholder="{{ _('Cari karyawan…') }}" autocomplete="off"
+          value="{{ current_search|default('') }}"/>
+        {% if current_search %}
+        <a href="{{ url_for('manager.corrections', action=current_action, date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}"
+           class="corr-search-clear" title="{{ _('Hapus pencarian') }}">×</a>
+        {% endif %}
       </div>
+      {% if current_search %}
+      <span class="corr-search-active-badge">
+        🔍 "{{ current_search }}" — <a href="{{ url_for('manager.corrections', action=current_action) }}" class="corr-search-clear-link">{{ _('Hapus filter') }}</a>
+      </span>
+      {% endif %}
       <select class="corr-select" id="corrStatusFilter">
         <option value="">{{ _('Semua Status') }}</option>
         <option value="present">{{ _('Hadir') }}</option>
@@ -93,11 +988,11 @@
       </select>
       <select class="corr-select" id="corrActionFilter">
         <option value="" {% if not current_action %}selected{% endif %}>{{ _('Semua Aksi') }}</option>
-        <option value="correction" {% if current_action == 'correction' %}selected{% endif %}>{{ _('Koreksi') }}</option>
-        <option value="manual" {% if current_action == 'manual' %}selected{% endif %}>{{ _('Manual') }}</option>
-        <option value="delete" {% if current_action == 'delete' %}selected{% endif %}>{{ _('Hapus') }}</option>
-        <option value="bulk_delete" {% if current_action == 'bulk_delete' %}selected{% endif %}>{{ _('Bulk Hapus') }}</option>
-        <option value="merge" {% if current_action == 'merge' %}selected{% endif %}>{{ _('Merge') }}</option>
+        <option value="correction" {% if current_action=='correction' %}selected{% endif %}>{{ _('Koreksi') }}</option>
+        <option value="manual"     {% if current_action=='manual'     %}selected{% endif %}>{{ _('Manual') }}</option>
+        <option value="delete"     {% if current_action=='delete'     %}selected{% endif %}>{{ _('Hapus') }}</option>
+        <option value="bulk_delete"{% if current_action=='bulk_delete'%}selected{% endif %}>{{ _('Bulk Hapus') }}</option>
+        <option value="merge"      {% if current_action=='merge'      %}selected{% endif %}>{{ _('Merge') }}</option>
       </select>
       <button class="btn-filter-toggle" id="btnToggleAdvFilter" title="{{ _('Filter Lanjutan') }}">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -110,47 +1005,45 @@
       </button>
     </div>
 
-    <!-- Advanced Filter — collapsible, default tersembunyi kecuali ada filter aktif -->
+    <!-- Advanced Filter (collapsible) -->
     <div class="corr-adv-filter" id="corrAdvFilter"
       {% if not (request.args.get('date_from') or request.args.get('date_to') or request.args.get('user_id')) %}
-      style="display:none"
-      {% endif %}
-    >
+      style="display:none"{% endif %}>
       <div class="corr-adv-inner">
         <div class="corr-adv-field">
           <label class="corr-adv-label">{{ _('Dari') }}</label>
-          <input type="date" class="corr-date-input" id="histDateFrom" value="{{ request.args.get('date_from', '') }}" />
+          <input type="date" class="corr-date-input" id="histDateFrom" value="{{ request.args.get('date_from','') }}"/>
         </div>
         <div class="corr-adv-field">
           <label class="corr-adv-label">{{ _('Sampai') }}</label>
-          <input type="date" class="corr-date-input" id="histDateTo" value="{{ request.args.get('date_to', '') }}" />
+          <input type="date" class="corr-date-input" id="histDateTo" value="{{ request.args.get('date_to','') }}"/>
         </div>
         <div class="corr-adv-field corr-adv-field-wide">
           <label class="corr-adv-label">{{ _('Karyawan') }}</label>
-          <select class="corr-select" id="histEmpFilter">
+          <select class="corr-select" id="histEmpFilter" style="width:100%">
             <option value="">{{ _('Semua Karyawan') }}</option>
             {% for e in employees %}
-            <option value="{{ e.id }}" {% if request.args.get('user_id') == e.id %}selected{% endif %}>
+            <option value="{{ e.id }}" {% if request.args.get('user_id')==e.id|string %}selected{% endif %}>
               {{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}
             </option>
             {% endfor %}
           </select>
         </div>
         <div class="corr-adv-actions">
-          <button class="btn-apply-filter" id="btnApplyHistFilter">
-            {{ _('Terapkan') }}
-          </button>
-          {% if request.args.get('date_from') or request.args.get('date_to') or request.args.get('user_id') %}
+          <button class="btn-apply-filter" id="btnApplyHistFilter">{{ _('Terapkan') }}</button>
+          {% if request.args.get('date_from') or request.args.get('date_to') or request.args.get('user_id') or current_search %}
           <a href="{{ url_for('manager.corrections') }}" class="btn-clear-filter">{{ _('Reset') }}</a>
           {% endif %}
         </div>
       </div>
     </div>
 
+    <!-- Table Card -->
     <div class="corr-table-card">
       <div class="corr-table-header">
         <span class="corr-table-title">{{ _('Riwayat Koreksi') }}</span>
-        <span class="corr-count" id="corrCount">
+        <span class="corr-count" id="corrCount"
+          data-server-total="{% if pagination %}{{ pagination.total }} {{ _('total') }} · {{ _('Hal.') }} {{ pagination.page }}/{{ pagination.pages }}{% else %}{{ corrections|length }} {{ _('entri') }}{% endif %}">
           {% if pagination %}
             {{ pagination.total }} {{ _('total') }} · {{ _('Hal.') }} {{ pagination.page }}/{{ pagination.pages }}
           {% else %}
@@ -173,25 +1066,18 @@
           </thead>
           <tbody id="corrBody">
             {% for c in corrections %}
-            <tr
-              data-name="{{ c.employee|lower }}"
-              data-status="{{ c.current_status }}"
-              data-action="{{ c.action_type }}"
-            >
+            <tr data-name="{{ c.employee|lower }}" data-status="{{ c.current_status }}" data-action="{{ c.action_type }}">
               <td>
                 <div class="mgr-employee-cell">
                   <div class="mgr-avatar">{{ c.employee[:2]|upper }}</div>
                   <div>
                     <span class="mgr-emp-name">{{ c.employee }}</span>
-                    {% if c.dept %}
-                    <span class="mgr-emp-dept">{{ c.dept }}</span>
-                    {% endif %}
+                    {% if c.dept %}<span class="mgr-emp-dept">{{ c.dept }}</span>{% endif %}
                   </div>
                 </div>
               </td>
               <td class="mgr-td-mono">{{ c.work_date }}</td>
               <td>
-                <!-- Tampilan ringkas: before → after dalam satu sel -->
                 <div class="corr-change-cell">
                   <div class="corr-change-row">
                     {% if c.old_status %}
@@ -226,31 +1112,19 @@
               <td>
                 {% set atype = c.action_type %}
                 <span class="action-badge action-{{ atype }}">
-                  {% if atype == 'correction' %}✏️
-                  {% elif atype == 'delete' or atype == 'bulk_delete' %}🗑️
-                  {% elif atype == 'merge' %}🔀
-                  {% else %}📝
-                  {% endif %}
+                  {% if atype=='correction' or atype=='manual' %}✎
+                  {% elif atype=='delete' or atype=='bulk_delete' %}🗑
+                  {% elif atype=='merge' %}⇌
+                  {% else %}📝{% endif %}
                   {{ _(atype|replace('_',' ')|title) }}
                 </span>
               </td>
-              <td class="mgr-td-muted">{{ c.corrector }}</td>
+              <td class="mgr-td-muted" style="font-family:var(--font-mono);font-size:0.75rem">{{ c.corrector }}</td>
               <td>
                 {% if c.log_id %}
-                <button
-                  class="btn-detail-corr"
-                  onclick="openLogDetail('{{ c.log_id }}')"
-                >
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
+                <button class="btn-detail-corr" onclick="openLogDetail('{{ c.log_id }}')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
                   </svg>
                   {{ _('Detail') }}
                 </button>
@@ -260,254 +1134,198 @@
             {% endfor %}
           </tbody>
         </table>
+      </div>
 
-        {% if not corrections %}
-        <div
-          id="corrEmptyHistory"
-          style="
-            text-align: center;
-            padding: 2.5rem 1rem;
-            color: var(--text-faint);
-          "
-        >
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border);display:block;margin:0 auto .75rem">
-            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-          </svg>
-          {{ _('Belum ada riwayat koreksi.') }}
-        </div>
-        {% endif %}
+      {% if not corrections %}
+      <div id="corrEmptyHistory" class="corr-empty-state">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border-mid)">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p>{{ _('Belum ada riwayat koreksi.') }}</p>
+      </div>
+      {% endif %}
 
-        <div
-          id="corrNoResults"
-          style="
-            display: none;
-            text-align: center;
-            padding: 2rem;
-            color: var(--text-faint);
-          "
-        >
-          {{ _('Tidak ada hasil yang sesuai filter.') }}
-        </div>
+      <div id="corrNoResults" class="corr-empty-state" style="display:none">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border-mid)">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <p>{{ _('Tidak ada hasil yang sesuai filter.') }}</p>
       </div>
 
       {% if pagination and pagination.pages > 1 %}
       <div class="corr-pagination">
         {% if pagination.has_prev %}
-        <a
-          href="{{ url_for('manager.corrections', page=pagination.prev_num, action=current_action, date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}"
-          class="btn-page"
-        >
-          ‹ {{ _('Sebelumnya') }}
+        <a class="btn-page" href="{{ url_for('manager.corrections', page=pagination.prev_num, action=current_action, search=current_search|default(''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}">
+          ← {{ _('Sebelumnya') }}
         </a>
         {% endif %}
-        <span class="page-info">
-          {{ _('Hal.') }} {{ pagination.page }} / {{ pagination.pages }}
-          &nbsp;·&nbsp; {{ pagination.total }} {{ _('entri') }}
-        </span>
+        <span class="page-info">{{ _('Hal.') }} {{ pagination.page }} / {{ pagination.pages }} &nbsp;·&nbsp; {{ pagination.total }} {{ _('entri') }}</span>
         {% if pagination.has_next %}
-        <a
-          href="{{ url_for('manager.corrections', page=pagination.next_num, action=current_action, date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}"
-          class="btn-page"
-        >
-          {{ _('Berikutnya') }} ›
+        <a class="btn-page" href="{{ url_for('manager.corrections', page=pagination.next_num, action=current_action, search=current_search|default(''), date_from=request.args.get('date_from',''), date_to=request.args.get('date_to',''), user_id=request.args.get('user_id','')) }}">
+          {{ _('Berikutnya') }} →
         </a>
         {% endif %}
       </div>
       {% endif %}
     </div>
+    <!-- /corr-table-card -->
+
   </div>
   <!-- /panelHistory -->
 
-  <!-- ── PANEL: DUPLIKAT ────────────────────────────────────────────────── -->
-  <div id="panelDuplicates" class="corr-panel" style="display: none">
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       PANEL: DUPLIKAT
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="panelDuplicates" class="corr-panel" style="display:none">
+
+    <!-- Topbar: date range + refresh -->
     <div class="dup-panel-topbar">
-      <input type="date" class="dup-date-input" id="dupDateFrom" />
-      <input type="date" class="dup-date-input" id="dupDateTo" />
+      <div class="dup-date-field">
+        <span class="dup-date-label">{{ _('Dari') }}</span>
+        <input type="date" class="dup-date-input" id="dupDateFrom"/>
+      </div>
+      <div class="dup-date-field">
+        <span class="dup-date-label">{{ _('Sampai') }}</span>
+        <input type="date" class="dup-date-input" id="dupDateTo"/>
+      </div>
       <button class="btn-refresh" id="btnRefreshDup">
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-        >
-          <polyline points="23 4 23 10 17 10" />
-          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
         </svg>
         {{ _('Refresh') }}
       </button>
       <span class="dup-summary" id="dupSummary"></span>
     </div>
 
-    <div
-      id="dupLoading"
-      style="
-        display: none;
-        text-align: center;
-        padding: 2rem;
-        color: var(--text-muted);
-      "
-    >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        style="
-          animation: spin 1s linear infinite;
-          display: inline-block;
-          vertical-align: middle;
-          margin-right: 0.5rem;
-        "
-      >
-        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    <!-- Loading -->
+    <div id="dupLoading" class="corr-empty-state" style="display:none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        style="animation:spin 0.9s linear infinite">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
       </svg>
-      {{ _('Memuat data duplikat…') }}
+      <p>{{ _('Memuat data duplikat…') }}</p>
     </div>
 
-    <div id="dupEmpty" style="display: none">
-      <div class="corr-empty-state">
-        <svg
-          width="40"
-          height="40"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          style="color: var(--text-faint)"
-        >
-          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <p style="color: var(--text-muted); margin: 0.75rem 0 0">
-          {{ _('Tidak ada duplikat ditemukan pada rentang tanggal ini.') }}
-        </p>
-      </div>
+    <!-- Empty -->
+    <div id="dupEmpty" class="corr-empty-state" style="display:none">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border-mid)">
+        <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <p>{{ _('Tidak ada duplikat ditemukan pada rentang tanggal ini.') }}</p>
     </div>
 
+    <!-- Group list — diisi JS -->
     <div id="dupGroupList"></div>
 
-    <!-- BULK BAR -->
-    <div class="bulk-bar" id="bulkBar" style="display: none">
-      <div style="display: flex; align-items: center; gap: 0.75rem">
-        <span id="bulkSelectedCount" class="bulk-bar-count">0 log dipilih</span>
-      </div>
+    <!-- Bulk action bar -->
+    <div class="bulk-bar" id="bulkBar" style="display:none">
+      <span class="bulk-bar-count" id="bulkSelectedCount">0 log dipilih</span>
       <div class="bulk-bar-actions">
-        <button class="btn-bulk-cancel" id="btnBulkCancel">
-          {{ _('Batal') }}
-        </button>
+        <button class="btn-bulk-cancel" id="btnBulkCancel">{{ _('Batal') }}</button>
         <button class="btn-bulk-delete" id="btnBulkDelete">
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-          >
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14H6L5 6" />
-            <path d="M10 11v6M14 11v6" />
-            <path d="M9 6V4h6v2" />
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+            <path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
           </svg>
           {{ _('Hapus yang Dipilih') }}
         </button>
       </div>
     </div>
+
   </div>
   <!-- /panelDuplicates -->
 
-  <!-- ── PANEL: ABSENSI HILANG ─────────────────────────────────────────────── -->
-  <!-- [BUG-6 FIX] Deteksi hari kerja yang tidak ada log absensi sama sekali -->
-  <div id="panelMissing" class="corr-panel" style="display: none">
 
+  <!-- ══════════════════════════════════════════════════════════════════════
+       PANEL: ABSENSI HILANG
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="panelMissing" class="corr-panel" style="display:none">
+
+    <!-- Filter Controls -->
     <div class="missing-topbar">
       <div class="missing-filters">
         <div class="missing-filter-field">
-          <label class="corr-adv-label">{{ _('Dari') }}</label>
-          <input type="date" id="missingDateFrom" class="corr-date-input" />
+          <span class="missing-filter-label">{{ _('Dari') }}</span>
+          <input type="date" id="missingDateFrom" class="corr-date-input"/>
         </div>
         <div class="missing-filter-field">
-          <label class="corr-adv-label">{{ _('Sampai') }}</label>
-          <input type="date" id="missingDateTo" class="corr-date-input" />
+          <span class="missing-filter-label">{{ _('Sampai') }}</span>
+          <input type="date" id="missingDateTo" class="corr-date-input"/>
         </div>
         <div class="missing-filter-field missing-filter-wide">
-          <label class="corr-adv-label">{{ _('Karyawan') }}</label>
-          <select id="missingUserFilter" class="corr-select">
+          <span class="missing-filter-label">{{ _('Karyawan') }}</span>
+          <select id="missingUserFilter" class="corr-select" style="width:100%">
             <option value="">{{ _('Semua Karyawan') }}</option>
             {% for e in employees %}
-            <option value="{{ e.id }}">
-              {{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}
-            </option>
+            <option value="{{ e.id }}">{{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}</option>
             {% endfor %}
           </select>
         </div>
-        <button class="btn-corr-add" id="btnCheckMissing">
+        <button class="btn-corr-add" id="btnCheckMissing" style="align-self:flex-end">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
           {{ _('Cek Sekarang') }}
         </button>
-        <span class="missing-summary" id="missingSummary"></span>
       </div>
+      <span class="missing-summary" id="missingSummary"></span>
     </div>
 
     <!-- Loading -->
-    <div id="missingLoading" style="display:none; text-align:center; padding:2rem; color:var(--text-muted)">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-        style="animation:spin 1s linear infinite; display:inline-block; vertical-align:middle; margin-right:.5rem">
+    <div id="missingLoading" class="corr-empty-state" style="display:none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        style="animation:spin 0.9s linear infinite">
         <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
       </svg>
-      {{ _('Memuat data…') }}
+      <p>{{ _('Memuat data…') }}</p>
+    </div>
+
+    <!-- Prompt state (belum cek) -->
+    <div id="missingPrompt" class="corr-empty-state">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border-mid)">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        <line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
+      </svg>
+      <p>{{ _('Pilih rentang tanggal lalu klik Cek Sekarang') }}</p>
     </div>
 
     <!-- Empty state -->
-    <div id="missingEmpty" style="display:none">
-      <div class="corr-empty-state">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--text-faint)">
-          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <p style="color:var(--text-muted); margin:.75rem 0 0">
-          {{ _('Tidak ada absensi yang hilang pada rentang tanggal ini.') }}
-        </p>
-      </div>
+    <div id="missingEmpty" class="corr-empty-state" style="display:none">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border-mid)">
+        <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <p>{{ _('Tidak ada absensi yang hilang pada rentang tanggal ini.') }}</p>
     </div>
 
-    <!-- Prompt state (belum dicek) -->
-    <div id="missingPrompt">
-      <div class="corr-empty-state">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--border)">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          <line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
-        </svg>
-        <p style="color:var(--text-faint); margin:.75rem 0 0; font-size:.85rem">
-          {{ _('Pilih rentang tanggal lalu klik Cek Sekarang') }}
-        </p>
-      </div>
-    </div>
-
-    <!-- Hasil tabel -->
+    <!-- Hasil -->
     <div id="missingResults" style="display:none">
-      <div class="missing-result-header">
-        <span class="missing-result-title" id="missingResultTitle"></span>
-        <button class="btn-secondary" id="btnFillAllMissing" style="font-size:.775rem; padding:.35rem .8rem">
-          📝 {{ _('Buat Semua (Absent)') }}
-        </button>
+      <!-- Alert banner -->
+      <div class="missing-alert" id="missingAlertBanner" style="display:none">
+        <span>⚠</span>
+        <span id="missingResultTitle"></span>
       </div>
-      <div class="table-wrap">
-        <table class="corr-table">
-          <thead>
-            <tr>
-              <th>{{ _('Karyawan') }}</th>
-              <th>{{ _('Tanggal') }}</th>
-              <th>{{ _('Hari') }}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="missingTableBody"></tbody>
-        </table>
+
+      <div class="corr-table-card">
+        <div class="missing-result-header">
+          <span class="corr-section-label">{{ _('Daftar Absensi Hilang') }}</span>
+          <button class="btn-secondary" id="btnFillAllMissing" style="font-size:.775rem;padding:.35rem .8rem">
+            📝 {{ _('Buat Semua (Absent)') }}
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="corr-table">
+            <thead>
+              <tr>
+                <th>{{ _('Karyawan') }}</th>
+                <th>{{ _('Tanggal') }}</th>
+                <th>{{ _('Hari') }}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="missingTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -517,135 +1335,73 @@
 </div>
 <!-- /container -->
 
-<!-- ════════════════════════════════════════════════════════════════════════ -->
-<!-- Modal: KOREKSI BARU / EDIT LOG                                          -->
-<!-- ════════════════════════════════════════════════════════════════════════ -->
-<div class="modal-overlay" id="modalCorr" style="display: none">
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     Modal: KOREKSI BARU / EDIT LOG
+     ════════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalCorr" style="display:none">
   <div class="modal-box modal-md">
     <div class="modal-header">
-      <span class="modal-title" id="corrModalTitle"
-        >✏️ {{ _('Koreksi Absensi') }}</span
-      >
+      <span class="modal-title" id="corrModalTitle">✏️ {{ _('Koreksi Absensi') }}</span>
       <button class="modal-close" id="btnCloseCorr">×</button>
     </div>
     <div class="modal-body">
-      <!-- Employee source hidden select (data source autocomplete dari Jinja) -->
-      <select id="corrEmployeeSource" style="display: none">
+      <select id="corrEmployeeSource" style="display:none">
         <option value=""></option>
         {% for e in employees %}
-        <option value="{{ e.id }}">
-          {{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}
-        </option>
+        <option value="{{ e.id }}">{{ e.full_name }}{% if e.department %} · {{ e.department }}{% endif %}</option>
         {% endfor %}
       </select>
-      <input type="hidden" id="corrEmployee" />
+      <input type="hidden" id="corrEmployee"/>
 
-      <!-- ── Karyawan (autocomplete) ── -->
       <div class="form-group">
-        <label class="form-label"
-          >{{ _('Karyawan') }} <span class="req">*</span></label
-        >
+        <label class="form-label">{{ _('Karyawan') }} <span class="req">*</span></label>
         <div class="corr-emp-wrap">
-          <svg
-            class="corr-emp-icon"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <svg class="corr-emp-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input
-            type="text"
-            id="corrEmpSearch"
-            class="form-input corr-emp-input"
-            placeholder="{{ _('Ketik nama karyawan…') }}"
-            autocomplete="off"
-          />
-          <button
-            class="corr-emp-clear"
-            id="corrEmpClear"
-            style="display: none"
-            title="Hapus pilihan"
-          >
-            ×
-          </button>
+          <input type="text" id="corrEmpSearch" class="form-input corr-emp-input"
+            placeholder="{{ _('Ketik nama karyawan…') }}" autocomplete="off"/>
+          <button class="corr-emp-clear" id="corrEmpClear" style="display:none" title="{{ _('Hapus pilihan') }}">×</button>
         </div>
-        <div
-          class="corr-emp-dropdown"
-          id="corrEmpDropdown"
-          style="display: none"
-        ></div>
+        <div class="corr-emp-dropdown" id="corrEmpDropdown" style="display:none"></div>
       </div>
 
-      <!-- ── Tanggal ── -->
       <div class="form-group">
-        <label class="form-label"
-          >{{ _('Tanggal Absensi') }} <span class="req">*</span></label
-        >
-        <input type="date" id="corrDate" class="form-input" />
-        <!-- [BUG-2 FIX] Info akun dibuat — hanya petunjuk, backend tidak blokir -->
+        <label class="form-label">{{ _('Tanggal Absensi') }} <span class="req">*</span></label>
+        <input type="date" id="corrDate" class="form-input" style="font-family:var(--font-mono)"/>
         <small id="created-at-hint" class="corr-created-hint" style="display:none"></small>
       </div>
 
-      <!-- Error step 1 -->
-      <div class="form-error" id="corrStep1Error" style="display: none"></div>
+      <div class="form-error" id="corrStep1Error" style="display:none"></div>
+      <div id="corrDataPreview" style="display:none"></div>
 
-      <!-- ── Preview data saat ini ── -->
-      <div id="corrDataPreview" style="display: none"></div>
-
-      <!-- ── Peringatan duplikat ── -->
-      <!-- [FIX-3] Hapus satu dari dua display:none — hanya satu yang diperlukan -->
-      <div
-        id="corrDupWarning"
-        style="display: none"
-      >
-        ⚠️ <span id="corrDupWarnText" style="flex: 1"></span>
-        <button
-          id="btnGoToDupPanel"
-          class="btn-secondary"
-          style="font-size: 0.75rem; padding: 0.2rem 0.6rem; margin-left: auto"
-        >
+      <div id="corrDupWarning" style="display:none">
+        ⚠️ <span id="corrDupWarnText" style="flex:1"></span>
+        <button id="btnGoToDupPanel" class="btn-secondary" style="font-size:.75rem;padding:.2rem .6rem;margin-left:auto">
           {{ _('Lihat Duplikat') }}
         </button>
       </div>
 
-      <!-- ── Form fields (muncul setelah lookup) ── -->
-      <div id="corrFormFields" style="display: none">
-        <div
-          style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem"
-        >
+      <div id="corrFormFields" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="form-group">
             <label class="form-label">{{ _('Check-in Baru') }}</label>
-            <input type="time" id="corrNewIn" class="form-input" />
+            <input type="time" id="corrNewIn" class="form-input" style="font-family:var(--font-mono)"/>
             <span class="form-hint">{{ _('Kosongkan jika tidak diubah') }}</span>
           </div>
           <div class="form-group">
             <label class="form-label">{{ _('Check-out Baru') }}</label>
-            <input type="time" id="corrNewOut" class="form-input" />
+            <input type="time" id="corrNewOut" class="form-input" style="font-family:var(--font-mono)"/>
             <span class="form-hint">{{ _('Kosongkan jika tidak diubah') }}</span>
           </div>
         </div>
 
         <div class="form-group">
-          <label
-            class="form-label"
-            style="display: flex; align-items: center; gap: 0.5rem"
-          >
+          <label class="form-label" style="display:flex;align-items:center;gap:6px">
             {{ _('Status Baru') }}
-            <span
-              class="corr-auto-badge"
-              id="corrAutoStatus"
-              style="display: none"
-            ></span>
-            <span
-              class="corr-auto-label"
-              style="font-size: 0.7rem; color: var(--text-faint); font-weight: 400"
-              >OTOMATIS</span
-            >
+            <span class="corr-auto-badge" id="corrAutoStatus" style="display:none"></span>
+            <span class="corr-auto-label">OTOMATIS</span>
           </label>
           <select id="corrNewStatus" class="form-input">
             <option value="">— {{ _('Tidak diubah') }} —</option>
@@ -658,325 +1414,115 @@
             <option value="remote">{{ _('Remote') }}</option>
           </select>
           <span class="form-hint" id="corrStatusHint"></span>
+          <span class="corr-status-hint-leave" id="corrStatusLeaveHint" style="display:none">
+            ℹ️ Status ini tidak memerlukan jam check-in.
+          </span>
         </div>
 
         <div class="form-group">
-          <label class="form-label"
-            >{{ _('Alasan Koreksi') }} <span class="req">*</span></label
-          >
-          <textarea
-            id="corrReason"
-            class="form-input"
-            rows="2"
-            placeholder="{{ _('Contoh: Lupa checkout, koreksi jam masuk…') }}"
-          ></textarea>
+          <label class="form-label">{{ _('Alasan Koreksi') }} <span class="req">*</span></label>
+          <textarea id="corrReason" class="form-input" rows="2"
+            placeholder="{{ _('Contoh: Lupa checkout, koreksi jam masuk…') }}"></textarea>
         </div>
 
-        <!-- Hapus Log -->
-        <div
-          id="corrDeleteRow"
-          style="display: none; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px dashed var(--border)"
-        >
-          <button id="btnDeleteThisLog" class="btn-link-danger">
-            🗑️ {{ _('Hapus Log Ini') }}
-          </button>
+        <div id="corrDeleteRow" style="display:none;margin-top:6px;padding-top:10px;border-top:1px dashed var(--border)">
+          <button id="btnDeleteThisLog" class="btn-link-danger">🗑️ {{ _('Hapus Log Ini') }}</button>
         </div>
-
-        <div
-          class="form-error"
-          id="corrError"
-          style="display: none; margin-top: 0.625rem"
-        ></div>
+        <div class="form-error" id="corrError" style="display:none;margin-top:10px"></div>
       </div>
     </div>
-    <!-- /modal-body -->
     <div class="modal-footer">
       <button class="btn-secondary" id="btnCancelCorr">{{ _('Batal') }}</button>
       <button class="btn-corr-add" id="btnCorrSearch">
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         {{ _('Cari Data Absensi') }}
       </button>
-      <button class="btn-corr-add" id="btnCorrSubmit" style="display: none">
-        <span id="corrSubmitSpinner" style="display: none">⏳</span>
+      <button class="btn-corr-add" id="btnCorrSubmit" style="display:none">
+        <span id="corrSubmitSpinner" style="display:none">⏳</span>
         ✏️ {{ _('Simpan Koreksi') }}
       </button>
     </div>
   </div>
 </div>
 
+
 <!-- Modal: DETAIL LOG -->
-<div class="modal-overlay" id="modalLogDetail" style="display: none">
+<div class="modal-overlay" id="modalLogDetail" style="display:none">
   <div class="modal-box modal-md">
     <div class="modal-header">
       <span class="modal-title">📋 {{ _('Detail Log Absensi') }}</span>
       <button class="modal-close" id="btnCloseLogDetail">×</button>
     </div>
     <div class="modal-body" id="logDetailBody">
-      <div
-        style="text-align: center; padding: 1.5rem; color: var(--text-muted)"
-      >
-        {{ _('Memuat…') }}
-      </div>
+      <div class="corr-empty-state"><p>{{ _('Memuat…') }}</p></div>
     </div>
-    <!-- [FEAT-1] Footer dengan ID agar JS bisa inject tombol Restore/Edit -->
     <div class="modal-footer" id="logDetailFooter">
-      <button class="btn-secondary" id="btnCloseLogDetailFooter">
-        {{ _('Tutup') }}
-      </button>
+      <button class="btn-secondary" id="btnCloseLogDetailFooter">{{ _('Tutup') }}</button>
     </div>
   </div>
 </div>
 
+
 <!-- Modal: MERGE DUPLIKAT -->
-<div class="modal-overlay" id="modalMerge" style="display: none">
+<div class="modal-overlay" id="modalMerge" style="display:none">
   <div class="modal-box modal-md">
     <div class="modal-header">
-      <span class="modal-title">🔀 {{ _('Merge Duplikat') }}</span>
+      <span class="modal-title">⇌ {{ _('Merge Duplikat') }}</span>
       <button class="modal-close" id="btnCloseMerge">×</button>
     </div>
     <div class="modal-body">
-      <p
-        style="font-size: 0.8375rem; color: var(--text-muted); margin-bottom: 1rem"
-      >
+      <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:14px;line-height:1.6">
         {{ _('Pilih log yang akan dipertahankan. Log lainnya akan di-hapus (soft-delete) dan dicatat di audit trail.') }}
       </p>
       <div id="mergeLogCards" class="merge-cards-list"></div>
-      <div class="form-group" style="margin-top: 1rem">
-        <label class="form-label"
-          >{{ _('Alasan Merge') }} <span class="req">*</span></label
-        >
-        <textarea
-          id="mergeReason"
-          class="form-input"
-          rows="2"
-          placeholder="{{ _('Contoh: Duplikat dari scheduler vs GPS check-in…') }}"
-        ></textarea>
+      <div class="form-group" style="margin-top:14px">
+        <label class="form-label">{{ _('Alasan Merge') }} <span class="req">*</span></label>
+        <textarea id="mergeReason" class="form-input" rows="2"
+          placeholder="{{ _('Contoh: Duplikat dari scheduler vs GPS check-in…') }}"></textarea>
       </div>
-      <div class="form-error" id="mergeError" style="display: none"></div>
+      <div class="form-error" id="mergeError" style="display:none"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn-secondary" id="btnCancelMerge">
-        {{ _('Batal') }}
-      </button>
+      <button class="btn-secondary" id="btnCancelMerge">{{ _('Batal') }}</button>
       <button class="btn-danger" id="btnConfirmMerge" disabled>
-        <span id="mergeSpinner" style="display: none">⏳</span>
-        🔀 {{ _('Konfirmasi Merge') }}
+        <span id="mergeSpinner" style="display:none">⏳</span>
+        ⇌ {{ _('Konfirmasi Merge') }}
       </button>
     </div>
   </div>
 </div>
 
+
 <!-- Modal: KONFIRMASI HAPUS / RESTORE (shared) -->
-<div class="modal-overlay" id="modalConfirmDelete" style="display: none">
+<div class="modal-overlay" id="modalConfirmDelete" style="display:none">
   <div class="modal-box modal-sm">
     <div class="modal-header">
       <span class="modal-title">🗑️ {{ _('Konfirmasi Hapus') }}</span>
       <button class="modal-close" id="btnCloseConfirmDelete">×</button>
     </div>
     <div class="modal-body">
-      <p
-        id="confirmDeleteMsg"
-        style="font-size: 0.8375rem; color: var(--text-muted); margin-bottom: 1rem"
-      ></p>
+      <p id="confirmDeleteMsg" style="font-size:.82rem;color:var(--text-muted);margin-bottom:14px;line-height:1.6"></p>
       <div class="form-group">
-        <label class="form-label"
-          >{{ _('Alasan') }} <span class="req">*</span></label
-        >
-        <textarea
-          id="confirmDeleteReason"
-          class="form-input"
-          rows="2"
-          placeholder="{{ _('Masukkan alasan…') }}"
-        ></textarea>
+        <label class="form-label">{{ _('Alasan') }} <span class="req">*</span></label>
+        <textarea id="confirmDeleteReason" class="form-input" rows="2"
+          placeholder="{{ _('Masukkan alasan…') }}"></textarea>
       </div>
-      <div
-        class="form-error"
-        id="confirmDeleteError"
-        style="display: none"
-      ></div>
+      <div class="form-error" id="confirmDeleteError" style="display:none"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn-secondary" id="btnCancelConfirmDelete">
-        {{ _('Batal') }}
-      </button>
+      <button class="btn-secondary" id="btnCancelConfirmDelete">{{ _('Batal') }}</button>
       <button class="btn-danger" id="btnDoDelete">
-        <span id="deleteSpinner" style="display: none">⏳</span>
+        <span id="deleteSpinner" style="display:none">⏳</span>
         🗑️ {{ _('Hapus') }}
       </button>
     </div>
   </div>
 </div>
 
-{% endblock %} {% block scripts %}
-<style>
-  @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
-  .corr-empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 3rem 1rem;
-    text-align: center;
-  }
-  .corr-pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-top: 1px solid var(--border);
-    font-size: 0.8125rem;
-    color: var(--text-muted);
-  }
-  .btn-page {
-    padding: 0.35rem 0.75rem;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--border);
-    background: var(--bg-card);
-    color: var(--text-primary);
-    font-size: 0.8rem;
-    cursor: pointer;
-    text-decoration: none;
-  }
-  .btn-page:hover { background: var(--bg-hover); }
+{% endblock %}
 
-  /* Detail modal table */
-  #logDetailBody table {
-    width: 100%;
-    font-size: 0.8125rem;
-    border-collapse: collapse;
-  }
-  #logDetailBody td {
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-  }
-  #logDetailBody td:first-child {
-    color: var(--text-muted);
-    width: 38%;
-    font-size: 0.775rem;
-  }
-  .detail-corr-history { margin-top: 1rem; }
-  .detail-corr-item {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xs);
-    padding: 0.6rem 0.75rem;
-    margin-bottom: 0.5rem;
-    font-size: 0.8rem;
-  }
-
-  /* [FEAT-1] Deleted log notice di detail modal */
-  .detail-deleted-notice {
-    background: var(--danger-bg, #fee2e2);
-    border: 1px solid #fca5a5;
-    border-left: 3px solid var(--danger);
-    border-radius: var(--radius-xs);
-    padding: 0.6rem 0.875rem;
-    font-size: 0.8rem;
-    color: #7f1d1d;
-    margin-bottom: 0.875rem;
-  }
-
-  /* [FEAT-1] Deleted log preview di modal koreksi */
-  .corr-preview-deleted {
-    background: var(--danger-bg, #fee2e2) !important;
-    border-color: #fca5a5 !important;
-  }
-  .corr-preview-deleted-banner {
-    font-size: 0.775rem;
-    font-weight: 600;
-    color: #7f1d1d;
-    padding-bottom: 0.5rem;
-    margin-bottom: 0.5rem;
-    border-bottom: 1px solid #fca5a5;
-  }
-
-  /* Compact change cell di tabel */
-  .corr-change-cell { display: flex; flex-direction: column; gap: 0.1rem; }
-  .corr-change-row {
-    display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;
-    font-size: 0.775rem;
-  }
-  .corr-change-new { opacity: 0.9; }
-  .corr-change-arrow {
-    font-size: 0.65rem; color: var(--text-faint); line-height: 1;
-    padding-left: 0.15rem;
-  }
-  .corr-time-compact {
-    font-family: monospace; font-size: 0.775rem; color: var(--text-secondary);
-    white-space: nowrap;
-  }
-  .pill-sm { font-size: 0.65rem !important; padding: 0.1rem 0.35rem !important; }
-
-  /* Filter tambahan */
-  .corr-filter-bar-extended {
-    margin-top: -0.375rem;
-    padding-top: 0.625rem;
-    border-top: 1px solid var(--border);
-    margin-bottom: 1rem;
-  }
-  .corr-filter-date-group {
-    display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
-  }
-  .corr-filter-label {
-    font-size: 0.775rem; color: var(--text-muted); white-space: nowrap;
-  }
-  .corr-date-input {
-    padding: 0.45rem 0.65rem;
-    border: 1.5px solid var(--border);
-    border-radius: var(--radius-xs);
-    background: var(--bg-card);
-    font-size: 0.8rem;
-    color: var(--text-primary);
-    outline: none;
-    transition: border-color var(--transition);
-    min-width: 130px;
-  }
-  .corr-date-input:focus { border-color: var(--brand); }
-  .btn-apply-filter {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    padding: 0.45rem 0.875rem;
-    border-radius: var(--radius-xs);
-    background: var(--brand); color: #fff; border: none;
-    font-size: 0.775rem; font-weight: 600; cursor: pointer;
-    transition: background var(--transition);
-  }
-  .btn-apply-filter:hover { background: var(--brand-dark); }
-  .btn-clear-filter {
-    font-size: 0.775rem; color: var(--text-muted);
-    text-decoration: none; padding: 0.45rem 0.5rem;
-    border-radius: var(--radius-xs);
-    transition: color var(--transition), background var(--transition);
-  }
-  .btn-clear-filter:hover { color: var(--danger); background: var(--danger-bg); }
-
-  /* dup-warning inline fix */
-  #corrDupWarning {
-    margin-bottom: 0.75rem;
-    padding: 0.6rem 0.875rem;
-    background: #fef3c7;
-    border-left: 3px solid #d97706;
-    border-radius: var(--radius-xs);
-    font-size: 0.8rem;
-    color: #92400e;
-    align-items: flex-start;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-</style>
-
-<!-- openLogDetail didefinisikan langsung di corrections.js via window.openLogDetail -->
-
+{% block scripts %}
 <script src="{{ url_for('static', filename='js/corrections.js') }}"></script>
 {% endblock %}

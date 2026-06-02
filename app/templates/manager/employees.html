@@ -339,14 +339,25 @@ Manajer') }}{% endblock %} {% block head %}
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">{{ _('Departemen') }}</label>
-          <input
-            type="text"
-            id="add-dept"
-            class="form-input"
-            placeholder="{{ _('Contoh: Operations') }}"
-            autocomplete="off"
-          />
+          <label class="form-label"
+            >{{ _('Departemen') }} <span class="req">*</span></label
+          >
+          <select
+            id="add-dept-id"
+            class="form-input form-select"
+            required
+            onchange="onAddDeptChange(this.value)"
+          >
+            <option value="">— {{ _('Pilih departemen') }} —</option>
+            {% for dept in all_departments %}
+            <option
+              value="{{ dept.id }}"
+              data-shift-type="{{ dept.default_shift_type or '' }}"
+            >
+              {{ dept.name }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
         <div class="form-group">
           <label class="form-label">{{ _('Nomor Telepon') }}</label>
@@ -369,20 +380,20 @@ Manajer') }}{% endblock %} {% block head %}
             {% endfor %}
           </select>
         </div>
-        <!-- BUG-4: Dropdown Shift Awal -->
+        <!-- Shift Awal — diisi otomatis saat pilih departemen -->
         <div class="form-group">
-          <label class="form-label"
-            >{{ _('Shift Awal') }}
-            <span class="form-section-badge">{{ _('Opsional') }}</span></label
-          >
+          <label class="form-label">
+            {{ _('Shift Awal') }}
+            <span class="form-section-badge"
+              >{{ _('Otomatis dari Dept') }}</span
+            >
+          </label>
           <select id="add-shift" class="form-input form-select">
-            <option value="">— {{ _('Otomatis (Kantor)') }} —</option>
-            {% for shift in all_shifts %}
-            <option value="{{ shift.id }}">{{ shift.name }}</option>
-            {% endfor %}
+            <option value="">— {{ _('Otomatis dari Departemen') }} —</option>
           </select>
-          <p class="form-hint">
-            {{ _('Jika tidak dipilih, karyawan otomatis masuk shift Kantor.') }}
+          <p class="form-hint" id="add-shift-hint">
+            {{ _('Pilih departemen untuk menentukan shift default secara
+            otomatis.') }}
           </p>
         </div>
       </div>
@@ -651,14 +662,15 @@ Manajer') }}{% endblock %} {% block head %}
           />
         </div>
         <div class="form-group">
-          <label class="form-label">{{ _('Departemen') }}</label>
-          <input
-            type="text"
-            id="det-dept"
-            class="form-input"
-            placeholder="—"
-            autocomplete="off"
-          />
+          <label class="form-label"
+            >{{ _('Departemen') }} <span class="req">*</span></label
+          >
+          <select id="det-dept-id" class="form-input form-select" required>
+            <option value="">— {{ _('Pilih departemen') }} —</option>
+            {% for dept in all_departments %}
+            <option value="{{ dept.id }}">{{ dept.name }}</option>
+            {% endfor %}
+          </select>
         </div>
         <div class="form-group">
           <label class="form-label">{{ _('Nomor Telepon') }}</label>
@@ -1049,12 +1061,15 @@ Manajer') }}{% endblock %} {% block head %}
 {% endblock %} {% block scripts %} {# — i18n strings dan CSRF untuk JS eksternal
 — #}
 <script>
+  window.__SHIFTS_FLAT__ = {{ shifts_flat | tojson }};
+  window.__DEPT_DATA__   = {{ departments_data | tojson }};
   window.EMP_CONFIG = {
     csrf: "{{ csrf_token() }}",
     i18n: {
       activeLabel: "{{ _('Aktif') }}",
       inactiveLabel: "{{ _('Nonaktif') }}",
       errRequired: "{{ _('Nama, email, password, dan kantor wajib diisi.') }}",
+      errDeptRequired: "{{ _('Departemen wajib dipilih.') }}",
       errMinPass: "{{ _('Password minimal 6 karakter.') }}",
       errNameEmpty: "{{ _('Nama tidak boleh kosong.') }}",
       errEmailEmpty: "{{ _('Email tidak boleh kosong.') }}",
