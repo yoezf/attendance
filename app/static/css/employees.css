@@ -54,12 +54,15 @@
   display: flex;
   align-items: center;
 }
-.emp-search-wrap svg {
+/* Only target the search icon SVG (direct child), NOT the clear button's SVG */
+.emp-search-wrap > svg:first-of-type,
+.emp-search-wrap > svg.emp-search-icon {
   position: absolute;
   left: 0.75rem;
   color: var(--text-faint);
   pointer-events: none;
   flex-shrink: 0;
+  z-index: 1;
 }
 .emp-search-input {
   width: 100%;
@@ -852,3 +855,721 @@
     padding: 1rem 1rem 0.5rem;
   }
 }
+
+/* ── Bank account pending badge in employee table row ─────────────────── */
+.emp-bank-pending-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--warning, #f59e0b);
+  font-size: 0.55rem;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+  line-height: 1;
+  flex-shrink: 0;
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── Bank account status badges ──────────────────────────────────────── */
+.bank-badge-verified {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+.bank-badge-rejected {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+.bank-badge-reverify {
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+}
+.bank-badge-pending {
+  background: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+}
+
+/* ── Rejection note shown inside card ───────────────────────────────── */
+.bank-reject-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  background: rgba(239, 68, 68, 0.06);
+  border-left: 2px solid #ef4444;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.bank-reject-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #dc2626;
+}
+
+/* ── Verify / Reject action row ─────────────────────────────────────── */
+.bank-action-row {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+.btn-bank-verify,
+.btn-bank-reject {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.btn-bank-verify {
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.25);
+}
+.btn-bank-verify:hover {
+  background: rgba(16, 185, 129, 0.18);
+}
+.btn-bank-reject {
+  background: rgba(239, 68, 68, 0.08);
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.2);
+}
+.btn-bank-reject:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+/* ── Inline rejection form ───────────────────────────────────────────── */
+.bank-reject-form {
+  margin-top: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.bank-reject-textarea {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  resize: vertical;
+  min-height: 60px;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.bank-reject-textarea:focus {
+  outline: none;
+  border-color: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12);
+}
+.bank-reject-form-btns {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.btn-bank-cancel-reject {
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.btn-bank-cancel-reject:hover {
+  background: var(--hover);
+}
+.btn-bank-submit-reject {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: #ef4444;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-bank-submit-reject:hover:not(:disabled) {
+  background: #dc2626;
+}
+.btn-bank-submit-reject:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Page-level error banner (untuk error di luar modal) ────────── */
+.emp-page-error-banner {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  border-radius: 8px;
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.emp-page-error-banner[hidden] {
+  display: none;
+}
+
+/* ── Page-level success toast (untuk reset password, dll) ─────── */
+.page-success-toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #166534;
+  color: #fff;
+  border-radius: 8px;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  z-index: 9999;
+  animation: toast-in 0.25s ease;
+  white-space: nowrap;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BANK VERIFICATION PANEL — Semua rekening karyawan dalam 1 tabel
+   Prinsip: data lengkap, tidak tersembunyi, efisiensi verifikasi massal
+══════════════════════════════════════════════════════════════ */
+
+/* Toolbar tab switcher — Karyawan | Verifikasi Rekening */
+.emp-view-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 1rem;
+  border-bottom: 2px solid var(--border-light);
+}
+.emp-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem 0.6rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  letter-spacing: 0.02em;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.emp-view-tab:hover {
+  color: var(--brand);
+}
+.emp-view-tab.active {
+  color: var(--brand);
+  border-bottom-color: var(--accent);
+}
+.emp-view-tab .tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border-radius: 99px;
+  line-height: 1;
+}
+.emp-view-tab.active .tab-badge {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Panel container */
+.bv-panel {
+  display: none;
+}
+.bv-panel.active {
+  display: block;
+}
+
+/* Filter bar */
+.bv-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+.bv-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.75rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 99px;
+  color: var(--text-muted);
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  transition: all 0.12s;
+  white-space: nowrap;
+}
+.bv-filter-btn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.bv-filter-btn.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.bv-filter-btn.active-warning {
+  background: var(--warning-bg);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+.bv-filter-count {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  opacity: 0.8;
+}
+
+/* Card container */
+.bv-table-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.bv-count-bar {
+  padding: 0.55rem 1.1rem;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--brand-xlight);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.bv-count-text {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: var(--brand);
+  flex: 1;
+}
+.bv-count-note {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.71rem;
+  color: var(--text-faint);
+}
+
+/* Table */
+.bv-table-wrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 64vh;
+  scrollbar-width: thin;
+  scrollbar-color: #c5d9ec #f4f9fc;
+}
+.bv-table-wrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.bv-table-wrap::-webkit-scrollbar-track {
+  background: #f4f9fc;
+  border-radius: 99px;
+}
+.bv-table-wrap::-webkit-scrollbar-thumb {
+  background: #c5d9ec;
+  border-radius: 99px;
+}
+.bv-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: #8dabbe;
+}
+
+.bv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.82rem;
+}
+.bv-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
+  border-bottom: 1.5px solid var(--accent, #d4860a);
+  padding: 0.65rem 0.9rem;
+  text-align: left;
+  font-size: 0.61rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8899aa;
+  white-space: nowrap;
+  user-select: none;
+}
+.bv-table thead th:first-child {
+  padding-left: 1.25rem;
+}
+.bv-table thead th.bv-th-action {
+  text-align: right;
+  padding-right: 1.25rem;
+}
+
+.bv-table tbody tr {
+  border-bottom: 1px solid var(--border-light);
+  transition: background 0.1s;
+}
+.bv-table tbody tr:last-child {
+  border-bottom: none;
+}
+.bv-table tbody tr:hover {
+  background: var(--brand-xlight);
+}
+.bv-table tbody tr.bv-row-pending {
+  background: rgba(212, 134, 10, 0.03);
+}
+.bv-table tbody tr.bv-row-pending:hover {
+  background: rgba(212, 134, 10, 0.07);
+}
+
+.bv-table td {
+  padding: 0.7rem 0.9rem;
+  vertical-align: middle;
+  color: var(--text-secondary);
+}
+.bv-table td:first-child {
+  padding-left: 1.25rem;
+}
+.bv-table td:last-child {
+  padding-right: 1.25rem;
+}
+
+/* Employee name cell */
+.bv-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.bv-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.69rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.bv-emp-name {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.bv-emp-dept {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  display: block;
+  margin-top: 1px;
+}
+
+/* Bank / account cells */
+.bv-bank-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  display: block;
+}
+.bv-bank-type {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.69rem;
+  color: var(--text-faint);
+  display: block;
+  margin-top: 1px;
+}
+.bv-account-name {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.bv-account-number {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* Status badges */
+.bv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.bv-status-pending {
+  background: rgba(212, 134, 10, 0.1);
+  color: var(--accent-dark);
+  border: 1px solid rgba(212, 134, 10, 0.2);
+}
+.bv-status-verified {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid rgba(21, 128, 61, 0.15);
+}
+.bv-status-rejected {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid rgba(185, 28, 28, 0.15);
+}
+.bv-status-reverify {
+  background: rgba(99, 102, 241, 0.08);
+  color: #4338ca;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+/* Primary badge */
+.bv-primary-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  font-size: 0.63rem;
+  font-weight: 600;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* Actions */
+.bv-td-action {
+  text-align: right;
+}
+.bv-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+.bv-btn-verify,
+.bv-btn-reject {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 5px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.12s;
+  white-space: nowrap;
+}
+.bv-btn-verify {
+  background: rgba(21, 128, 61, 0.08);
+  color: var(--success);
+  border-color: rgba(21, 128, 61, 0.2);
+}
+.bv-btn-verify:hover {
+  background: var(--success-bg);
+  border-color: rgba(21, 128, 61, 0.35);
+}
+.bv-btn-reject {
+  background: rgba(185, 28, 28, 0.07);
+  color: var(--danger);
+  border-color: rgba(185, 28, 28, 0.18);
+}
+.bv-btn-reject:hover {
+  background: var(--danger-bg);
+  border-color: rgba(185, 28, 28, 0.3);
+}
+.bv-btn-verified-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.73rem;
+  color: var(--success);
+  opacity: 0.7;
+  padding: 0.28rem 0.55rem;
+}
+
+/* Inline reject form row */
+.bv-reject-row {
+  display: none;
+  background: #fef8f8;
+  border-bottom: 2px solid var(--danger-bg);
+}
+.bv-reject-row.open {
+  display: table-row;
+}
+.bv-reject-row td {
+  padding: 0.75rem 1.25rem;
+}
+.bv-reject-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.bv-reject-inner textarea {
+  flex: 1;
+  padding: 0.45rem 0.65rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.8rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: #fff;
+  color: var(--text-primary);
+  resize: none;
+  min-height: 44px;
+  transition: border-color 0.15s;
+}
+.bv-reject-inner textarea:focus {
+  outline: none;
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.1);
+}
+.bv-reject-inner-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.bv-btn-submit-reject {
+  padding: 0.35rem 0.9rem;
+  background: var(--danger);
+  color: #fff;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: background 0.12s;
+  white-space: nowrap;
+}
+.bv-btn-submit-reject:hover:not(:disabled) {
+  background: #991b1b;
+}
+.bv-btn-submit-reject:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.bv-btn-cancel-reject {
+  padding: 0.35rem 0.9rem;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.76rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: background 0.12s;
+  white-space: nowrap;
+}
+.bv-btn-cancel-reject:hover {
+  background: var(--bg);
+}
+
+/* Rejection note in table */
+.bv-note-cell {
+  font-size: 0.76rem;
+  color: var(--danger);
+  font-style: italic;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bv-note-empty {
+  color: var(--text-faint);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.76rem;
+}
+
+/* Empty state */
+.bv-empty {
+  text-align: center;
+  padding: 3.5rem 2rem;
+  color: var(--text-faint);
+  font-size: 0.85rem;
+}
+.bv-empty svg {
+  margin-bottom: 0.75rem;
+  opacity: 0.4;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .bv-table thead th:nth-child(6),
+  .bv-table td:nth-child(6) {
+    display: none;
+  }
+  .bv-table-wrap {
+    max-height: 55vh;
+  }
+}
+@media (max-width: 640px) {
+  .bv-table thead th:nth-child(5),
+  .bv-table td:nth-child(5) {
+    display: none;
+  }
+}
+/* eof bank-verification-panel */

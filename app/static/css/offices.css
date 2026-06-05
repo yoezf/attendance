@@ -1,226 +1,315 @@
 /* ============================================================
-   offices.css — Halaman manajemen kantor
-   Scoped under .ofc- prefix. Depends on main.css variables.
+   offices.css — Halaman manajemen kantor (v5)
+   Scoped: .ofc-*. Requires: main.css → theme.css
    ============================================================ */
 
-/* ── Page header — sama persis dengan halaman manager lain ── */
+/* ── Page header ─────────────────────────────────────────────── */
 .ofc-page-header {
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
-  padding: clamp(1rem, 3vw, 1.4rem) clamp(1rem, 3vw, 1.5rem);
-  margin-bottom: 0;
+  padding: 1.35rem clamp(1rem, 3vw, 1.5rem) 1.1rem;
 }
 .ofc-page-header-inner {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: flex-end;
+  gap: 0.75rem;
   max-width: var(--container);
   margin: 0 auto;
 }
-.ofc-page-title {
-  font-size: clamp(1.2rem, 3vw, 1.55rem);
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-}
 .ofc-page-subtitle {
-  font-size: clamp(0.7rem, 1.5vw, 0.78rem);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.63rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--text-faint);
-  margin-top: 0.15rem;
+  margin-bottom: 0.18rem;
+}
+.ofc-page-title {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(1.3rem, 2.8vw, 1.6rem);
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.ofc-page-header-inner > div:last-child {
+  text-align: right;
+  flex-shrink: 0;
+}
+.ofc-page-header-inner > div:last-child p:last-child {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-family: "IBM Plex Mono", monospace;
+}
+.ofc-page-header-inner > div:last-child p:last-child span {
+  color: var(--text-faint);
   font-weight: 400;
 }
 
-/* ── Body wrapper — padding konsisten dgn halaman lain ──────── */
+/* ── Body wrapper ─────────────────────────────────────────────── */
 .ofc-body {
   max-width: var(--container);
   margin: 0 auto;
   padding: 1.25rem clamp(1rem, 3vw, 1.5rem) 4rem;
 }
 
-/* ── Grid kartu kantor ───────────────────────────────────────── */
+/* ── Grid ─────────────────────────────────────────────────────── */
 .ofc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 0.85rem;
-  align-items: start;
+  align-items: start; /* ← penting: setiap cell setinggi kontennya */
 }
 
-/* ── Kartu kantor ────────────────────────────────────────────── */
+/* ── Animasi masuk ────────────────────────────────────────────── */
+@keyframes cardEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   CARD — layout baru: satu padding terpusat, tidak ada footer terpisah.
+   Konten mengalir atas-ke-bawah dalam satu flex column dengan gap.
+   Tidak ada margin-top:auto, tidak ada overflow:hidden.
+   ───────────────────────────────────────────────────────────────── */
 .ofc-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-xs);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem 1rem 0.8rem;
   display: flex;
   flex-direction: column;
-  transition: box-shadow var(--transition);
-  overflow: hidden;
+  gap: 0.7rem;
+  box-shadow:
+    inset 0 2px 0 0 var(--brand),
+    var(--shadow-xs);
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.18s ease;
+  animation: cardEntrance 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ofc-card:nth-child(1) {
+  animation-delay: 0.04s;
+}
+.ofc-card:nth-child(2) {
+  animation-delay: 0.09s;
+}
+.ofc-card:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.ofc-card:nth-child(4) {
+  animation-delay: 0.19s;
+}
+.ofc-card:nth-child(5) {
+  animation-delay: 0.24s;
+}
+.ofc-card:nth-child(6) {
+  animation-delay: 0.29s;
 }
 .ofc-card:hover {
-  box-shadow: var(--shadow);
+  box-shadow:
+    inset 0 2px 0 0 var(--accent),
+    var(--shadow-md);
+  transform: translateY(-2px);
 }
 .ofc-card.inactive {
-  opacity: 0.62;
+  box-shadow:
+    inset 0 2px 0 0 var(--border),
+    var(--shadow-xs);
+  opacity: 0.6;
 }
 
-/* ── Kartu header ────────────────────────────────────────────── */
+/* ── Header: icon + nama + alamat ────────────────────────────── */
 .ofc-card-header {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1rem 1rem 0.75rem;
+  gap: 0.65rem;
 }
 .ofc-card-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: var(--radius-xs);
   background: var(--brand-light);
   color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
   flex-shrink: 0;
 }
+.ofc-card:hover .ofc-card-icon {
+  background: var(--brand);
+  color: #fff;
+}
 .ofc-card-icon svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 .ofc-card-icon.inactive {
   background: var(--border-light);
   color: var(--text-faint);
 }
+
 .ofc-card-title-wrap {
   flex: 1;
   min-width: 0;
 }
 .ofc-card-name {
-  font-weight: 600;
-  font-size: 0.92rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
   color: var(--text-primary);
-  line-height: 1.3;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 .ofc-card-address {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
-  margin-top: 0.12rem;
+  margin-top: 0.1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .ofc-badge-inactive {
   display: inline-block;
-  font-size: 0.67rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.59rem;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   background: var(--border-light);
   color: var(--text-faint);
   border: 1px solid var(--border);
-  border-radius: 99px;
-  padding: 0.08rem 0.45rem;
+  border-radius: 2px;
+  padding: 0.04rem 0.36rem;
   margin-top: 0.2rem;
 }
 
-/* ── Meta grid ───────────────────────────────────────────────── */
+/* ── Meta: 4 chip dalam grid 2×2 ────────────────────────────── */
 .ofc-card-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.55rem 0.75rem;
-  padding: 0 1rem 1rem;
+  gap: 0.3rem;
 }
 .ofc-meta-item {
+  background: var(--bg);
+  border-radius: var(--radius-xs);
+  padding: 0.38rem 0.55rem;
   display: flex;
   flex-direction: column;
-  gap: 0.08rem;
+  gap: 0.05rem;
 }
 .ofc-meta-label {
-  font-size: 0.67rem;
-  font-weight: 700;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.57rem;
+  font-weight: 500;
   color: var(--text-faint);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.07em;
 }
 .ofc-meta-value {
-  font-size: 0.82rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.79rem;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  line-height: 1.3;
 }
 .ofc-meta-value strong {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 700;
 }
 .ofc-meta-coord {
-  font-size: 0.72rem;
+  font-size: 0.66rem;
+  letter-spacing: -0.01em;
 }
 
-/* ── Card footer ─────────────────────────────────────────────── */
+/* ── Actions row ─────────────────────────────────────────────── */
 .ofc-card-footer {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.6rem 0.85rem;
-  border-top: 1px solid var(--border-light);
-  background: var(--bg);
+  gap: 0.25rem;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .ofc-card-actions {
   margin-left: auto;
   display: flex;
-  gap: 0.3rem;
+  gap: 0.25rem;
   align-items: center;
+  min-width: 0;
 }
 
-/* ── Karyawan count pill ─────────────────────────────────────── */
+/* Override btn-sm khusus di dalam card agar tidak overflow */
+.ofc-card-footer .btn.btn-sm {
+  padding: 0.28rem 0.55rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* ── Employee count ───────────────────────────────────────────── */
 .ofc-emp-count {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.78rem;
+  gap: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 500;
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: var(--radius-xs);
-  padding: 0.22rem 0.4rem;
+  padding: 0.18rem 0.32rem;
   background: none;
   border: none;
   font-family: inherit;
-  font-weight: 500;
+  border-radius: var(--radius-xs);
   transition:
-    background var(--transition),
-    color var(--transition);
+    background 0.14s,
+    color 0.14s;
+  white-space: nowrap;
 }
 .ofc-emp-count:hover {
   background: var(--brand-xlight);
   color: var(--brand);
 }
 .ofc-emp-count svg {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
 }
 
-/* ── Maps link ───────────────────────────────────────────────── */
+/* ── Maps link ────────────────────────────────────────────────── */
 .ofc-map-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.75rem;
+  gap: 0.2rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.67rem;
   font-weight: 500;
-  color: var(--brand);
+  color: var(--accent);
   text-decoration: none;
-  padding: 0.22rem 0.3rem;
+  padding: 0.18rem 0.28rem;
   border-radius: var(--radius-xs);
-  transition: background var(--transition);
+  transition: background 0.14s;
+  white-space: nowrap;
 }
 .ofc-map-link:hover {
-  background: var(--brand-xlight);
+  background: var(--accent-light);
   text-decoration: none;
 }
 
-/* ── Tambah kantor card ──────────────────────────────────────── */
+/* ── Tambah kantor ────────────────────────────────────────────── */
 .ofc-add-card {
-  background: transparent;
-  border: 2px dashed var(--border);
-  border-radius: var(--radius);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-sm);
   min-height: 180px;
   display: flex;
   flex-direction: column;
@@ -229,33 +318,46 @@
   gap: 0.5rem;
   cursor: pointer;
   color: var(--text-faint);
-  transition: all var(--transition);
-  font-size: 0.84rem;
-  font-weight: 500;
-  font-family: inherit;
+  background: transparent;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background 0.2s,
+    transform 0.18s;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
   width: 100%;
+  letter-spacing: 0.01em;
+  animation: cardEntrance 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
 }
 .ofc-add-card:hover {
   border-color: var(--brand);
+  border-style: solid;
   color: var(--brand);
   background: var(--brand-xlight);
+  transform: translateY(-2px);
 }
 .ofc-add-card svg {
-  width: 26px;
-  height: 26px;
-  opacity: 0.4;
-  transition: opacity var(--transition);
+  width: 20px;
+  height: 20px;
+  opacity: 0.3;
+  transition:
+    opacity 0.2s,
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .ofc-add-card:hover svg {
-  opacity: 1;
+  opacity: 0.7;
+  transform: scale(1.15) rotate(90deg);
 }
 
-/* ── Modal overlay ───────────────────────────────────────────── */
+/* ── Modal overlay ────────────────────────────────────────────── */
 .ofc-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 17, 23, 0.45);
+  background: rgba(10, 28, 46, 0.48);
   backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   z-index: 500;
   display: flex;
   align-items: center;
@@ -269,182 +371,246 @@
   opacity: 1;
   pointer-events: auto;
 }
+
 .ofc-modal {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
   width: 100%;
   max-width: 520px;
   max-height: 90dvh;
-  overflow-y: auto;
-  transform: translateY(10px);
-  transition: transform 0.18s;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  transform: translateY(12px);
+  transition: transform 0.2s cubic-bezier(0.34, 1.1, 0.64, 1);
 }
 .ofc-modal-overlay.open .ofc-modal {
   transform: translateY(0);
 }
 
-/* ── Modal header ────────────────────────────────────────────── */
 .ofc-modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.1rem 1.35rem 0.9rem;
+  padding: 1rem 1.2rem;
   border-bottom: 1px solid var(--border-light);
   flex-shrink: 0;
+  background: var(--bg);
 }
 .ofc-modal-title {
-  font-size: 1rem;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-primary);
+  letter-spacing: -0.01em;
 }
-
-/* reuse modal-close dari main.css */
 .ofc-modal-close {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
   background: transparent;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   color: var(--text-faint);
   cursor: pointer;
   border-radius: var(--radius-xs);
-  transition:
-    background var(--transition),
-    color var(--transition);
   line-height: 1;
+  transition:
+    background 0.14s,
+    color 0.14s;
 }
 .ofc-modal-close:hover {
-  background: var(--bg);
+  background: var(--border-light);
   color: var(--text-primary);
 }
 
-/* ── Modal body / form ───────────────────────────────────────── */
 .ofc-modal-body {
-  padding: 1.15rem 1.35rem;
+  padding: 1.1rem 1.2rem;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.75rem;
   overflow-y: auto;
   flex: 1;
 }
 .ofc-form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 .ofc-form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
+  gap: 0.25rem;
 }
 .ofc-form-label {
-  font-size: 0.78rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 .ofc-form-label span {
   color: var(--danger);
-  margin-left: 2px;
+  margin-left: 1px;
 }
 .ofc-form-hint {
-  font-size: 0.69rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.67rem;
   color: var(--text-faint);
   line-height: 1.4;
 }
 .ofc-section-sep {
-  font-size: 0.7rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.61rem;
   font-weight: 700;
-  color: var(--text-faint);
+  color: var(--accent);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding-bottom: 0.4rem;
+  letter-spacing: 0.1em;
+  padding-bottom: 0.38rem;
   border-bottom: 1px solid var(--border-light);
   margin-top: 0.1rem;
 }
 
-/* ── Modal footer ────────────────────────────────────────────── */
 .ofc-modal-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem;
-  padding: 0.9rem 1.35rem;
+  gap: 0.4rem;
+  padding: 0.85rem 1.2rem;
   border-top: 1px solid var(--border-light);
   flex-shrink: 0;
+  background: var(--bg);
+}
+.btn-modal-submit {
+  display: inline-flex;
+  align-items: center;
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-xs);
+  padding: 0.48rem 1.1rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.14s,
+    transform 0.1s;
+  white-space: nowrap;
+}
+.btn-modal-submit:hover {
+  background: var(--brand-dark);
+}
+.btn-modal-submit:active {
+  transform: scale(0.98);
+}
+.btn-modal-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn-modal-cancel {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 0.48rem 0.85rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.14s,
+    color 0.14s;
+  white-space: nowrap;
+}
+.btn-modal-cancel:hover {
+  background: var(--border-light);
+  color: var(--text-primary);
 }
 
-/* ── Detail modal — employee list ────────────────────────────── */
+/* ── Detail modal ─────────────────────────────────────────────── */
 .ofc-detail-modal {
-  max-width: 440px;
+  max-width: 420px;
 }
 .ofc-detail-emp-list {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  max-height: 360px;
+  gap: 2px;
+  max-height: 380px;
   overflow-y: auto;
 }
 .ofc-detail-emp-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: var(--radius-sm);
+  gap: 0.6rem;
+  padding: 0.52rem 0.6rem;
+  border-radius: var(--radius-xs);
+  transition: background 0.13s;
+}
+.ofc-detail-emp-row:hover {
   background: var(--bg);
 }
 .ofc-detail-emp-row.inactive {
   opacity: 0.5;
 }
 .ofc-det-avatar {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
   border-radius: 50%;
   background: var(--brand-light);
   color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.57rem;
   font-weight: 700;
-  flex-shrink: 0;
 }
 .ofc-det-name {
-  font-weight: 500;
-  font-size: 0.83rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-weight: 600;
+  font-size: 0.82rem;
   color: var(--text-primary);
 }
 .ofc-det-meta {
-  font-size: 0.71rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.67rem;
   color: var(--text-muted);
 }
 .ofc-det-primary {
   margin-left: auto;
-  font-size: 0.65rem;
-  font-weight: 600;
-  background: var(--brand-light);
-  color: var(--brand);
-  padding: 0.08rem 0.42rem;
-  border-radius: 99px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.59rem;
+  font-weight: 700;
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  padding: 0.04rem 0.36rem;
+  border-radius: 2px;
   white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 .ofc-empty-emp {
   text-align: center;
   color: var(--text-faint);
-  font-size: 0.84rem;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.82rem;
   padding: 2.5rem 1rem;
 }
 
-/* ── Responsive ──────────────────────────────────────────────── */
+/* ── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 767px) {
   .ofc-grid {
     grid-template-columns: 1fr;
+  }
+  .ofc-card-footer {
+    flex-wrap: wrap;
   }
 }
 @media (max-width: 479px) {

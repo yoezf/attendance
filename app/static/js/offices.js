@@ -29,6 +29,61 @@
     $(id).classList.remove("open");
   }
 
+  // ── Ripple effect ──────────────────────────────────────────────────────────
+  function createRipple(e) {
+    const btn = e.currentTarget;
+    const existing = btn.querySelector(".ofc-ripple");
+    if (existing) existing.remove();
+
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 1.8;
+    const x = e.clientX - rect.left - size / 2;
+    const y = e.clientY - rect.top - size / 2;
+
+    const ripple = document.createElement("span");
+    ripple.className = "ofc-ripple";
+    ripple.style.cssText = `
+      position:absolute; border-radius:50%; pointer-events:none;
+      width:${size}px; height:${size}px; left:${x}px; top:${y}px;
+      background:rgba(255,255,255,0.22);
+      transform:scale(0); animation:ofcRipple 0.5s ease-out forwards;
+    `;
+    btn.style.position = "relative";
+    btn.style.overflow = "hidden";
+    btn.appendChild(ripple);
+    ripple.addEventListener("animationend", () => ripple.remove());
+  }
+
+  // Inject keyframe for ripple sekali saja
+  if (!document.getElementById("ofc-ripple-style")) {
+    const style = document.createElement("style");
+    style.id = "ofc-ripple-style";
+    style.textContent = `
+      @keyframes ofcRipple {
+        to { transform: scale(1); opacity: 0; }
+      }
+      @keyframes ofcCardPop {
+        0%   { transform: scale(1); }
+        40%  { transform: scale(0.97); }
+        70%  { transform: scale(1.02); }
+        100% { transform: scale(1); }
+      }
+      @keyframes ofcFadeOut {
+        to { opacity: 0; transform: scale(0.96) translateY(4px); }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // Pasang ripple ke semua tombol dalam ofc-grid setelah DOM siap
+  function attachRipples() {
+    document
+      .querySelectorAll(
+        ".ofc-grid .btn, .ofc-grid .ofc-emp-count, .ofc-add-card",
+      )
+      .forEach((btn) => btn.addEventListener("click", createRipple));
+  }
+
   // ── Buka modal TAMBAH ──────────────────────────────────────────────────────
   window.openAdd = function () {
     editingId = null;
@@ -154,20 +209,35 @@
     if (!confirm(confirmMsg)) return;
     btn.disabled = true;
 
+    // Animasi "pop" pada card sebelum reload
+    const card = btn.closest(".ofc-card");
+    if (card) {
+      card.style.animation = "ofcCardPop 0.3s ease forwards";
+    }
+
     try {
       const res = await fetch(`/manager/offices/${id}/toggle`, {
         method: "POST",
         headers: { "X-CSRFToken": CSRF() },
       });
       const data = await res.json();
-      if (data.ok) window.location.reload();
-      else
+      if (data.ok) {
+        // Animasi fade-out card sebelum reload
+        if (card) {
+          card.style.animation = "ofcFadeOut 0.25s ease forwards";
+          await new Promise((r) => setTimeout(r, 230));
+        }
+        window.location.reload();
+      } else {
+        if (card) card.style.animation = "";
         alert(
           data.error ||
             I18N.officeToggleFailed ||
             "Gagal mengubah status kantor.",
         );
+      }
     } catch {
+      if (card) card.style.animation = "";
       alert(I18N.officeConnFailed || "Koneksi gagal.");
     } finally {
       btn.disabled = false;
@@ -209,8 +279,9 @@
 
       list.innerHTML = data.employees
         .map(
-          (emp) => `
-        <div class="ofc-detail-emp-row${emp.is_active ? "" : " inactive"}">
+          (emp, i) => `
+        <div class="ofc-detail-emp-row${emp.is_active ? "" : " inactive"}"
+             style="animation: cardEntrance 0.3s cubic-bezier(0.22,1,0.36,1) ${i * 0.045}s both">
           <div class="ofc-det-avatar">${emp.initials}</div>
           <div>
             <div class="ofc-det-name">${emp.full_name}</div>
@@ -235,4 +306,7 @@
       closeOverlay("ofc-detail-overlay");
     }
   });
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  document.addEventListener("DOMContentLoaded", attachRipples);
 })();

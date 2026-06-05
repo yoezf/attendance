@@ -28,7 +28,6 @@
 {% set DAY_SHORT = [_('Sen'),_('Sel'),_('Rab'),_('Kam'),_('Jum'),_('Sab'),_('Min')] %}
 {% set DAY_FULL = [_('Senin'),_('Selasa'),_('Rabu'),_('Kamis'),_('Jumat'),_('Sabtu'),_('Minggu')] %}
 
-{# Kumpulkan semua tanggal unik dari log #}
 {% set all_days = [] %}
 {% for row in report_rows %}
   {% for log in row.logs %}
@@ -38,7 +37,6 @@
 {% endfor %}
 {% set all_days = all_days | sort %}
 
-{# ── Hitung aggregate ── #}
 {% set tp = namespace(v=0) %}{% set tl = namespace(v=0) %}{% set ta = namespace(v=0) %}
 {% set td_v = namespace(v=0) %}{% set te = namespace(v=0) %}{% set ts = namespace(v=0) %}
 {% set tr_v = namespace(v=0) %}{% set twmin = namespace(v=0) %}{% set twdays = namespace(v=0) %}
@@ -59,9 +57,6 @@
 {% endfor %}
 {% set n_emp = report_rows | length %}
 {% set avg_h = (twmin.v / twdays.v / 60) | round(1) if twdays.v > 0 else 0 %}
-{# att_rate: hitung per karyawan, rata-rata agar tidak bias karyawan baru #}
-{# Denominator per karyawan = hadir + terlambat + remote + alpha (hari kerja aktual yg terekam) #}
-{# Karyawan dengan 0 hari kerja terekam di-skip agar tidak mengacaukan rata-rata #}
 {% set att_sum = namespace(v=0) %}{% set att_count = namespace(v=0) %}
 {% for row in report_rows %}
   {% set s = row.stats %}
@@ -71,21 +66,30 @@
     {% set att_sum.v = att_sum.v + emp_rate %}
     {% set att_count.v = att_count.v + 1 %}
   {% elif row.working_days and row.working_days > 0 %}
-    {# Karyawan dengan working_days tapi belum punya log absensi → 100% (belum ada rekam) #}
     {% set att_sum.v = att_sum.v + 100 %}
     {% set att_count.v = att_count.v + 1 %}
   {% endif %}
 {% endfor %}
 {% set att_rate = (att_sum.v / att_count.v) | round | int if att_count.v > 0 else 0 %}
 {% set att_rate = [att_rate, 100] | min %}
-
-{# ── Executive insight ── #}
 {% set insight_cond = 'baik' if att_rate >= 90 else ('perlu perhatian' if att_rate >= 75 else 'kritis') %}
 {% set insight_cond_cls = 'badge-good' if att_rate >= 90 else ('badge-warn' if att_rate >= 75 else 'badge-bad') %}
 
+{# SVG gauge math — r=44, circ=2π×44≈276.5 #}
+{% set _gr = 44 %}
+{% set _gc = 276.5 %}
+{% set _gf = (att_rate / 100 * _gc) | round(1) %}
+{% set _gcol = '#16a34a' if att_rate >= 90 else ('#d97706' if att_rate >= 75 else '#dc2626') %}
+{% set _gcol_bg = '#dcfce7' if att_rate >= 90 else ('#fef3c7' if att_rate >= 75 else '#fee2e2') %}
+
+{# Large gauge — r=62, circ≈389.6 #}
+{% set _gr2 = 62 %}
+{% set _gc2 = 389.6 %}
+{% set _gf2 = (att_rate / 100 * _gc2) | round(1) %}
+
 
 {# ════════════════════════════════════════════════════════════════
-   MASTHEAD v2 — Clean card with accent bar + attendance ring
+   MASTHEAD — Editorial hero with attendance ring
 ════════════════════════════════════════════════════════════════ #}
 <div class="rp-page-heading">
   <div class="rp-page-heading-left">
@@ -107,20 +111,38 @@
       <span class="rp-page-meta-pill rp-page-meta-pill--{{ 'good' if att_rate >= 90 else ('warn' if att_rate >= 75 else 'bad') }}">{{ att_rate }}% kehadiran · {{ insight_cond }}</span>
     </div>
   </div>
-  <div class="rp-page-heading-right">
-    <a href="{{ url_for('manager.backup_sql') }}" class="btn-export btn-export-sql" id="btn-sql-backup">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <ellipse cx="12" cy="5" rx="9" ry="3"/>
-        <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
-        <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+  <div class="rp-page-heading-right rp-page-heading-right--with-gauge">
+    {# Small gauge ring SVG — attendance score at a glance #}
+    <div class="rph-gauge-wrap" aria-label="{{ att_rate }}% kehadiran">
+      <svg viewBox="0 0 100 100" width="88" height="88" class="rph-gauge-svg" aria-hidden="true">
+        <circle cx="50" cy="50" r="{{ _gr }}" fill="none" stroke="{{ _gcol_bg }}" stroke-width="7"/>
+        <circle cx="50" cy="50" r="{{ _gr }}" fill="none" stroke="{{ _gcol }}" stroke-width="7"
+          stroke-linecap="round"
+          stroke-dasharray="{{ _gf }} {{ _gc }}"
+          transform="rotate(-90 50 50)"/>
+        <text x="50" y="44" text-anchor="middle"
+          font-family="DM Serif Display, Georgia, serif"
+          font-size="17" fill="{{ _gcol }}" font-weight="400">{{ att_rate }}%</text>
+        <text x="50" y="59" text-anchor="middle"
+          font-family="IBM Plex Sans, sans-serif"
+          font-size="7" fill="#8dabbe" font-weight="600" letter-spacing="1">HADIR</text>
       </svg>
-      {{ _('Backup SQL') }}
-    </a>
+    </div>
+    <div class="rph-actions">
+      <a href="{{ url_for('manager.backup_sql') }}" class="btn-export btn-export-sql" id="btn-sql-backup">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3"/>
+          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+          <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+        </svg>
+        {{ _('Backup SQL') }}
+      </a>
+    </div>
   </div>
 </div>
 
 {# ════════════════════════════════════════════════════════════════
-   KPI RAIL
+   KPI STRIP
 ════════════════════════════════════════════════════════════════ #}
 <div class="rp-stat-strip" role="list">
   <div class="rp-stat-item rp-stat--neutral" role="listitem">
@@ -208,50 +230,210 @@
   </div>
 </form>
 
+
 {# ════════════════════════════════════════════════════════════════
-   CHART SECTION
+   ANALYTICS BENTO — Asymmetric 3-column editorial layout
+   Col A (240px) : Score ring + 2 donuts (status & absence breakdown)
+   Col B (1fr)   : Daily trend + Arrival time distribution
+   Col C (210px) : Day-of-week radar + mini insight metrics
 ════════════════════════════════════════════════════════════════ #}
-<div class="rp-charts-grid" id="section-daily-chart">
-  {# Main line chart kiri — hadir + terlambat #}
-  <div class="rp-chart-main rp-section rp-chart-span2">
-    <div class="rp-section-header">
-      <div>
-        <h2>{{ _('Tren Kehadiran Harian') }}</h2>
-        <p>{{ _('Jumlah karyawan per status setiap hari') }}</p>
+<div class="rp-analytics-bento">
+
+  {# ── Column A: Score + Donuts ── #}
+  <div class="rpab-col rpab-col--a">
+
+    {# Score Panel — Large gauge ring + breakdown mini-stats #}
+    <div class="rpab-score-panel">
+      <div class="rpab-score-header">
+        <span class="rpab-panel-label">Skor Kehadiran</span>
+        <span class="rpab-insight-badge {{ insight_cond_cls }}">{{ insight_cond }}</span>
       </div>
-      <span class="rp-chart-rate-badge" id="chart-rate-badge">{{ att_rate }}% rata-rata</span>
+      <div class="rpab-score-gauge-wrap">
+        <svg viewBox="0 0 148 148" width="148" height="148" class="rpab-score-svg" aria-label="{{ att_rate }}% kehadiran" role="img">
+          {# Track #}
+          <circle cx="74" cy="74" r="{{ _gr2 }}" fill="none" stroke="{{ _gcol_bg }}" stroke-width="10"/>
+          {# Fill #}
+          <circle cx="74" cy="74" r="{{ _gr2 }}" fill="none" stroke="{{ _gcol }}" stroke-width="10"
+            stroke-linecap="round"
+            stroke-dasharray="{{ _gf2 }} {{ _gc2 }}"
+            transform="rotate(-90 74 74)"/>
+          {# Center text #}
+          <text x="74" y="64" text-anchor="middle"
+            font-family="DM Serif Display, Georgia, serif"
+            font-size="30" fill="{{ _gcol }}">{{ att_rate }}%</text>
+          <text x="74" y="84" text-anchor="middle"
+            font-family="IBM Plex Sans, sans-serif"
+            font-size="8" fill="#8dabbe" font-weight="600" letter-spacing="1.5">KEHADIRAN</text>
+          <text x="74" y="100" text-anchor="middle"
+            font-family="IBM Plex Mono, monospace"
+            font-size="8" fill="#5d7a8c">{{ n_emp }} karyawan</text>
+        </svg>
+      </div>
+      <div class="rpab-score-grid">
+        <div class="rpab-sg-item rpab-sg--green">
+          <span class="rpab-sg-val">{{ tp.v }}</span>
+          <span class="rpab-sg-lbl">Hadir</span>
+        </div>
+        <div class="rpab-sg-item rpab-sg--amber">
+          <span class="rpab-sg-val">{{ tl.v }}</span>
+          <span class="rpab-sg-lbl">Terlambat</span>
+        </div>
+        <div class="rpab-sg-item rpab-sg--red">
+          <span class="rpab-sg-val">{{ ta.v }}</span>
+          <span class="rpab-sg-lbl">Alpha</span>
+        </div>
+        <div class="rpab-sg-item rpab-sg--sky">
+          <span class="rpab-sg-val">{{ tr_v.v }}</span>
+          <span class="rpab-sg-lbl">Remote</span>
+        </div>
+      </div>
     </div>
-    <div class="rp-chart-canvas-wrap">
-      <canvas id="rp-line-chart" aria-label="{{ _('Grafik kehadiran harian') }}"></canvas>
-    </div>
-    <div class="rp-chart-legend" id="line-chart-legend"></div>
-  </div>
 
-  {# Donut: Status kehadiran #}
-  <div class="rp-chart-mini rp-section">
-    <div class="rp-mini-header"><h3>{{ _('Status Kehadiran') }}</h3></div>
-    <div class="rp-donut-wrap">
-      <canvas id="rp-donut-status" width="160" height="160"></canvas>
+    {# Donut: Status Kehadiran #}
+    <div class="rpab-donut-panel">
+      <div class="rpab-donut-header">
+        <span class="rpab-panel-label">Status Kehadiran</span>
+      </div>
+      <div class="rpab-donut-body">
+        <div class="rpab-donut-canvas-wrap">
+          <canvas id="rp-donut-status" aria-label="{{ _('Distribusi status kehadiran') }}"></canvas>
+        </div>
+        <div id="donut-status-legend" class="rpab-donut-legend"></div>
+      </div>
     </div>
-    <div id="donut-status-legend" class="rp-mini-legend"></div>
-  </div>
 
-  {# Donut: Distribusi absensi #}
-  <div class="rp-chart-mini rp-section">
-    <div class="rp-mini-header"><h3>{{ _('Distribusi Absensi') }}</h3></div>
-    <div class="rp-donut-wrap">
-      <canvas id="rp-donut-absence" width="160" height="160"></canvas>
+    {# Donut: Distribusi Absensi #}
+    <div class="rpab-donut-panel">
+      <div class="rpab-donut-header">
+        <span class="rpab-panel-label">Distribusi Absensi</span>
+      </div>
+      <div class="rpab-donut-body">
+        <div class="rpab-donut-canvas-wrap">
+          <canvas id="rp-donut-absence" aria-label="{{ _('Distribusi jenis absensi') }}"></canvas>
+        </div>
+        <div id="donut-absence-legend" class="rpab-donut-legend"></div>
+      </div>
     </div>
-    <div id="donut-absence-legend" class="rp-mini-legend"></div>
-  </div>
-</div>
+
+  </div>{# /col-a #}
+
+  {# ── Column B: Main Trend + Arrival Distribution ── #}
+  <div class="rpab-col rpab-col--b">
+
+    {# Trend line chart #}
+    <div class="rpab-trend-panel">
+      <div class="rpab-panel-header">
+        <div>
+          <span class="rpab-panel-label rpab-panel-label--lg">{{ _('Tren Kehadiran Harian') }}</span>
+          <span class="rpab-panel-sub">{{ _('Jumlah karyawan per status setiap hari') }}</span>
+        </div>
+        <span class="rp-chart-rate-badge" id="chart-rate-badge">{{ att_rate }}% rata-rata</span>
+      </div>
+      <div class="rpab-trend-canvas-wrap">
+        <canvas id="rp-line-chart" aria-label="{{ _('Grafik kehadiran harian') }}"></canvas>
+      </div>
+      <div class="rpab-legend-strip" id="line-chart-legend"></div>
+    </div>
+
+    {# Arrival Time Distribution #}
+    <div class="rpab-arrival-panel">
+      <div class="rpab-panel-header">
+        <div>
+          <span class="rpab-panel-label rpab-panel-label--lg">{{ _('Distribusi Jam Masuk') }}</span>
+          <span class="rpab-panel-sub">{{ _('Berapa banyak karyawan masuk di setiap interval waktu') }}</span>
+        </div>
+        <span class="rpab-arrival-note">check-in hadir &amp; terlambat</span>
+      </div>
+      <div class="rpab-arrival-canvas-wrap">
+        <canvas id="rp-arrival-chart" aria-label="{{ _('Distribusi jam masuk karyawan') }}"></canvas>
+      </div>
+    </div>
+
+  </div>{# /col-b #}
+
+  {# ── Column C: Day-of-Week Radar + Mini Metrics ── #}
+  <div class="rpab-col rpab-col--c">
+
+    {# DOW Pattern Radar #}
+    <div class="rpab-dow-panel">
+      <div class="rpab-dow-header">
+        <span class="rpab-panel-label">{{ _('Pola Hari') }}</span>
+        <span class="rpab-panel-sub">Rata-rata kehadiran tiap hari</span>
+      </div>
+      <div class="rpab-dow-canvas-wrap">
+        <canvas id="rp-dow-radar" aria-label="{{ _('Pola kehadiran per hari dalam seminggu') }}"></canvas>
+      </div>
+    </div>
+
+    {# Mini Insight Metrics #}
+    <div class="rpab-insights-stack">
+      <div class="rpab-insight-card" style="--rpai-col:#16a34a">
+        <span class="rpai-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </span>
+        <div>
+          <span class="rpai-val">{{ avg_h }}j</span>
+          <span class="rpai-lbl">Rata-rata Jam Kerja</span>
+        </div>
+      </div>
+      <div class="rpab-insight-card" style="--rpai-col:#0ea5e9">
+        <span class="rpai-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </span>
+        <div>
+          <span class="rpai-val">{{ tr_v.v }}</span>
+          <span class="rpai-lbl">Hari Remote</span>
+        </div>
+      </div>
+      <div class="rpab-insight-card" style="--rpai-col:#d97706">
+        <span class="rpai-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <div>
+          <span class="rpai-val">{{ tl.v }}</span>
+          <span class="rpai-lbl">Total Terlambat</span>
+        </div>
+      </div>
+      <div class="rpab-insight-card" style="--rpai-col:#818cf8">
+        <span class="rpai-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <div>
+          <span class="rpai-val">{{ total_wd.v }}</span>
+          <span class="rpai-lbl">Total Hari Kerja</span>
+        </div>
+      </div>
+      <div class="rpab-insight-card" style="--rpai-col:#f59e0b">
+        <span class="rpai-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </span>
+        <div>
+          <span class="rpai-val">{{ ts.v }}</span>
+          <span class="rpai-lbl">Hari Sakit</span>
+        </div>
+      </div>
+      <div class="rpab-insight-card" style="--rpai-col:#1b4f72">
+        <span class="rpai-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
+        <div>
+          <span class="rpai-val">{{ n_emp }}</span>
+          <span class="rpai-lbl">Total Karyawan</span>
+        </div>
+      </div>
+    </div>
+
+  </div>{# /col-c #}
+
+</div>{# /rp-analytics-bento #}
+
 
 {# ════════════════════════════════════════════════════════════════
-   TOP CHARTS ROW — Top Alpha, Top Izin, Top Sakit
+   RANKINGS — Top Alpha, Izin, Sakit (lollipop-style bars)
 ════════════════════════════════════════════════════════════════ #}
-<div class="rp-top-charts-row" id="section-top-charts">
-  {# Top Alpha #}
-  <div class="rp-section rp-top-chart-card">
+<div class="rp-rankings-bento">
+
+  <div class="rp-section rprc-card">
     <div class="rp-section-header">
       <div>
         <h2>{{ _('Top Alpha') }}</h2>
@@ -259,13 +441,12 @@
       </div>
       <span class="rp-top-badge rp-top-badge--bad">Alpha</span>
     </div>
-    <div class="rp-top-chart-wrap">
+    <div class="rprc-chart-wrap">
       <canvas id="rp-top-alpha" aria-label="{{ _('Grafik top alpha') }}"></canvas>
     </div>
   </div>
 
-  {# Top Izin #}
-  <div class="rp-section rp-top-chart-card">
+  <div class="rp-section rprc-card">
     <div class="rp-section-header">
       <div>
         <h2>{{ _('Top Izin') }}</h2>
@@ -273,13 +454,12 @@
       </div>
       <span class="rp-top-badge rp-top-badge--blue">Izin</span>
     </div>
-    <div class="rp-top-chart-wrap">
+    <div class="rprc-chart-wrap">
       <canvas id="rp-top-izin" aria-label="{{ _('Grafik top izin') }}"></canvas>
     </div>
   </div>
 
-  {# Top Sakit #}
-  <div class="rp-section rp-top-chart-card">
+  <div class="rp-section rprc-card">
     <div class="rp-section-header">
       <div>
         <h2>{{ _('Top Sakit') }}</h2>
@@ -287,11 +467,13 @@
       </div>
       <span class="rp-top-badge rp-top-badge--amber">Sakit</span>
     </div>
-    <div class="rp-top-chart-wrap">
+    <div class="rprc-chart-wrap">
       <canvas id="rp-top-sakit" aria-label="{{ _('Grafik top sakit') }}"></canvas>
     </div>
   </div>
-</div>
+
+</div>{# /rp-rankings-bento #}
+
 
 {# ════════════════════════════════════════════════════════════════
    DATA JSON (untuk JS)
@@ -300,19 +482,18 @@
   [{% for row in report_rows %}{% set _ba_list = row.user.bank_accounts | list %}{% set _ba0 = _ba_list[0] if _ba_list else none %}{"id":{{ loop.index }},"name":{{ row.user.full_name | tojson }},"dept":{{ (row.user.department or row.user.role) | tojson }},"initials":{{ row.user.full_name[:2].upper() | tojson }},"bank":{{ (_ba0.bank_name ~ ' · ' ~ _ba0.account_number ~ ' a/n ' ~ _ba0.account_name if _ba0 else '') | tojson }},"stats":{"present":{{ row.stats.present }},"late":{{ row.stats.late }},"absent":{{ row.stats.absent }},"day_off":{{ row.stats.day_off }},"extra_off":{{ row.stats.extra_off }},"sick":{{ row.stats.sick }},"remote":{{ row.stats.remote }}},"working_days":{{ row.working_days or 0 }},"logs":[{% for lg in row.logs %}{"date":{{ ((lg.shift_date if lg.shift_date else lg.work_date).isoformat()) | tojson }},"dow":{{ (lg.shift_date if lg.shift_date else lg.work_date).weekday() }},"status":{{ lg.status | tojson }},"check_in":{{ (lg.check_in_str if lg.check_in_at else "") | tojson }},"check_out":{{ (lg.check_out_at.strftime("%H:%M") if lg.check_out_at else "") | tojson }},"duration":{{ lg.working_minutes or 0 }},"late_min":{{ lg.late_minutes or 0 }},"source":{{ (lg.source or "gps") | tojson }},"corrector":{{ (lg.corrector_name or "") | tojson }},"shift_type":{{ (lg.shift.shift_type if lg.shift else "") | tojson }},"shift_label":{{ (lg.shift.name if lg.shift else "") | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]
 </script>
 
+
 {# ════════════════════════════════════════════════════════════════
-   UNIFIED DATA SECTION — heatmap + log + daily + rekap dalam 1 section
+   UNIFIED DATA SECTION — Heatmap + Log + Harian + Rekap
 ════════════════════════════════════════════════════════════════ #}
 <div class="rp-section rp-unified-section" id="section-unified">
 
-  {# ── Section Header: Title + Tab Switcher + Export ── #}
   <div class="rp-unified-header">
     <div class="rp-unified-title">
       <h2 id="unified-title-text">{{ _('Heatmap Kehadiran') }}</h2>
       <p id="unified-subtitle-text">{{ _('Pola kehadiran per orang per hari — hover untuk detail') }}</p>
     </div>
     <div class="rp-unified-controls">
-      {# Tab switcher #}
       <div class="unified-tabs" role="tablist" aria-label="{{ _('Pilih tampilan') }}">
         <button class="utab utab-active" id="tab-heatmap" role="tab" type="button"
           aria-selected="true" aria-controls="panel-heatmap">
@@ -348,7 +529,6 @@
           {{ _('Rekap') }}
         </button>
       </div>
-      {# Export button — adapts to active tab #}
       <div class="export-dropdown" id="export-dropdown">
         <button id="btn-export-trigger" class="btn-export" type="button" aria-haspopup="true" aria-expanded="false">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -388,7 +568,6 @@
     </div>
   </div>
 
-  {# ── Shared Toolbar: search + filter status + filter shift (shared across tabs) ── #}
   <div class="rp-unified-toolbar" id="unified-toolbar">
     <div class="log-search-wrap">
       <svg class="log-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -421,11 +600,8 @@
     <span class="log-count" id="log-count" aria-live="polite"></span>
   </div>
 
-  {# ══════════════════════════════════════════════
-     PANEL: HEATMAP
-  ══════════════════════════════════════════════ #}
+  {# PANEL: HEATMAP #}
   <div class="unified-panel" id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap">
-    {# Legend #}
     <div class="hm-legend-strip">
       {% for lbl, bg, fg in [
         (_('Hadir'),       '#c8e6d0','#1a5c35'),
@@ -453,7 +629,6 @@
               <span class="hm-date-day">{{ DAY_SHORT[dow] }}</span>
             </th>
             {% endfor %}
-
           </tr>
         </thead>
         <tbody id="hm-tbody">
@@ -495,7 +670,6 @@
               </td>
             {% endif %}
             {% endfor %}
-
           </tr>
           {% endfor %}
         </tbody>
@@ -503,9 +677,7 @@
     </div>
   </div>
 
-  {# ══════════════════════════════════════════════
-     PANEL: LOG ABSENSI (rendered by JS)
-  ══════════════════════════════════════════════ #}
+  {# PANEL: LOG #}
   <div class="unified-panel" id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
     <p class="log-loading" id="log-loading" aria-live="polite" hidden>{{ _('Memuat data…') }}</p>
     <div id="log-list-root"></div>
@@ -526,17 +698,12 @@
     </div>
   </div>
 
-  {# ══════════════════════════════════════════════
-     PANEL: HARIAN (rendered by JS)
-  ══════════════════════════════════════════════ #}
+  {# PANEL: HARIAN #}
   <div class="unified-panel" id="panel-daily" role="tabpanel" aria-labelledby="tab-daily" hidden>
-    {# JS will render daily view here #}
     <div id="daily-list-root"></div>
   </div>
 
-  {# ══════════════════════════════════════════════
-     PANEL: REKAP KEHADIRAN + BANK
-  ══════════════════════════════════════════════ #}
+  {# PANEL: REKAP #}
   <div class="unified-panel" id="panel-rekap" role="tabpanel" aria-labelledby="tab-rekap" hidden>
     <div class="rekap-table-wrap">
       <table class="rekap-table">
@@ -653,7 +820,6 @@
     rptCsvFileLog: "{{ _('log_absensi') }}",
     rptCsvFileDaily: "{{ _('absensi_harian') }}",
     rptCsvFileRekap: "{{ _('rekap_kehadiran') }}",
-    /* Tab titles */
     tabTitleHeatmap: "{{ _('Heatmap Kehadiran') }}",
     tabSubHeatmap: "{{ _('Pola kehadiran per orang per hari — hover untuk detail') }}",
     tabTitleLog: "{{ _('Log Absensi Per Karyawan') }}",
@@ -666,7 +832,6 @@
 </script>
 <script src="{{ url_for('static', filename='js/reports.js') }}" defer></script>
 <script>
-/* Alias: rp-qpill elements behave like qr-pill for reports.js compatibility */
 document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('.rp-qpill').forEach(function(el) {
     el.classList.add('qr-pill');
@@ -674,16 +839,21 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 <script>
-/* ── Charts: Chart.js line + donut + bar (alpha/sakit/izin separated) ── */
 (function() {
   function buildCharts() {
     var raw = document.getElementById('rpt-log-data');
-    if (!raw || typeof Chart === 'undefined') {
-      setTimeout(buildCharts, 100);
-      return;
-    }
+    if (!raw || typeof Chart === 'undefined') { setTimeout(buildCharts, 100); return; }
     var rows;
     try { rows = JSON.parse(raw.textContent); } catch(e) { return; }
+
+    /* ── Shared config ── */
+    var monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
+    var sharedTooltip = {
+      backgroundColor: '#0f2537', titleColor: '#e2e8ef', bodyColor: '#8dabbe',
+      padding: 10, cornerRadius: 8,
+      titleFont: { family: "'IBM Plex Mono', monospace", size: 11 },
+      bodyFont: { family: "'IBM Plex Sans', sans-serif", size: 12 },
+    };
 
     /* ── Aggregate per date ── */
     var dayMap = {};
@@ -703,13 +873,9 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     var dates = Object.keys(dayMap).sort();
-    if (!dates.length) return;
-
-    /* ── Shared chart config helpers ── */
-    var monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
     var labels = dates.map(function(d) {
-      var parts = d.split('-');
-      return parts[2] + ' ' + monthNames[parseInt(parts[1],10)-1];
+      var p = d.split('-');
+      return p[2] + ' ' + monthNames[parseInt(p[1],10)-1];
     });
     var ptRadius = dates.length > 20 ? 0 : 3;
 
@@ -721,27 +887,35 @@ document.addEventListener('DOMContentLoaded', function() {
       },
       y: {
         beginAtZero: true,
-        grid: { color: 'rgba(226,232,239,0.5)' },
+        grid: { color: 'rgba(226,232,239,0.45)' },
         ticks: { color: '#8dabbe', font: { family: "'IBM Plex Mono', monospace", size: 10 }, precision: 0 },
         border: { dash: [4,4], color: 'transparent' },
       }
     };
-    var sharedTooltip = {
-      backgroundColor: '#0f2537', titleColor: '#e2e8ef', bodyColor: '#8dabbe',
-      padding: 10, cornerRadius: 8,
-      titleFont: { family: "'IBM Plex Mono', monospace", size: 11 },
-      bodyFont: { family: "'IBM Plex Sans', sans-serif", size: 12 },
-    };
 
-    /* ── LINE CHART — hadir + terlambat + libur (alpha dipisah ke bar sendiri) ── */
+    /* ══ LINE CHART — upgraded gradient fills ══ */
     var lineCanvas = document.getElementById('rp-line-chart');
-    if (lineCanvas) {
+    if (lineCanvas && dates.length) {
+      var ctx = lineCanvas.getContext('2d');
+
+      function makeGrad(ctx, colorTop, colorBot) {
+        var g = ctx.createLinearGradient(0,0,0,260);
+        g.addColorStop(0, colorTop);
+        g.addColorStop(1, colorBot);
+        return g;
+      }
+
       var seriesDef = [
-        { key:'hadir',     label:'Hadir',      data: dates.map(function(d){ return dayMap[d].present; }),  color:'#22c55e', bg:'rgba(34,197,94,0.07)' },
-        { key:'terlambat', label:'Terlambat',  data: dates.map(function(d){ return dayMap[d].late; }),     color:'#f59e0b', bg:'rgba(245,158,11,0.07)' },
-        { key:'alpha',     label:'Alpha',      data: dates.map(function(d){ return dayMap[d].absent; }),   color:'#ef4444', bg:'rgba(239,68,68,0.07)' },
-        { key:'libur',     label:'Libur/Izin', data: dates.map(function(d){ return dayMap[d].dayoff + dayMap[d].extoff + dayMap[d].sick; }), color:'#818cf8', bg:'rgba(129,140,248,0.07)' },
+        { key:'hadir',     label:'Hadir',      data: dates.map(function(d){ return dayMap[d].present; }),
+          color:'#22c55e', gradT:'rgba(34,197,94,0.22)',  gradB:'rgba(34,197,94,0.02)' },
+        { key:'terlambat', label:'Terlambat',  data: dates.map(function(d){ return dayMap[d].late; }),
+          color:'#f59e0b', gradT:'rgba(245,158,11,0.18)', gradB:'rgba(245,158,11,0.02)' },
+        { key:'alpha',     label:'Alpha',      data: dates.map(function(d){ return dayMap[d].absent; }),
+          color:'#ef4444', gradT:'rgba(239,68,68,0.18)',  gradB:'rgba(239,68,68,0.02)' },
+        { key:'libur',     label:'Libur/Izin', data: dates.map(function(d){ return dayMap[d].dayoff + dayMap[d].extoff + dayMap[d].sick; }),
+          color:'#818cf8', gradT:'rgba(129,140,248,0.18)', gradB:'rgba(129,140,248,0.02)' },
       ];
+
       var lineChart = new Chart(lineCanvas, {
         type: 'line',
         data: {
@@ -749,25 +923,38 @@ document.addEventListener('DOMContentLoaded', function() {
           datasets: seriesDef.map(function(s) {
             return {
               label: s.label, data: s.data,
-              borderColor: s.color, backgroundColor: s.bg,
-              borderWidth: 2, pointRadius: ptRadius, pointHoverRadius: 5,
-              pointBackgroundColor: s.color, tension: 0.4, fill: true,
+              borderColor: s.color,
+              backgroundColor: makeGrad(ctx, s.gradT, s.gradB),
+              borderWidth: 2,
+              pointRadius: ptRadius, pointHoverRadius: 6,
+              pointBackgroundColor: s.color,
+              pointBorderColor: '#fff', pointBorderWidth: 2,
+              tension: 0.42, fill: true,
             };
           }),
         },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { display: false }, tooltip: sharedTooltip },
+          plugins: {
+            legend: { display: false },
+            tooltip: Object.assign({}, sharedTooltip, {
+              callbacks: {
+                title: function(items) { return items[0].label; },
+                label: function(ctx) { return '  ' + ctx.dataset.label + ': ' + ctx.parsed.y; }
+              }
+            }),
+          },
           scales: sharedScaleOpts,
         },
       });
+
       var legendEl = document.getElementById('line-chart-legend');
       if (legendEl) {
         seriesDef.forEach(function(s, i) {
           var item = document.createElement('div');
-          item.className = 'rp-chart-legend-item';
-          item.innerHTML = '<span class="rp-chart-legend-dot" style="background:'+s.color+'"></span>' + s.label;
+          item.className = 'rpab-legend-item';
+          item.innerHTML = '<span class="rpab-legend-dot" style="background:'+s.color+'"></span>' + s.label;
           item.addEventListener('click', function() {
             var meta = lineChart.getDatasetMeta(i);
             meta.hidden = !meta.hidden;
@@ -779,33 +966,44 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
 
-    /* ── Helper: build simple single-series bar chart ── */
-    function buildSimpleBar(canvasId, barData, barColor, emptyMsg) {
-      var canvas = document.getElementById(canvasId);
-      if (!canvas) return;
-      var hasData = barData.some(function(v){ return v > 0; });
-      if (!hasData) {
-        canvas.parentElement.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#8dabbe;font-size:0.75rem;font-style:italic;">' + (emptyMsg||'Tidak ada data') + '</div>';
-        return;
-      }
+    /* ══ DONUT helper ══ */
+    function buildDonut(canvas, lbls, data, colors, legendId) {
       new Chart(canvas, {
-        type: 'bar',
+        type: 'doughnut',
         data: {
-          labels: labels,
-          datasets: [{
-            data: barData,
-            backgroundColor: barColor.bg,
-            borderColor: barColor.line,
-            borderWidth: 1.5,
-            borderRadius: 3,
-            hoverBackgroundColor: barColor.hover,
-          }]
+          labels: lbls,
+          datasets: [{ data: data, backgroundColor: colors, borderWidth: 3, borderColor: '#fff', hoverOffset: 10 }]
         },
         options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false }, tooltip: sharedTooltip },
-          scales: sharedScaleOpts,
-        }
+          responsive: true, maintainAspectRatio: true, cutout: '70%',
+          layout: { padding: 4 },
+          animation: { animateRotate: true, animateScale: false, duration: 800, easing: 'easeOutCubic' },
+          plugins: {
+            legend: { display: false },
+            tooltip: Object.assign({}, sharedTooltip, {
+              callbacks: {
+                label: function(ctx) {
+                  var total = ctx.dataset.data.reduce(function(a,b){return a+b;},0);
+                  var pct = total > 0 ? Math.round(ctx.parsed/total*100) : 0;
+                  return '  ' + ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
+                }
+              }
+            }),
+          },
+        },
+      });
+      var legendEl = document.getElementById(legendId);
+      if (!legendEl) return;
+      var total = data.reduce(function(a,b){return a+b;},0);
+      lbls.forEach(function(lbl, i) {
+        if (!data[i]) return;
+        var item = document.createElement('div');
+        item.className = 'rpab-donut-legend-item';
+        var pct = total > 0 ? Math.round(data[i]/total*100) : 0;
+        item.innerHTML = '<span style="background:'+colors[i]+'"></span>'
+          + '<span class="rpab-dl-lbl">'+lbl+'</span>'
+          + '<span class="rpab-dl-pct">'+pct+'%</span>';
+        legendEl.appendChild(item);
       });
     }
 
@@ -839,84 +1037,262 @@ document.addEventListener('DOMContentLoaded', function() {
         ['#ef4444','#f59e0b','#0ea5e9','#818cf8'], 'donut-absence-legend');
     }
 
-    function buildDonut(canvas, lbls, data, colors, legendId) {
-      new Chart(canvas, {
-        type: 'doughnut',
-        data: { labels: lbls, datasets: [{ data: data, backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 8 }] },
-        options: {
-          responsive: true, maintainAspectRatio: true, cutout: '66%',
-          layout: { padding: 6 },
-          plugins: {
-            legend: { display: false },
-            tooltip: Object.assign({}, sharedTooltip, { callbacks: { label: function(ctx) { return ' ' + ctx.label + ': ' + ctx.parsed; } } }),
-          },
-        },
-      });
-      var legendEl = document.getElementById(legendId);
-      if (!legendEl) return;
-      var total = data.reduce(function(a,b){return a+b;},0);
-      lbls.forEach(function(lbl, i) {
-        if (!data[i]) return;
-        var item = document.createElement('div');
-        item.className = 'rp-mini-legend-item';
-        var pct = total > 0 ? Math.round(data[i]/total*100) : 0;
-        item.innerHTML = '<span style="background:'+colors[i]+'"></span>' + lbl + ' <em>' + pct + '%</em>';
-        legendEl.appendChild(item);
-      });
-    }
+    /* ══ ARRIVAL TIME DISTRIBUTION ══
+       Bucket check-in times from present+late logs into 30-min intervals.
+       Color narrative: early=navy→green, on-time=green, late=amber→red
+    ══════════════════════════════════════════════════════════════════ */
+    (function() {
+      var bucketLabels = ['<07:00','07:00–07:30','07:30–08:00','08:00–08:30','08:30–09:00','09:00–09:30','09:30–10:00','>10:00'];
+      var counts = [0,0,0,0,0,0,0,0];
+      /* Itten split-complementary applied to time axis: early=cool-teal, 
+         ideal=green, late=warm-amber-red */
+      var arrColors = [
+        '#1b4f72',  /* <07:00  — deep navy: before-dawn proactive */
+        '#2874a6',  /* 07:00–  — mid blue */
+        '#0f8c7e',  /* 07:30–  — teal: early on-time */
+        '#16a34a',  /* 08:00–  — green: ideal band */
+        '#65a30d',  /* 08:30–  — yellow-green */
+        '#d97706',  /* 09:00–  — amber: late signal */
+        '#dc2626',  /* 09:30–  — red: significantly late */
+        '#991b1b',  /* >10:00  — deep red: very late */
+      ];
 
-    /* ── Shared horizontal bar builder for top-N charts ── */
-    function buildTopBar(canvasId, topList, nameKey, valKey, barColor, emptyMsg) {
-      var canvas = document.getElementById(canvasId);
+      rows.forEach(function(row) {
+        row.logs.forEach(function(lg) {
+          if (!lg.check_in || (lg.status !== 'present' && lg.status !== 'late')) return;
+          var p = lg.check_in.split(':');
+          if (p.length < 2) return;
+          var h = parseInt(p[0],10), m = parseInt(p[1],10);
+          if (isNaN(h)||isNaN(m)) return;
+          var t = h*60+m;
+          if (t < 420)       counts[0]++;
+          else if (t < 450)  counts[1]++;
+          else if (t < 480)  counts[2]++;
+          else if (t < 510)  counts[3]++;
+          else if (t < 540)  counts[4]++;
+          else if (t < 570)  counts[5]++;
+          else if (t < 600)  counts[6]++;
+          else               counts[7]++;
+        });
+      });
+
+      var canvas = document.getElementById('rp-arrival-chart');
       if (!canvas) return;
-      var filtered = topList.filter(function(x){ return (x[valKey]||0) > 0; })
-        .sort(function(a,b){ return b[valKey]-a[valKey]; })
-        .slice(0, 10);
-      if (!filtered.length) {
-        canvas.parentElement.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#8dabbe;font-size:0.75rem;font-style:italic;">' + (emptyMsg||'Tidak ada data') + '</div>';
+      var total = counts.reduce(function(a,b){return a+b;},0);
+      if (!total) {
+        canvas.parentElement.innerHTML = '<div class="rpab-empty-state">Tidak ada data check-in pada periode ini</div>';
         return;
       }
-      // show names, sorted asc so highest is at top in horizontal bar
-      var sorted = filtered.slice().reverse();
-      var shortNames = sorted.map(function(x){
-        var parts = x[nameKey].trim().split(' ');
-        return parts.length > 2 ? parts[0] + ' ' + parts[parts.length-1] : x[nameKey];
-      });
+
+      /* Build per-bar border radius: max value gets rounder cap */
+      var maxCount = Math.max.apply(null, counts);
+
       new Chart(canvas, {
         type: 'bar',
         data: {
-          labels: shortNames,
+          labels: bucketLabels,
           datasets: [{
-            data: sorted.map(function(x){ return x[valKey]; }),
-            backgroundColor: barColor.bg,
-            borderColor: barColor.line,
-            borderWidth: 1.5,
-            borderRadius: 4,
-            hoverBackgroundColor: barColor.hover,
+            data: counts,
+            backgroundColor: arrColors,
+            borderRadius: counts.map(function(c){ return c === maxCount ? 6 : 3; }),
+            borderWidth: 0,
+            hoverBorderWidth: 2,
+            hoverBorderColor: '#fff',
           }]
         },
         options: {
           indexAxis: 'y',
           responsive: true, maintainAspectRatio: false,
-          layout: { padding: { right: 8 } },
+          animation: { duration: 700, easing: 'easeOutQuart' },
           plugins: {
             legend: { display: false },
             tooltip: Object.assign({}, sharedTooltip, {
               callbacks: {
-                title: function(items) {
-                  var idx = items[0].dataIndex;
-                  return sorted[idx] ? sorted[idx][nameKey] : items[0].label;
-                },
-                label: function(ctx) { return '  ' + ctx.parsed.x + ' hari'; }
+                label: function(ctx) {
+                  var pct = total > 0 ? Math.round(ctx.parsed.x/total*100) : 0;
+                  return '  ' + ctx.parsed.x + ' karyawan (' + pct + '%)';
+                }
               }
-            })
+            }),
           },
           scales: {
             x: {
               beginAtZero: true,
-              grid: { color: 'rgba(226,232,239,0.5)' },
+              grid: { color: 'rgba(226,232,239,0.4)', drawTicks: false },
               ticks: { color: '#8dabbe', font: { family: "'IBM Plex Mono', monospace", size: 10 }, precision: 0 },
-              border: { dash: [4,4], color: 'transparent' },
+              border: { color: 'transparent' },
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#5d7a8c', font: { family: "'IBM Plex Mono', monospace", size: 10 } },
+              border: { color: '#e2e8ef' },
+            }
+          }
+        }
+      });
+    })();
+
+    /* ══ DAY-OF-WEEK RADAR ══
+       Shows avg attendance % for each weekday.
+       Radar chart: Munsell tonal approach — single hue, strong structure.
+    ══════════════════════════════════════════════════════════════════ */
+    (function() {
+      var dayLabels = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+      var attended = [0,0,0,0,0,0,0];
+      var total    = [0,0,0,0,0,0,0];
+
+      rows.forEach(function(row) {
+        row.logs.forEach(function(lg) {
+          var d = lg.dow; /* 0=Mon…6=Sun */
+          if (d < 0 || d > 6) return;
+          total[d]++;
+          if (lg.status === 'present' || lg.status === 'late' || lg.status === 'remote') {
+            attended[d]++;
+          }
+        });
+      });
+
+      var rates = attended.map(function(a,i) {
+        return total[i] > 0 ? Math.round(a/total[i]*100) : null;
+      });
+
+      var canvas = document.getElementById('rp-dow-radar');
+      if (!canvas) return;
+
+      new Chart(canvas, {
+        type: 'radar',
+        data: {
+          labels: dayLabels,
+          datasets: [{
+            label: 'Kehadiran',
+            data: rates,
+            borderColor: '#1b4f72',
+            backgroundColor: 'rgba(27,79,114,0.13)',
+            borderWidth: 2,
+            pointBackgroundColor: rates.map(function(r){
+              return r === null ? 'transparent' :
+                     r >= 90 ? '#16a34a' :
+                     r >= 75 ? '#d97706' : '#dc2626';
+            }),
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: true,
+          animation: { duration: 900, easing: 'easeOutCubic' },
+          plugins: {
+            legend: { display: false },
+            tooltip: Object.assign({}, sharedTooltip, {
+              callbacks: {
+                label: function(ctx) {
+                  var v = ctx.parsed.r;
+                  return '  ' + ctx.label + ': ' + (v !== null ? v + '%' : '—');
+                }
+              }
+            }),
+          },
+          scales: {
+            r: {
+              beginAtZero: true, max: 100,
+              grid: { color: 'rgba(226,232,239,0.7)' },
+              angleLines: { color: 'rgba(226,232,239,0.7)' },
+              ticks: { display: false, stepSize: 25 },
+              pointLabels: {
+                font: { family: "'IBM Plex Sans', sans-serif", size: 10, weight: '600' },
+                color: '#5d7a8c',
+              }
+            }
+          }
+        }
+      });
+    })();
+
+    /* ══ TOP RANKINGS — lollipop style ══ */
+    function buildLollipop(canvasId, topList, nameKey, valKey, accentColor, emptyMsg) {
+      var canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      var filtered = topList
+        .filter(function(x){ return (x[valKey]||0) > 0; })
+        .sort(function(a,b){ return b[valKey]-a[valKey]; })
+        .slice(0,10)
+        .reverse(); /* asc so highest at top in horiz bar */
+
+      if (!filtered.length) {
+        canvas.parentElement.innerHTML = '<div class="rpab-empty-state">' + (emptyMsg||'Tidak ada data') + '</div>';
+        return;
+      }
+
+      var shortNames = filtered.map(function(x){
+        var parts = x[nameKey].trim().split(' ');
+        return parts.length > 2 ? parts[0] + ' ' + parts[parts.length-1] : x[nameKey];
+      });
+
+      var maxVal = Math.max.apply(null, filtered.map(function(x){return x[valKey];}));
+
+      /* Lollipop via scatter + floating bars trick using Chart.js bar
+         with very thin bars and custom borderRadius */
+      new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: shortNames,
+          datasets: [
+            /* Track bar (full width, light) */
+            {
+              data: filtered.map(function(){ return maxVal; }),
+              backgroundColor: 'rgba(226,232,239,0.35)',
+              borderWidth: 0,
+              borderRadius: 20,
+              barThickness: 6,
+              order: 2,
+            },
+            /* Value bar (lollipop stem) */
+            {
+              label: 'Hari',
+              data: filtered.map(function(x){ return x[valKey]; }),
+              backgroundColor: filtered.map(function(x,i){
+                /* Gradient intensity: top entries darker */
+                var ratio = i / (filtered.length - 1 || 1);
+                return accentColor.replace('1)', (0.45 + ratio * 0.5).toFixed(2) + ')');
+              }),
+              borderColor: accentColor.replace('1)', '0.9)'),
+              borderWidth: 1.5,
+              borderRadius: 20,
+              barThickness: 6,
+              order: 1,
+            }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true, maintainAspectRatio: false,
+          layout: { padding: { right: 24 } },
+          animation: { duration: 700, easing: 'easeOutQuart' },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              filter: function(item) { return item.datasetIndex === 1; },
+              backgroundColor: '#0f2537', titleColor: '#e2e8ef', bodyColor: '#8dabbe',
+              padding: 10, cornerRadius: 8,
+              titleFont: { family: "'IBM Plex Mono', monospace", size: 11 },
+              bodyFont: { family: "'IBM Plex Sans', sans-serif", size: 12 },
+              callbacks: {
+                title: function(items) {
+                  var idx = items[0].dataIndex;
+                  return filtered[idx] ? filtered[idx][nameKey] : items[0].label;
+                },
+                label: function(ctx) { return '  ' + ctx.parsed.x + ' hari'; }
+              }
+            },
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: 'rgba(226,232,239,0.4)', drawTicks: false },
+              ticks: { color: '#8dabbe', font: { family: "'IBM Plex Mono', monospace", size: 10 }, precision: 0 },
+              border: { color: 'transparent' },
             },
             y: {
               grid: { display: false },
@@ -928,28 +1304,22 @@ document.addEventListener('DOMContentLoaded', function() {
       });
     }
 
-    /* Build per-person stats list */
     var perPerson = rows.map(function(r) {
       return { name: r.name, absent: r.stats.absent||0, izin: r.stats.extra_off||0, sick: r.stats.sick||0 };
     });
 
-    buildTopBar('rp-top-alpha', perPerson, 'name', 'absent',
-      { bg:'rgba(239,68,68,0.18)', line:'#ef4444', hover:'rgba(239,68,68,0.32)' },
-      'Tidak ada data alpha pada periode ini');
-
-    buildTopBar('rp-top-izin', perPerson, 'name', 'izin',
-      { bg:'rgba(14,165,233,0.18)', line:'#0ea5e9', hover:'rgba(14,165,233,0.32)' },
-      'Tidak ada data izin pada periode ini');
-
-    buildTopBar('rp-top-sakit', perPerson, 'name', 'sick',
-      { bg:'rgba(245,158,11,0.18)', line:'#f59e0b', hover:'rgba(245,158,11,0.32)' },
-      'Tidak ada data sakit pada periode ini');
+    buildLollipop('rp-top-alpha', perPerson, 'name', 'absent',
+      'rgba(239,68,68,1)', 'Tidak ada data alpha');
+    buildLollipop('rp-top-izin', perPerson, 'name', 'izin',
+      'rgba(14,165,233,1)', 'Tidak ada data izin');
+    buildLollipop('rp-top-sakit', perPerson, 'name', 'sick',
+      'rgba(245,158,11,1)', 'Tidak ada data sakit');
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() { setTimeout(buildCharts, 50); });
+    document.addEventListener('DOMContentLoaded', function(){ setTimeout(buildCharts, 60); });
   } else {
-    setTimeout(buildCharts, 50);
+    setTimeout(buildCharts, 60);
   }
 })();
 </script>

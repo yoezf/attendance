@@ -1295,6 +1295,8 @@ class BankAccount(db.Model):
     is_verified    = Column(Boolean, nullable=False, default=False)
     verified_by    = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     verified_at    = Column(DateTime)
+    rejection_note = Column(Text, nullable=True,
+                             comment="Catatan penolakan dari manajer. NULL = belum/sudah diterima.")
     notes          = Column(Text)
     created_at     = Column(DateTime, nullable=False, default=_now)
     updated_at     = Column(DateTime, onupdate=_now)
@@ -1321,9 +1323,39 @@ class BankAccount(db.Model):
         }.get(self.account_type, self.account_type)
 
     @property
+    def is_ewallet(self) -> bool:
+        return self.account_type in ("gopay", "ovo", "dana", "shopepay", "bsi_mobile", "other_ewallet")
+
+    @property
     def masked_number(self) -> str:
         n = self.account_number
         return ("*" * (len(n) - 4) + n[-4:]) if len(n) > 4 else n
+
+    @property
+    def verification_status(self) -> str:
+        """
+        Status verifikasi sesuai state machine:
+          verified          -> is_verified=T
+          rejected          -> is_verified=F, rejection_note ada
+          needs_reverify    -> is_verified=F, verified_at ada, rejection_note NULL
+          pending           -> is_verified=F, verified_at NULL, rejection_note NULL
+        """
+        if self.is_verified:
+            return "verified"
+        if self.rejection_note:
+            return "rejected"
+        if self.verified_at:
+            return "needs_reverify"
+        return "pending"
+
+    @property
+    def verification_status_label(self) -> str:
+        return {
+            "verified":       "Terverifikasi",
+            "rejected":       "Ditolak",
+            "needs_reverify": "Perlu Reverifikasi",
+            "pending":        "Belum Diverifikasi",
+        }.get(self.verification_status, self.verification_status)
 
     def __repr__(self) -> str:
         return f"<BankAccount user={self.user_id} {self.account_type} primary={self.is_primary}>"

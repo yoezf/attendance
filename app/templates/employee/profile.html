@@ -342,7 +342,7 @@ Indonesia{% endblock %} {% block head %}
                 %}<span class="text-faint">—</span>{% endif %}
               </div>
               <button
-                class="profile-edit-btn"
+                class="profile-edit-btn profile-bank-edit-btn"
                 data-field="phone"
                 data-current="{{ current_user.phone or '' }}"
                 aria-label="{{ _('Edit no. telepon') }}"
@@ -360,6 +360,7 @@ Indonesia{% endblock %} {% block head %}
                     d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
                   />
                 </svg>
+                {{ _('Edit') }}
               </button>
             </div>
           </div>
@@ -389,6 +390,7 @@ Indonesia{% endblock %} {% block head %}
             data-account-name="{{ bank.account_name if bank and bank.account_name else '' }}"
             data-bank="{{ bank.bank_name if bank and bank.bank_name else '' }}"
             data-branch="{{ bank.bank_branch if bank and bank.bank_branch else '' }}"
+            data-kcp="{{ bank.bank_kcp if bank and bank.bank_kcp else '' }}"
             data-type="{{ bank.account_type if bank and bank.account_type else 'bank' }}"
           >
             <svg
@@ -403,9 +405,15 @@ Indonesia{% endblock %} {% block head %}
             {{ _('Edit') }}
           </button>
         </div>
+        {% set is_ewallet = bank and bank.account_type in
+        ['gopay','ovo','dana','shopepay','bsi_mobile','other_ewallet','GoPay','OVO','DANA','ShopeePay','LinkAja']
+        %}
         <div class="profile-fields">
           <div class="profile-field">
-            <label class="profile-field-label">{{ _('No. Rekening') }}</label>
+            <label class="profile-field-label"
+              >{{ _('No. HP / Akun') if is_ewallet else _('No. Rekening')
+              }}</label
+            >
             <div class="profile-field-row">
               <div class="profile-field-value" id="val-account_number">
                 {% if bank and bank.account_number %}
@@ -424,16 +432,27 @@ Indonesia{% endblock %} {% block head %}
                   </svg>
                   {{ _('Terverifikasi') }}
                 </span>
+                {% else %} {% if bank.rejection_note %}
+                <span class="profile-rejected-badge">{{ _('Ditolak') }}</span>
                 {% else %}
                 <span class="profile-unverified-badge"
                   >{{ _('Belum diverifikasi') }}</span
                 >
-                {% endif %} {% else %}
+                {% endif %} {% endif %} {% else %}
                 <span class="text-faint">—</span>
                 {% endif %}
               </div>
             </div>
           </div>
+
+          {% if bank and bank.rejection_note %}
+          <div class="profile-rejection-note">
+            <span
+              ><strong>{{ _('Catatan') }}:</strong> {{ bank.rejection_note
+              }}</span
+            >
+          </div>
+          {% endif %}
 
           <div class="profile-field">
             <label class="profile-field-label">{{ _('Nama Pemilik') }}</label>
@@ -446,10 +465,23 @@ Indonesia{% endblock %} {% block head %}
           </div>
 
           <div class="profile-field">
-            <label class="profile-field-label">{{ _('Nama Bank') }}</label>
+            <label class="profile-field-label"
+              >{{ _('Platform') if is_ewallet else _('Nama Bank') }}</label
+            >
             <div class="profile-field-row">
               <div class="profile-field-value" id="val-bank_name">
                 {% if bank and bank.bank_name %}{{ bank.bank_name }}{% else
+                %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+
+          {% if not is_ewallet %}
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('KCP') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-bank_kcp">
+                {% if bank and bank.bank_kcp %}{{ bank.bank_kcp }}{% else
                 %}<span class="text-faint">—</span>{% endif %}
               </div>
             </div>
@@ -464,6 +496,7 @@ Indonesia{% endblock %} {% block head %}
               </div>
             </div>
           </div>
+          {% endif %}
         </div>
       </section>
 
@@ -900,8 +933,11 @@ Indonesia{% endblock %} {% block head %}
       </div>
 
       {# ── Kota Pembukaan Rekening ── #}
-      <div class="profile-bank-field-group">
-        <label class="profile-modal-label" for="bank-branch"
+      <div class="profile-bank-field-group" id="bank-branch-group">
+        <label
+          class="profile-modal-label"
+          for="bank-branch"
+          id="bank-branch-label"
           >{{ _('Kota Pembukaan Rekening') }}
           <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
         </label>
@@ -916,6 +952,27 @@ Indonesia{% endblock %} {% block head %}
         <span
           class="profile-modal-error"
           id="bank-branch-error"
+          role="alert"
+        ></span>
+      </div>
+
+      {# ── KCP ── #}
+      <div class="profile-bank-field-group" id="bank-kcp-group">
+        <label class="profile-modal-label" for="bank-kcp"
+          >{{ _('KCP') }}
+          <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
+        </label>
+        <input
+          class="profile-modal-input"
+          id="bank-kcp"
+          type="text"
+          autocomplete="off"
+          placeholder="{{ _('Contoh: KCP Sudirman, KCP Bekasi') }}"
+          maxlength="100"
+        />
+        <span
+          class="profile-modal-error"
+          id="bank-kcp-error"
           role="alert"
         ></span>
       </div>

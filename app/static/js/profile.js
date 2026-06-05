@@ -475,6 +475,10 @@
   );
   const bankBranchInput = document.getElementById("bank-branch");
   const bankBranchError = document.getElementById("bank-branch-error");
+  const bankBranchGroup = document.getElementById("bank-branch-group");
+  const bankBranchLabel = document.getElementById("bank-branch-label");
+  const bankKcpInput = document.getElementById("bank-kcp");
+  const bankKcpGroup = document.getElementById("bank-kcp-group");
   const btnEditBank = document.getElementById("btn-edit-bank");
 
   /* ── Konfigurasi digit per bank ──────────────────────────────────────── */
@@ -521,7 +525,7 @@
     };
   }
 
-  /* Tampilkan/sembunyikan input bank lainnya & update hint */
+  /* Tampilkan/sembunyikan input bank lainnya & update hint + label dinamis */
   function onBankSelectChange() {
     const cfg = getSelectedBankConfig();
     clearInputError(bankSelect, bankSelectError);
@@ -535,18 +539,50 @@
       return;
     }
 
+    const isEwallet = cfg.type === "ewallet";
+
     if (cfg.value === "__other__") {
       bankNameCustom.style.display = "block";
       bankDigitHint.textContent = "6–20 digit";
     } else {
       bankNameCustom.style.display = "none";
-      if (cfg.digits === "ewallet") {
+      if (isEwallet) {
         bankDigitHint.textContent = "Format no. HP";
       } else if (cfg.digits && cfg.digits !== "other") {
         bankDigitHint.textContent = `${cfg.digits} digit`;
       } else {
         bankDigitHint.textContent = "6–20 digit";
       }
+    }
+
+    /* ── Label dinamis berdasarkan tipe e-wallet / bank ── */
+    const lblAccNumber = document.querySelector(
+      'label[for="bank-account-number"]',
+    );
+    const lblAccConfirm = document.querySelector(
+      'label[for="bank-account-confirm"]',
+    );
+
+    if (isEwallet) {
+      if (lblAccNumber) lblAccNumber.firstChild.textContent = "No. HP / Akun";
+      if (lblAccConfirm) lblAccConfirm.textContent = "Konfirmasi No. HP / Akun";
+      if (bankAccountInput)
+        bankAccountInput.placeholder = "Contoh: 08xxxxxxxxxx";
+      if (bankConfirmInput)
+        bankConfirmInput.placeholder = "Ulangi no. HP / akun";
+      /* Sembunyikan kota pembukaan & KCP */
+      if (bankBranchGroup) bankBranchGroup.style.display = "none";
+      if (bankKcpGroup) bankKcpGroup.style.display = "none";
+    } else {
+      if (lblAccNumber) lblAccNumber.firstChild.textContent = "No. Rekening";
+      if (lblAccConfirm) lblAccConfirm.textContent = "Konfirmasi No. Rekening";
+      if (bankAccountInput)
+        bankAccountInput.placeholder = "Masukkan nomor rekening";
+      if (bankConfirmInput)
+        bankConfirmInput.placeholder = "Ulangi nomor rekening";
+      /* Tampilkan kembali kota & KCP */
+      if (bankBranchGroup) bankBranchGroup.style.display = "";
+      if (bankKcpGroup) bankKcpGroup.style.display = "";
     }
 
     validateBankForm();
@@ -635,22 +671,25 @@
     const currentAccountName = btnEditBank.dataset.accountName || "";
     const currentBank = btnEditBank.dataset.bank || "";
     const currentBranch = btnEditBank.dataset.branch || "";
+    const currentKcp = btnEditBank.dataset.kcp || "";
 
     /* Reset semua field */
     bankAccountInput.value = currentAccount;
     bankConfirmInput.value = "";
     if (bankAccountNameInput) bankAccountNameInput.value = currentAccountName;
     bankBranchInput.value = currentBranch;
+    if (bankKcpInput) bankKcpInput.value = currentKcp;
     bankNameCustom.value = "";
     bankNameCustom.style.display = "none";
     bankDigitHint.textContent = "";
 
     /* Reset errors */
-    [bankSelect, bankAccountInput, bankConfirmInput, bankBranchInput].forEach(
-      (el) => {
+    [bankSelect, bankAccountInput, bankConfirmInput, bankBranchInput]
+      .filter(Boolean)
+      .forEach((el) => {
         el.classList.remove("is-error", "is-match");
-      },
-    );
+      });
+    if (bankKcpInput) bankKcpInput.classList.remove("is-error");
     if (bankAccountNameInput) bankAccountNameInput.classList.remove("is-error");
     [
       bankSelectError,
@@ -658,7 +697,11 @@
       bankConfirmError,
       bankBranchError,
       bankGeneralError,
-    ].forEach(clearError);
+    ]
+      .filter(Boolean)
+      .forEach(clearError);
+    const bankKcpError = document.getElementById("bank-kcp-error");
+    if (bankKcpError) clearError(bankKcpError);
     if (bankAccountNameError) clearError(bankAccountNameError);
 
     /* Pilih bank di dropdown */
@@ -772,6 +815,7 @@
       const accVal = (bankAccountInput.value || "").trim();
       const confVal = (bankConfirmInput.value || "").trim();
       const branchVal = (bankBranchInput.value || "").trim();
+      const kcpVal = bankKcpInput ? (bankKcpInput.value || "").trim() : "";
       const accNameVal = bankAccountNameInput
         ? (bankAccountNameInput.value || "").trim()
         : "";
@@ -853,6 +897,7 @@
           account_name: accNameVal,
           bank_name: bankName,
           bank_branch: branchVal,
+          bank_kcp: kcpVal,
         });
 
         if (data.ok) {
@@ -881,6 +926,11 @@
             if (!branchVal)
               valBranch.innerHTML = '<span class="text-faint">—</span>';
           }
+          const valKcp = document.getElementById("val-bank_kcp");
+          if (valKcp) {
+            valKcp.textContent = kcpVal || "";
+            if (!kcpVal) valKcp.innerHTML = '<span class="text-faint">—</span>';
+          }
 
           /* Update data atribut tombol edit untuk next open */
           if (btnEditBank) {
@@ -888,6 +938,7 @@
             btnEditBank.dataset.accountName = accNameVal;
             btnEditBank.dataset.bank = bankName;
             btnEditBank.dataset.branch = branchVal;
+            btnEditBank.dataset.kcp = kcpVal;
           }
 
           closeBankModal();

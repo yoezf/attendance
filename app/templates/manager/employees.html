@@ -20,242 +20,443 @@ Manajer') }}{% endblock %} {% block head %}
 </div>
 
 <div class="dash-body">
-  <div class="emp-toolbar">
-    <form
-      method="get"
-      action="{{ url_for('manager.employees') }}"
-      class="emp-search-form"
-    >
-      <div class="emp-search-wrap">
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-        <input
-          type="text"
-          name="q"
-          class="emp-search-input"
-          placeholder="{{ _('Cari nama, email, departemen...') }}"
-          value="{{ search_q }}"
-          autocomplete="off"
-        />
-        {% if search_q %}
-        <a
-          href="{{ url_for('manager.employees') }}"
-          class="emp-search-clear"
-          title="{{ _('Hapus pencarian') }}"
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </a>
-        {% endif %}
-      </div>
-    </form>
-    <button class="btn-emp-add" onclick="openModal('modal-add')">
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <line x1="12" y1="5" x2="12" y2="19" />
-        <line x1="5" y1="12" x2="19" y2="12" />
-      </svg>
-      {{ _('Tambah Karyawan') }}
-    </button>
-  </div>
+  <!-- Banner error halaman untuk operasi di luar modal (misal: delete gagal) -->
+  <div id="emp-page-error" class="emp-page-error-banner" hidden></div>
 
-  <div class="emp-table-card">
-    {% if users %}
-    <div class="emp-count-bar">
-      <span class="emp-count-text"
-        >{{ users|length }} {{ _('karyawan') }}{{ (' ' + _('ditemukan')) if
-        search_q else '' }}</span
-      >
-    </div>
-    <div class="table-wrap">
-      <table class="emp-table">
-        <thead>
-          <tr>
-            <th>{{ _('Karyawan') }}</th>
-            <th>{{ _('Departemen') }}</th>
-            <th>{{ _('Email') }}</th>
-            <th>{{ _('Telepon') }}</th>
-            <th>{{ _('Akun Pico') }}</th>
-            <th>{{ _('Status') }}</th>
-            <th class="th-action">{{ _('Aksi') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for u in users %}
-          <tr
-            class="{{ 'row-inactive' if not u.is_active }}"
-            data-user-id="{{ u.id }}"
-          >
-            <td>
-              <div class="emp-name-cell">
-                <div
-                  class="emp-avatar {{ 'avatar-inactive' if not u.is_active }}"
-                >
-                  {{ u.full_name[:2]|upper }}
-                </div>
-                <div>
-                  <span class="emp-fullname">{{ u.full_name }}</span>
-                  {% if u.employee_code %}<span class="emp-code"
-                    >{{ u.employee_code }}</span
-                  >{% endif %}
-                </div>
-              </div>
-            </td>
-            <td class="td-muted">{{ u.department or '—' }}</td>
-            <td class="td-muted td-email">{{ u.email }}</td>
-            <td class="td-muted">{{ u.phone or '—' }}</td>
-            <td>
-              {% if u.pico_account and not u.pico_account.deleted_at %}
-              <span class="pico-badge pico-badge-{{ u.pico_account.status }}"
-                >{{ u.pico_account.pico_username }}</span
-              >
-              {% else %}
-              <span class="td-faint">—</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if u.is_active %}
-              <span class="status-pill pill-present">{{ _('Aktif') }}</span>
-              {% else %}
-              <span class="status-pill pill-absent">{{ _('Nonaktif') }}</span>
-              {% endif %}
-            </td>
-            <td class="td-action">
-              <div class="action-row">
-                <button
-                  class="btn-action btn-detail"
-                  title="{{ _('Detail & Edit') }}"
-                  onclick="openDetail('{{ u.id }}')"
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                  {{ _('Detail') }}
-                </button>
-                <button
-                  class="btn-action btn-reset"
-                  title="{{ _('Reset password') }}"
-                  onclick="openReset('{{ u.id }}','{{ u.full_name|e }}')"
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0110 0v4" />
-                  </svg>
-                  {{ _('Reset') }}
-                </button>
-                <button
-                  class="btn-action btn-delete"
-                  title="{{ _('Nonaktifkan') }}"
-                  onclick="confirmDelete('{{ u.id }}','{{ u.full_name|e }}')"
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                    <path d="M10 11v6" />
-                    <path d="M14 11v6" />
-                    <path d="M9 6V4h6v2" />
-                  </svg>
-                </button>
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="emp-empty">
+  <!-- ── VIEW TABS: Karyawan | Verifikasi Rekening -->
+  <div class="emp-view-tabs">
+    <button
+      class="emp-view-tab active"
+      id="tab-karyawan-btn"
+      onclick="switchMainView('karyawan')"
+    >
       <svg
-        width="36"
-        height="36"
+        width="13"
+        height="13"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        stroke-width="1.5"
+        stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
-        style="color: var(--text-faint); margin-bottom: 0.75rem"
       >
         <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
         <circle cx="9" cy="7" r="4" />
         <path d="M23 21v-2a4 4 0 00-3-3.87" />
         <path d="M16 3.13a4 4 0 010 7.75" />
       </svg>
-      {% if search_q %}
-      <p>
-        {{ _('Tidak ada karyawan yang cocok dengan') }} "<strong
-          >{{ search_q }}</strong
-        >".
-      </p>
-      <a href="{{ url_for('manager.employees') }}" class="emp-empty-link"
-        >{{ _('Lihat semua karyawan') }}</a
+      {{ _('Data Karyawan') }}
+    </button>
+    <button
+      class="emp-view-tab"
+      id="tab-rekening-btn"
+      onclick="switchMainView('rekening')"
+    >
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
       >
+        <rect x="1" y="4" width="22" height="16" rx="2" />
+        <line x1="1" y1="10" x2="23" y2="10" />
+      </svg>
+      {{ _('Verifikasi Rekening') }}
+      <span class="tab-badge" id="bv-pending-count-badge"
+        >{{ pending_bank_total | default(0) }}</span
+      >
+    </button>
+  </div>
+
+  <!-- PANEL: DATA KARYAWAN -->
+  <div class="bv-panel active" id="panel-karyawan">
+    <div class="emp-toolbar">
+      <form
+        method="get"
+        action="{{ url_for('manager.employees') }}"
+        class="emp-search-form"
+      >
+        <div class="emp-search-wrap">
+          <svg
+            class="emp-search-icon"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            name="q"
+            class="emp-search-input"
+            placeholder="{{ _('Cari nama, email, departemen...') }}"
+            value="{{ search_q }}"
+            autocomplete="off"
+          />
+          {% if search_q %}
+          <a
+            href="{{ url_for('manager.employees') }}"
+            class="emp-search-clear"
+            title="{{ _('Hapus pencarian') }}"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </a>
+          {% endif %}
+        </div>
+      </form>
+      <button class="btn-emp-add" onclick="openModal('modal-add')">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        {{ _('Tambah Karyawan') }}
+      </button>
+    </div>
+
+    <div class="emp-table-card">
+      {% if users %}
+      <div class="emp-count-bar">
+        <span class="emp-count-text"
+          >{{ users|length }} {{ _('karyawan') }}{{ (' ' + _('ditemukan')) if
+          search_q else '' }}</span
+        >
+      </div>
+      <div class="table-wrap">
+        <table class="emp-table">
+          <thead>
+            <tr>
+              <th>{{ _('Karyawan') }}</th>
+              <th>{{ _('Departemen') }}</th>
+              <th>{{ _('Email') }}</th>
+              <th>{{ _('Telepon') }}</th>
+              <th>{{ _('Akun Pico') }}</th>
+              <th>{{ _('Status') }}</th>
+              <th class="th-action">{{ _('Aksi') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr
+              class="{{ 'row-inactive' if not u.is_active }}"
+              data-user-id="{{ u.id }}"
+            >
+              <td>
+                <div class="emp-name-cell">
+                  <div
+                    class="emp-avatar {{ 'avatar-inactive' if not u.is_active }}"
+                  >
+                    {{ u.full_name[:2]|upper }}
+                  </div>
+                  <div>
+                    <span class="emp-fullname">{{ u.full_name }}</span>
+                    {% if u.employee_code %}<span class="emp-code"
+                      >{{ u.employee_code }}</span
+                    >{% endif %}
+                  </div>
+                  {% if pending_bank_by_user.get(u.id, 0) > 0 %}
+                  <span
+                    class="emp-bank-pending-dot"
+                    title="{{ pending_bank_by_user[u.id] }} rekening menunggu verifikasi"
+                    >●</span
+                  >
+                  {% endif %}
+                </div>
+              </td>
+              <td class="td-muted td-dept">{{ u.department or '—' }}</td>
+              <td class="td-muted td-email">{{ u.email }}</td>
+              <td class="td-muted">{{ u.phone or '—' }}</td>
+              <td>
+                {% if u.pico_account and not u.pico_account.deleted_at %}
+                <span class="pico-badge pico-badge-{{ u.pico_account.status }}"
+                  >{{ u.pico_account.pico_username }}</span
+                >
+                {% else %}
+                <span class="td-faint">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if u.is_active %}
+                <span class="status-pill pill-present">{{ _('Aktif') }}</span>
+                {% else %}
+                <span class="status-pill pill-absent">{{ _('Nonaktif') }}</span>
+                {% endif %}
+              </td>
+              <td class="td-action">
+                <div class="action-row">
+                  <button
+                    class="btn-action btn-detail"
+                    title="{{ _('Detail & Edit') }}"
+                    onclick="openDetail('{{ u.id }}')"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {{ _('Detail') }}
+                  </button>
+                  <button
+                    class="btn-action btn-reset"
+                    title="{{ _('Reset password') }}"
+                    onclick="openReset('{{ u.id }}','{{ u.full_name|e }}')"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0110 0v4" />
+                    </svg>
+                    {{ _('Reset') }}
+                  </button>
+                  <button
+                    class="btn-action btn-delete"
+                    title="{{ _('Nonaktifkan') }}"
+                    onclick="confirmDelete('{{ u.id }}','{{ u.full_name|e }}')"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                      <path d="M10 11v6" />
+                      <path d="M14 11v6" />
+                      <path d="M9 6V4h6v2" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
       {% else %}
-      <p>{{ _('Belum ada karyawan. Tambah karyawan pertama.') }}</p>
+      <div class="emp-empty">
+        <svg
+          width="36"
+          height="36"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          style="color: var(--text-faint); margin-bottom: 0.75rem"
+        >
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 00-3-3.87" />
+          <path d="M16 3.13a4 4 0 010 7.75" />
+        </svg>
+        {% if search_q %}
+        <p>
+          {{ _('Tidak ada karyawan yang cocok dengan') }} "<strong
+            >{{ search_q }}</strong
+          >".
+        </p>
+        <a href="{{ url_for('manager.employees') }}" class="emp-empty-link"
+          >{{ _('Lihat semua karyawan') }}</a
+        >
+        {% else %}
+        <p>{{ _('Belum ada karyawan. Tambah karyawan pertama.') }}</p>
+        {% endif %}
+      </div>
       {% endif %}
     </div>
-    {% endif %}
   </div>
+  <!-- /panel-karyawan -->
+
+  <!-- ════════════════════════════════════════════════════════════
+       PANEL: VERIFIKASI REKENING BANK
+  ════════════════════════════════════════════════════════════ -->
+  <div class="bv-panel" id="panel-rekening">
+    <!-- Filter bar -->
+    <div class="bv-filters">
+      <button
+        class="bv-filter-btn active-warning"
+        id="bvf-pending"
+        onclick="bvSetFilter('pending', this)"
+      >
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span>{{ _('Menunggu') }}</span>
+        <span class="bv-filter-count" id="bvfc-pending">0</span>
+      </button>
+      <button
+        class="bv-filter-btn"
+        id="bvf-all"
+        onclick="bvSetFilter('all', this)"
+      >
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <rect x="1" y="4" width="22" height="16" rx="2" />
+          <line x1="1" y1="10" x2="23" y2="10" />
+        </svg>
+        <span>{{ _('Semua') }}</span>
+        <span class="bv-filter-count" id="bvfc-all">0</span>
+      </button>
+      <button
+        class="bv-filter-btn"
+        id="bvf-verified"
+        onclick="bvSetFilter('verified', this)"
+      >
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        >
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+        <span>{{ _('Terverifikasi') }}</span>
+        <span class="bv-filter-count" id="bvfc-verified">0</span>
+      </button>
+      <button
+        class="bv-filter-btn"
+        id="bvf-rejected"
+        onclick="bvSetFilter('rejected', this)"
+      >
+        <svg
+          width="11"
+          height="11"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+        <span>{{ _('Ditolak') }}</span>
+        <span class="bv-filter-count" id="bvfc-rejected">0</span>
+      </button>
+    </div>
+
+    <div class="bv-table-card">
+      <div class="bv-count-bar">
+        <span class="bv-count-text" id="bv-count-text"
+          >{{ _('Memuat data rekening...') }}</span
+        >
+        <span class="bv-count-note"
+          >{{ _('Verifikasi manual: cocokkan nama & nomor rekening via
+          m-banking') }}</span
+        >
+      </div>
+      <div class="bv-table-wrap">
+        <table class="bv-table" id="bv-table">
+          <thead>
+            <tr>
+              <th>{{ _('Karyawan') }}</th>
+              <th>{{ _('Bank / Dompet') }}</th>
+              <th>{{ _('Nama Pemilik Rekening') }}</th>
+              <th>{{ _('Nomor Rekening') }}</th>
+              <th>{{ _('Tipe') }}</th>
+              <th>{{ _('Catatan Tolak') }}</th>
+              <th>{{ _('Status') }}</th>
+              <th class="bv-th-action">{{ _('Aksi') }}</th>
+            </tr>
+          </thead>
+          <tbody id="bv-tbody">
+            <tr>
+              <td
+                colspan="8"
+                style="
+                  text-align: center;
+                  padding: 2.5rem;
+                  color: var(--text-faint);
+                  font-family:
+                    IBM Plex Mono,
+                    monospace;
+                  font-size: 0.8rem;
+                "
+              >
+                {{ _('Memuat...') }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <!-- /panel-rekening -->
 </div>
+<!-- /dash-body -->
 
 <!-- ══════════════════════════════════════════════════════════════
      MODAL TAMBAH KARYAWAN
@@ -895,9 +1096,16 @@ Manajer') }}{% endblock %} {% block head %}
         </svg>
         {{ _('Belum ada rekening terdaftar.') }}
       </div>
+      <p
+        id="bank-action-error"
+        class="form-error"
+        style="margin-top: 0.5rem"
+        hidden
+      ></p>
       <p class="det-rekening-note">
         {{ _('Rekening ditambahkan dan dikelola sendiri oleh karyawan melalui
-        halaman profil mereka. Manajer hanya dapat memverifikasi rekening.') }}
+        halaman profil mereka. Manajer dapat memverifikasi atau menolak
+        rekening.') }}
       </p>
     </div>
   </div>
@@ -1027,6 +1235,7 @@ Manajer') }}{% endblock %} {% block head %}
         {{ _('Yakin ingin menonaktifkan') }} <strong id="delete-name"></strong>?
         {{ _('Data absensi tidak akan dihapus.') }}
       </p>
+      <p id="delete-error" class="form-error" hidden></p>
     </div>
     <div class="modal-footer">
       <button class="btn-modal-cancel" onclick="closeModal('modal-delete')">
@@ -1080,6 +1289,17 @@ Manajer') }}{% endblock %} {% block head %}
       picoCreated: "{{ _('Akun Pico berhasil dibuat.') }}",
       primaryLabel: "{{ _('Utama') }}",
       verifiedLabel: "{{ _('Terverifikasi') }}",
+      rejectedLabel: "{{ _('Ditolak') }}",
+      needsReverifyLabel: "{{ _('Perlu Reverifikasi') }}",
+      pendingLabel: "{{ _('Belum Diverifikasi') }}",
+      verifyLabel: "{{ _('Verifikasi') }}",
+      rejectLabel: "{{ _('Tolak') }}",
+      cancelLabel: "{{ _('Batal') }}",
+      submitRejectLabel: "{{ _('Konfirmasi Tolak') }}",
+      rejectNotePlaceholder: "{{ _('Tuliskan alasan penolakan...') }}",
+      errRejectNote: "{{ _('Catatan penolakan wajib diisi.') }}",
+      verifyOk: "{{ _('Rekening berhasil diverifikasi.') }}",
+      rejectOk: "{{ _('Rekening berhasil ditolak.') }}",
       savePicoLabel: "{{ _('Simpan Perubahan') }}",
       createPicoLabel: "{{ _('Buat Akun Pico') }}",
     },

@@ -56,6 +56,12 @@ from flask_login import (
     login_user,
     logout_user,
 )
+# CSRF exempt untuk endpoint GET JSON (tidak perlu CSRF karena hanya baca data)
+try:
+    from flask_wtf.csrf import csrf_exempt as _csrf_exempt
+except ImportError:
+    def _csrf_exempt(f):
+        return f
 from sqlalchemy import func, text
 from sqlalchemy.orm import joinedload
 from werkzeug.security import (
@@ -2114,7 +2120,40 @@ def shift_swap_cancel(swap_id: str):
 #  Employee — Rekening Bank / E-Wallet
 # =============================================================================
 
-@employee_bp.route("/bank-accounts", methods=["GET"])
+def _notify_managers_bank_change(employee, account, action: str = "tambah") -> None:
+    """
+    Kirim notifikasi ke semua manajer aktif ketika karyawan menambah atau
+    mengubah nomor rekening. Dipanggil SEBELUM db.session.commit().
+
+    action: "tambah" | "ubah"
+    """
+    managers = User.query.filter(
+        User.role       == ROLE_MANAGER,
+        User.is_active  == True,
+        User.deleted_at == None,   # noqa: E711
+    ).all()
+
+    action_label = "menambahkan" if action == "tambah" else "mengubah"
+    body = (
+        f"{employee.full_name} {action_label} rekening "
+        f"{account.type_label}"
+        + (f" ({account.bank_name})" if account.bank_name else "")
+        + f" •••{account.account_number[-4:]}. Perlu verifikasi."
+    )
+
+    for mgr in managers:
+        db.session.add(Notification(
+            id       = str(__import__("uuid").uuid4()),
+            user_id  = mgr.id,
+            type     = "bank_account_pending",
+            title    = f"Rekening Baru Perlu Verifikasi",
+            body     = body,
+            channel  = "in_app",
+            ref_type = "bank_account",
+            ref_id   = account.id,
+        ))
+
+
 @login_required
 @role_required(ROLE_EMPLOYEE)
 def bank_accounts():
@@ -2160,6 +2199,14 @@ def bank_account_add():
     db.session.add(account)
     write_audit("bank_account.add", table="bank_accounts", record_id=account.id,
                 new_data={"type": account_type, "bank": account.bank_name})
+
+    # ── Notifikasi ke semua manajer aktif ──────────────────────────────────────
+    _notify_managers_bank_change(
+        employee   = current_user,
+        account    = account,
+        action     = "tambah",
+    )
+
     db.session.commit()
 
     return jsonify({"status": "ok", "message": "Rekening berhasil ditambahkan."})
@@ -2361,12 +2408,17 @@ def profile_update():
                 if field == "account_number":
                     if not value:
                         return jsonify({"ok": False, "error": "Nomor rekening tidak boleh kosong."}), 400
+                    old_number = bank.account_number
                     bank.account_number = value[:50]
                     # Reset verifikasi jika nomor berubah
-                    if bank.is_verified:
-                        bank.is_verified  = False
-                        bank.verified_by  = None
-                        bank.verified_at  = None
+                    if bank.is_verified or bank.account_number != old_number:
+                        bank.is_verified    = False
+                        bank.verified_by    = None
+                        # verified_at SENGAJA tidak dihapus (state: perlu reverifikasi)
+                        bank.rejection_note = None   # nomor baru → reset catatan tolak
+                    if bank.account_number != old_number:
+                        # Notifikasi ke manajer: nomor rekening berubah
+                        _notify_managers_bank_change(current_user, bank, action="ubah")
                 elif field == "bank_name":
                     bank.bank_name = value[:100] if value else None
                 elif field == "bank_branch":
@@ -2511,12 +2563,13 @@ def _validate_bank_account_number(account_number: str, bank_name: str) -> "str |
 def profile_update_bank():
     """
     FASE 3 — Update rekening bank sekaligus (terintegrasi).
-    Body  : { "account_number": "...", "bank_name": "...", "bank_branch": "..." }
+    Body  : { "account_number": "...", "account_name": "...", "bank_name": "...", "bank_branch": "..." }
     Response: { "ok": true }
             | { "ok": false, "field": "<field>", "error": "<pesan>" }
 
     Validasi terpadu:
       - account_number tidak kosong dan sesuai format bank
+      - account_name tidak kosong (nama pemilik rekening)
       - bank_name tidak kosong
     Endpoint lama (/profile/update) TIDAK diubah; ini endpoint baru.
     """
@@ -2524,6 +2577,7 @@ def profile_update_bank():
     account_number = (data.get("account_number") or "").strip()
     bank_name      = (data.get("bank_name")      or "").strip()
     bank_branch    = (data.get("bank_branch")     or "").strip()
+    account_name   = (data.get("account_name")   or "").strip()
 
     # ── Validasi bank_name ────────────────────────────────────────────────────
     if not bank_name:
@@ -2538,10 +2592,30 @@ def profile_update_bank():
     if acc_error:
         return jsonify({"ok": False, "field": "account_number", "error": acc_error}), 400
 
+    # ── Validasi account_name (nama pemilik rekening) ─────────────────────────
+    if not account_name or len(account_name) < 2:
+        return jsonify({"ok": False, "field": "account_name",
+                        "error": "Nama pemilik rekening minimal 2 karakter."}), 400
+    if len(account_name) > 150:
+        return jsonify({"ok": False, "field": "account_name",
+                        "error": "Nama pemilik terlalu panjang (maks 150 karakter)."}), 400
+
     # ── Validasi bank_branch (opsional) ──────────────────────────────────────
     if bank_branch and len(bank_branch) > 100:
         return jsonify({"ok": False, "field": "bank_branch",
                         "error": "Nama kota/cabang terlalu panjang (maks 100 karakter)."}), 400
+
+    # ── Resolve account_type sesuai ENUM model ───────────────────────────────
+    # ACCOUNT_TYPES = ("bank","gopay","ovo","dana","shopepay","bsi_mobile","other_ewallet")
+    # Nilai "ewallet" tidak ada di ENUM — map ke nama spesifik atau "other_ewallet"
+    _BANK_NAME_TO_TYPE = {
+        "gopay":     "gopay",
+        "ovo":       "ovo",
+        "dana":      "dana",
+        "shopeepay": "shopepay",
+        "linkaja":   "other_ewallet",
+    }
+    resolved_type = _BANK_NAME_TO_TYPE.get(bank_name.lower(), "bank")
 
     try:
         # Ambil atau buat BankAccount
@@ -2560,20 +2634,22 @@ def profile_update_bank():
         if not bank:
             bank = BankAccount(
                 user_id      = current_user.id,
-                account_type = "ewallet" if bank_name.lower() in _EWALLET_NAMES else "bank",
-                account_name = current_user.full_name,
+                account_type = resolved_type,
+                account_name = account_name,
                 is_primary   = True,
             )
             db.session.add(bank)
         else:
             # Reset verifikasi jika nomor rekening berubah
             if bank.account_number != account_number:
-                bank.is_verified = False
-                bank.verified_by = None
-                bank.verified_at = None
-            bank.account_type = "ewallet" if bank_name.lower() in _EWALLET_NAMES else "bank"
+                bank.is_verified    = False
+                bank.verified_by    = None
+                # verified_at SENGAJA tidak dihapus (state: perlu reverifikasi)
+                bank.rejection_note = None   # nomor baru → reset catatan tolak
+            bank.account_type = resolved_type
 
         bank.account_number = account_number[:50]
+        bank.account_name   = account_name[:150]
         bank.bank_name      = bank_name[:100]
         bank.bank_branch    = bank_branch[:100] if bank_branch else None
 
@@ -2877,6 +2953,21 @@ def employees():
     departments_data = [{"id": d.id, "name": d.name} for d in all_departments]
     all_shifts_raw   = Shift.query.filter_by(is_active=True).order_by(Shift.shift_type).all()
 
+    # ── Hitung rekening pending per karyawan (untuk badge di tabel) ──────────
+    # pending = is_verified=False AND deleted_at IS NULL
+    # (mencakup "belum", "perlu reverifikasi", dan "ditolak")
+    from sqlalchemy import and_
+    _pending_rows = (
+        db.session.query(BankAccount.user_id, func.count(BankAccount.id))
+        .filter(
+            BankAccount.deleted_at  == None,   # noqa: E711
+            BankAccount.is_verified == False,   # noqa: E712
+        )
+        .group_by(BankAccount.user_id)
+        .all()
+    )
+    pending_bank_by_user = {uid: cnt for uid, cnt in _pending_rows}
+
     # shifts_flat: deduplicated per shift_type untuk auto-select by dept
     _SS_ORDER = ["management","shift_1","shift_2","shift_3","shift_4","shift_5","shift_6"]
     _ss_map   = {}
@@ -2895,15 +2986,20 @@ def employees():
         for d in all_departments
     ]
 
+    # total pending untuk tab badge
+    pending_bank_total = sum(pending_bank_by_user.values())
+
     return render_template(
         "manager/employees.html",
-        users            = users,
-        all_offices      = all_offices,
-        all_departments  = all_departments,
-        departments_data = departments_data,
-        all_shifts       = all_shifts_raw,
-        shifts_flat      = shifts_flat,
-        search_q         = q,
+        users                = users,
+        all_offices          = all_offices,
+        all_departments      = all_departments,
+        departments_data     = departments_data,
+        all_shifts           = all_shifts_raw,
+        shifts_flat          = shifts_flat,
+        search_q             = q,
+        pending_bank_by_user = pending_bank_by_user,
+        pending_bank_total   = pending_bank_total,
     )
 
 
@@ -3102,23 +3198,33 @@ def employee_update(user_id):
                 _needs_update = (not _cur_shift or _cur_shift.shift_type != _new_type)
 
                 if _needs_update:
-                    _new_shift = Shift.query.filter_by(
-                        shift_type=_new_type, is_active=True
+                    _uo_for_shift = UserOffice.query.filter_by(
+                        user_id=user.id, is_primary=True
                     ).first()
+                    _office_id_for_shift = (
+                        (_uo_for_shift.office_id if _uo_for_shift else None)
+                        or (_active_ws.office_id if _active_ws else None)
+                    )
+                    # BUG-2 FIX: cari shift di office yang sama dulu, baru fallback global
+                    _new_shift = None
+                    if _office_id_for_shift:
+                        _new_shift = Shift.query.filter_by(
+                            office_id=_office_id_for_shift,
+                            shift_type=_new_type,
+                            is_active=True,
+                        ).first()
+                    if not _new_shift:
+                        # Fallback: shift dengan tipe yang sama di office manapun
+                        _new_shift = Shift.query.filter_by(
+                            shift_type=_new_type, is_active=True
+                        ).first()
                     if _new_shift:
                         if _active_ws:
                             _active_ws.effective_until = _today - timedelta(days=1)
-                        _uo = UserOffice.query.filter_by(
-                            user_id=user.id, is_primary=True
-                        ).first()
-                        _office_id = (
-                            (_uo.office_id if _uo else None)
-                            or (_active_ws.office_id if _active_ws else None)
-                        )
-                        if _office_id:
+                        if _office_id_for_shift:
                             db.session.add(WorkSchedule(
                                 user_id         = user.id,
-                                office_id       = _office_id,
+                                office_id       = _office_id_for_shift,
                                 shift_id        = _new_shift.id,
                                 work_days       = (
                                     _active_ws.work_days if _active_ws else [1,2,3,4,5]
@@ -3205,6 +3311,7 @@ def employee_reset_password(user_id):
 @manager_bp.route("/employees/<user_id>/detail")
 @login_required
 @role_required(ROLE_MANAGER)
+@_csrf_exempt
 def employee_detail(user_id):
     user = User.query.filter_by(id=user_id, deleted_at=None).first_or_404()
 
@@ -3235,6 +3342,7 @@ def employee_detail(user_id):
             "height_cm":     float(pa.height_cm)     if pa.height_cm     else None,
             "arm_length_cm": float(pa.arm_length_cm) if pa.arm_length_cm else None,
             "leg_length_cm": float(pa.leg_length_cm) if pa.leg_length_cm else None,
+            "notes":         pa.notes,
             "status":        pa.status,
             "status_label":  pa.status_label,
             "current_pico":  pa.current_pico.pico_number if pa.current_pico else None,
@@ -3242,15 +3350,17 @@ def employee_detail(user_id):
 
     bank_accounts = [
         {
-            "id":             ba.id,
-            "account_type":   ba.account_type,
-            "type_label":     ba.type_label,
-            "bank_name":      ba.bank_name,
-            "account_number": ba.account_number,
-            "account_name":   ba.account_name,
-            "is_primary":     ba.is_primary,
-            "is_verified":    ba.is_verified,
-            "masked_number":  ba.masked_number,
+            "id":                   ba.id,
+            "account_type":         ba.account_type,
+            "type_label":           ba.type_label,
+            "bank_name":            ba.bank_name,
+            "account_number":       ba.account_number,
+            "account_name":         ba.account_name,
+            "is_primary":           ba.is_primary,
+            "is_verified":          ba.is_verified,
+            "masked_number":        ba.masked_number,
+            "rejection_note":       ba.rejection_note,
+            "verification_status":  ba.verification_status,
         }
         for ba in user.bank_accounts.filter_by(deleted_at=None)
             .order_by(BankAccount.is_primary.desc(), BankAccount.created_at.asc())
@@ -6800,15 +6910,70 @@ def manager_bank_accounts():
     return render_template("manager/bank_accounts.html", accounts=accounts)
 
 
+@manager_bp.route("/bank-accounts/all-json")
+@login_required
+@role_required(ROLE_MANAGER)
+@_csrf_exempt
+def manager_bank_accounts_json():
+    """
+    Endpoint JSON untuk halaman verifikasi rekening inline.
+    Mengembalikan SEMUA rekening karyawan dengan nomor rekening PENUH (tidak di-mask).
+    Diurutkan: pending/reverify pertama, lalu rejected, lalu verified.
+    """
+    accounts = (
+        BankAccount.query
+        .filter_by(deleted_at=None)
+        .join(BankAccount.user)
+        .filter(User.deleted_at.is_(None), User.role == ROLE_EMPLOYEE)
+        .order_by(BankAccount.is_verified.asc(), BankAccount.created_at.desc())
+        .all()
+    )
+    result = []
+    for ba in accounts:
+        user = ba.user
+        result.append({
+            "id":                  ba.id,
+            "user_id":             ba.user_id,
+            "full_name":           user.full_name if user else "—",
+            "department":          user.department if user else "—",
+            "account_type":        ba.account_type,
+            "type_label":          ba.type_label,
+            "bank_name":           ba.bank_name,
+            "account_number":      ba.account_number,   # FULL NUMBER — untuk verifikasi manual
+            "account_name":        ba.account_name,
+            "is_primary":          ba.is_primary,
+            "is_verified":         ba.is_verified,
+            "rejection_note":      ba.rejection_note,
+            "verification_status": ba.verification_status,
+        })
+    return jsonify({"accounts": result})
+
+
 @manager_bp.route("/bank-accounts/<account_id>/verify", methods=["POST"])
 @login_required
 @role_required(ROLE_MANAGER)
 def bank_account_verify(account_id):
     account = BankAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
-    account.is_verified = True
-    account.verified_by = current_user.id
-    account.verified_at = now_wib()
+    account.is_verified    = True
+    account.verified_by    = current_user.id
+    account.verified_at    = now_wib()
+    account.rejection_note = None   # hapus catatan penolakan sebelumnya
     write_audit("bank_account.verify", table="bank_accounts", record_id=account.id)
+    # Notifikasi ke karyawan
+    db.session.add(Notification(
+        id       = str(__import__("uuid").uuid4()),
+        user_id  = account.user_id,
+        type     = "bank_account_verified",
+        title    = "Rekening Diverifikasi ✓",
+        body     = (
+            f"Rekening {account.type_label}"
+            + (f" ({account.bank_name})" if account.bank_name else "")
+            + f" •••{account.account_number[-4:]} telah diverifikasi oleh manajer."
+        ),
+        channel  = "in_app",
+        ref_type = "bank_account",
+        ref_id   = account.id,
+    ))
     db.session.commit()
     return jsonify({"status": "ok", "message": "Rekening berhasil diverifikasi."})
 
@@ -6818,12 +6983,53 @@ def bank_account_verify(account_id):
 @role_required(ROLE_MANAGER)
 def bank_account_unverify(account_id):
     account = BankAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    # Sesuai state machine: set is_verified=False saja, JANGAN hapus verified_at
+    # (agar sistem tahu ini "perlu reverifikasi", bukan "baru/belum pernah diverif")
     account.is_verified = False
     account.verified_by = None
-    account.verified_at = None
+    # verified_at SENGAJA TIDAK dihapus — ini membedakan "perlu reverifikasi" vs "belum"
     write_audit("bank_account.unverify", table="bank_accounts", record_id=account.id)
     db.session.commit()
     return jsonify({"status": "ok", "message": "Verifikasi rekening dibatalkan."})
+
+
+@manager_bp.route("/bank-accounts/<account_id>/reject", methods=["POST"])
+@login_required
+@role_required(ROLE_MANAGER)
+def bank_account_reject(account_id):
+    """
+    Tolak rekening karyawan disertai catatan alasan.
+    State: is_verified=False, rejection_note=<note> (verified_at tidak diubah).
+    Notifikasi otomatis dikirim ke karyawan beserta alasan penolakan.
+    """
+    account = BankAccount.query.filter_by(id=account_id, deleted_at=None).first_or_404()
+    data    = request.get_json(silent=True) or {}
+    note    = (data.get("note") or "").strip()
+    if not note:
+        return jsonify({"message": "Catatan penolakan wajib diisi."}), 400
+
+    account.is_verified    = False
+    account.rejection_note = note
+    # verified_at tidak diubah — histori tetap tersimpan
+    write_audit("bank_account.reject", table="bank_accounts", record_id=account.id,
+                new_data={"note": note})
+    # Notifikasi ke karyawan beserta alasan
+    db.session.add(Notification(
+        id       = str(__import__("uuid").uuid4()),
+        user_id  = account.user_id,
+        type     = "bank_account_rejected",
+        title    = "Rekening Ditolak",
+        body     = (
+            f"Rekening {account.type_label}"
+            + (f" ({account.bank_name})" if account.bank_name else "")
+            + f" •••{account.account_number[-4:]} ditolak. Alasan: {note}"
+        ),
+        channel  = "in_app",
+        ref_type = "bank_account",
+        ref_id   = account.id,
+    ))
+    db.session.commit()
+    return jsonify({"status": "ok", "message": "Rekening berhasil ditolak."})
 
 
 # =============================================================================

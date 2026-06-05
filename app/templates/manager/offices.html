@@ -12,19 +12,11 @@
       <p class="ofc-page-subtitle">{{ _('Manajemen') }}</p>
       <h1 class="ofc-page-title">{{ _('Kantor') }}</h1>
     </div>
-    <div style="text-align: right; flex-shrink: 0">
+    <div style="flex-shrink: 0">
       <p class="ofc-page-subtitle">{{ _('Terdaftar') }}</p>
-      <p
-        style="
-          font-size: 0.92rem;
-          font-weight: 600;
-          color: var(--text-secondary);
-        "
-      >
+      <p class="ofc-stat-count">
         {{ offices|selectattr('is_active')|list|length }}
-        <span style="color: var(--text-faint); font-weight: 400"
-          >/ {{ offices|length }} {{ _('aktif') }}</span
-        >
+        <span>/ {{ offices|length }} {{ _('aktif') }}</span>
       </p>
     </div>
   </div>
