@@ -615,6 +615,8 @@
           isWk = dow >= 5;
         var tdCell = el("td", {
           className: "dt-td-emp" + (isWk ? " dt-td-weekend" : ""),
+          "data-emp-id": emp.id,
+          "data-date": ds3,
         });
         var lg = logIdx[emp.id + "|" + ds3] || null;
         if (lg) {
@@ -642,15 +644,11 @@
       btnTime.setAttribute("aria-pressed", toTime ? "true" : "false");
       btnSt.setAttribute("aria-pressed", toTime ? "false" : "true");
       var cells = table.querySelectorAll("td.dt-td-emp");
-      var empIdx = 0,
-        dateIdx = 0;
       cells.forEach(function (tc) {
+        var empId = tc.dataset.empId;
+        var ds4 = tc.dataset.date;
+        var lg2 = empId && ds4 ? logIdx[empId + "|" + ds4] || null : null;
         tc.innerHTML = "";
-        var emp2 = filtered[empIdx],
-          ds4 = allDates[dateIdx];
-        var lg2 = emp2 && ds4 ? logIdx[emp2.id + "|" + ds4] || null : null;
-        var d2 = ds4 ? new Date(ds4 + "T00:00:00") : null;
-        var dow2 = d2 ? (d2.getDay() + 6) % 7 : 0;
         if (lg2) {
           if (toTime) renderDailyCellTime(tc, lg2);
           else renderDailyCellStatus(tc, lg2);
@@ -658,11 +656,6 @@
           var dot2 = el("span", { className: "dt-cell-wkend" });
           dot2.textContent = "·";
           tc.appendChild(dot2);
-        }
-        dateIdx++;
-        if (dateIdx >= allDates.length) {
-          dateIdx = 0;
-          empIdx++;
         }
       });
     }
@@ -889,10 +882,17 @@
       "Nama",
       "Departemen",
       "Hadir",
-      "Terlambat",
+      "TL 1-10m",
+      "TL 11-20m",
+      "TL 21-30m",
+      "TL >30m",
+      "Terlambat Total",
       "Sakit",
       "Izin",
       "Alpha",
+      "Libur Nasional",
+      "Libur Bersama",
+      "Libur Perusahaan",
       "%",
       "Bank",
       "No. Rekening",
@@ -903,18 +903,34 @@
     rekapRows.forEach(function (tr) {
       if (tr.style.display === "none") return;
       var cells = tr.querySelectorAll("td");
-      if (cells.length < 7) return;
+      if (cells.length < 12) return;
       var name = tr.dataset.rekapName || "";
       var dept = tr.dataset.rekapDept || "";
-      var hadir = cells[1] ? cells[1].textContent.trim() : "";
-      var terlambat = cells[2] ? cells[2].textContent.trim() : "";
-      var sakit = cells[3] ? cells[3].textContent.trim() : "";
-      var izin = cells[4] ? cells[4].textContent.trim() : "";
-      var alpha = cells[5] ? cells[5].textContent.trim() : "";
-      var pctEl = cells[6] ? cells[6].querySelector(".rekap-pct-val") : null;
-      var pct = pctEl ? pctEl.textContent.trim() : "";
+      /* Column indices in new table:
+         0=name, 1=hadir, 2=t1, 3=t2, 4=t3, 5=t4, 6=total_late,
+         7=sakit, 8=izin, 9=alpha, 10=lib_nas, 11=lib_bers, 12=lib_perush,
+         13=pct, 14=bank */
+      function cellText(idx) {
+        return cells[idx]
+          ? cells[idx].textContent.trim().replace("–", "0")
+          : "0";
+      }
+      var hadir = cellText(1);
+      var tl1 = cellText(2);
+      var tl2 = cellText(3);
+      var tl3 = cellText(4);
+      var tl4 = cellText(5);
+      var tltot = cellText(6);
+      var sakit = cellText(7);
+      var izin = cellText(8);
+      var alpha = cellText(9);
+      var libN = cellText(10);
+      var libB = cellText(11);
+      var libP = cellText(12);
+      var pctEl = cells[13] ? cells[13].querySelector(".rekap-pct-val") : null;
+      var pct = pctEl ? pctEl.textContent.trim() : cellText(13);
       /* Bank info */
-      var bankCell = cells[7] || null;
+      var bankCell = cells[14] || null;
       var bankEntries = bankCell
         ? bankCell.querySelectorAll(".bank-entry")
         : [];
@@ -931,10 +947,17 @@
               name,
               dept,
               hadir,
-              terlambat,
+              tl1,
+              tl2,
+              tl3,
+              tl4,
+              tltot,
               sakit,
               izin,
               alpha,
+              libN,
+              libB,
+              libP,
               pct,
               bankName,
               bankNum,
@@ -944,6 +967,13 @@
             csvRows.push([
               name,
               dept,
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
               "",
               "",
               "",
@@ -961,10 +991,17 @@
           name,
           dept,
           hadir,
-          terlambat,
+          tl1,
+          tl2,
+          tl3,
+          tl4,
+          tltot,
           sakit,
           izin,
           alpha,
+          libN,
+          libB,
+          libP,
           pct,
           "",
           "",

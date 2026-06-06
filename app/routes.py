@@ -437,20 +437,62 @@ def _dedup_logs_by_date(logs: list) -> list:
     return result
 
 
-def _summarize_logs(logs: list) -> dict:
+def _late_tier(minutes: int) -> str:
+    """Klasifikasi tier keterlambatan untuk payroll."""
+    if minutes <= 0:
+        return None
+    if minutes <= 10:
+        return "tier1"   # 1–10 menit
+    if minutes <= 20:
+        return "tier2"   # 11–20 menit
+    if minutes <= 30:
+        return "tier3"   # 21–30 menit
+    return "tier4"       # >30 menit
+
+
+def _summarize_logs(logs: list, dayoffs_by_date: dict = None) -> dict:
     """
     [BUG-8 FIX] Exclude log dengan source='deleted' dari summary.
-    Log deleted = soft-deleted, tidak boleh dihitung sebagai hadir/absent.
- 
-    Ganti _summarize_logs() di routes.py dengan fungsi ini.
+    Extended: tracking late_tier1/2/3/4, total_late_min, dan libur breakdown.
     """
-    result = {"present": 0, "late": 0, "absent": 0,
-              "sick": 0, "day_off": 0, "extra_off": 0, "remote": 0}
+    result = {
+        "present": 0, "late": 0, "absent": 0,
+        "sick": 0, "day_off": 0, "extra_off": 0, "remote": 0,
+        # Late tier breakdown (isi dari status=late)
+        "late_tier1": 0, "late_tier2": 0, "late_tier3": 0, "late_tier4": 0,
+        "total_late_min": 0,
+        # Libur breakdown (isi dari status=day_off)
+        "libur_nasional": 0, "libur_bersama": 0, "libur_perusahaan": 0,
+    }
     for log in logs:
         if (log.source or "") == "deleted":
-            continue  # [BUG-8 FIX] Skip log yang sudah dihapus
-        key = log.status if log.status in result else "absent"
+            continue
+        key = log.status if log.status in ("present","late","absent","sick","day_off","extra_off","remote") else "absent"
         result[key] += 1
+
+        # Late tier tracking
+        if log.status in ("late",) and (log.late_minutes or 0) > 0:
+            tier = _late_tier(log.late_minutes)
+            if tier:
+                result["late_" + tier] += 1
+            result["total_late_min"] += (log.late_minutes or 0)
+
+        # Libur breakdown — dari company_day_off.dayoff_type
+        # Fallback ke dayoffs_by_date jika FK company_day_off_id tidak ter-set
+        if log.status == "day_off":
+            cdo = log.company_day_off
+            if cdo is None and dayoffs_by_date:
+                log_date = getattr(log, "shift_date", None) or getattr(log, "work_date", None)
+                cdo = dayoffs_by_date.get(log_date)
+            if cdo:
+                dtype = getattr(cdo, "dayoff_type", "perusahaan") or "perusahaan"
+                if dtype == "nasional":
+                    result["libur_nasional"] += 1
+                elif dtype == "bersama":
+                    result["libur_bersama"] += 1
+                elif dtype == "perusahaan":
+                    result["libur_perusahaan"] += 1
+                # "mingguan" tidak dimasukkan karena tidak digaji
     return result
 
 
@@ -6375,7 +6417,11 @@ def reports():
                 ),
             ),
         )
-        .options(joinedload(AttendanceLog.user))
+        .options(
+            joinedload(AttendanceLog.user),
+            joinedload(AttendanceLog.shift),
+            joinedload(AttendanceLog.company_day_off),
+        )
         .order_by(
             User.full_name,
             db.func.coalesce(AttendanceLog.shift_date, AttendanceLog.work_date),
@@ -6455,6 +6501,30 @@ def reports():
         CompanyDayOff.date <= range_end,
     ).all()
  
+    # Build date → CompanyDayOff map for fallback libur classification
+    # (covers cases where AttendanceLog.company_day_off_id is NULL)
+    _dayoffs_by_date: dict = {}
+    for _cdo in all_company_dayoffs:
+        if _cdo.dayoff_type in ("nasional", "bersama", "perusahaan"):
+            _dayoffs_by_date.setdefault(_cdo.date, _cdo)
+ 
+    # Re-patch libur stats using fallback map
+    for row in report_rows:
+        s = row["stats"]
+        if s["libur_nasional"] == 0 and s["libur_bersama"] == 0 and s["libur_perusahaan"] == 0:
+            for lg in row["logs"]:
+                if lg.status == "day_off" and not lg.company_day_off:
+                    lg_date = getattr(lg, "shift_date", None) or getattr(lg, "work_date", None)
+                    cdo = _dayoffs_by_date.get(lg_date)
+                    if cdo:
+                        dtype = getattr(cdo, "dayoff_type", "perusahaan") or "perusahaan"
+                        if dtype == "nasional":
+                            s["libur_nasional"] += 1
+                        elif dtype == "bersama":
+                            s["libur_bersama"] += 1
+                        elif dtype == "perusahaan":
+                            s["libur_perusahaan"] += 1
+ 
     all_user_ids   = [row["user"].id for row in report_rows]
     user_office_map: dict = {}
     for uo in UserOffice.query.filter(UserOffice.user_id.in_(all_user_ids)).all():
@@ -6478,23 +6548,24 @@ def reports():
  
     return render_template(
         "manager/reports.html",
-        report_rows      = report_rows,
-        range_start      = range_start,
-        range_end        = range_end,
-        period_label     = period_label,
+        report_rows         = report_rows,
+        range_start         = range_start,
+        range_end           = range_end,
+        period_label        = period_label,
         # [BUG-8 FIX] alias yang dipakai template
-        month_label      = period_label,
-        selected_year    = year,
-        selected_month   = month,
-        date_from_str    = range_start.isoformat(),
-        date_to_str      = range_end.isoformat(),
-        year             = year,
-        month            = month,
-        all_offices      = all_offices,
-        all_departments  = all_departments,
-        available_months = available_months,
-        filter_office_id = filter_office_id,
-        filter_dept_id   = filter_dept_id,
+        month_label         = period_label,
+        selected_year       = year,
+        selected_month      = month,
+        date_from_str       = range_start.isoformat(),
+        date_to_str         = range_end.isoformat(),
+        year                = year,
+        month               = month,
+        all_offices         = all_offices,
+        all_departments     = all_departments,
+        available_months    = available_months,
+        filter_office_id    = filter_office_id,
+        filter_dept_id      = filter_dept_id,
+        all_company_dayoffs = all_company_dayoffs,
     )
 
 

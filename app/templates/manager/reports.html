@@ -40,7 +40,7 @@
 {% set tp = namespace(v=0) %}{% set tl = namespace(v=0) %}{% set ta = namespace(v=0) %}
 {% set td_v = namespace(v=0) %}{% set te = namespace(v=0) %}{% set ts = namespace(v=0) %}
 {% set tr_v = namespace(v=0) %}{% set twmin = namespace(v=0) %}{% set twdays = namespace(v=0) %}
-{% set total_wd = namespace(v=0) %}
+{% set total_wd = namespace(v=0) %}{% set tlibur_nas = namespace(v=0) %}{% set tlibur_bers = namespace(v=0) %}{% set tlibur_perush = namespace(v=0) %}
 {% for row in report_rows %}
   {% set s = row.stats %}
   {% set tp.v = tp.v + s.present %}{% set tl.v = tl.v + s.late %}
@@ -48,12 +48,52 @@
   {% set te.v = te.v + s.extra_off %}{% set ts.v = ts.v + s.sick %}
   {% set tr_v.v = tr_v.v + s.remote %}
   {% set total_wd.v = total_wd.v + (row.working_days if row.working_days else 0) %}
+  {% set tlibur_nas.v = tlibur_nas.v + (s.libur_nasional if s.libur_nasional else 0) %}
+  {% set tlibur_bers.v = tlibur_bers.v + (s.libur_bersama if s.libur_bersama else 0) %}
+  {% set tlibur_perush.v = tlibur_perush.v + (s.libur_perusahaan if s.libur_perusahaan else 0) %}
   {% for log in row.logs %}
     {% if log.working_minutes %}
       {% set twmin.v = twmin.v + log.working_minutes %}
       {% set twdays.v = twdays.v + 1 %}
     {% endif %}
   {% endfor %}
+{% endfor %}
+{# ── Libur berbayar: dari all_company_dayoffs (kalender) jika tersedia, else per-log stats ── #}
+{% set cal_nas = namespace(v=0) %}{% set cal_bers = namespace(v=0) %}{% set cal_perush = namespace(v=0) %}
+{% if all_company_dayoffs is defined %}
+  {% for do in all_company_dayoffs %}
+    {% set _dt = do.dayoff_type if do.dayoff_type else 'perusahaan' %}
+    {% if _dt == 'nasional' %}{% set cal_nas.v = cal_nas.v + 1 %}
+    {% elif _dt == 'bersama' %}{% set cal_bers.v = cal_bers.v + 1 %}
+    {% elif _dt == 'perusahaan' %}{% set cal_perush.v = cal_perush.v + 1 %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+{% set _cal_total = cal_nas.v + cal_bers.v + cal_perush.v %}
+{% set tlibur_nas_d = cal_nas.v if _cal_total > 0 else tlibur_nas.v %}
+{% set tlibur_bers_d = cal_bers.v if _cal_total > 0 else tlibur_bers.v %}
+{% set tlibur_perush_d = cal_perush.v if _cal_total > 0 else tlibur_perush.v %}
+{% set tlibur_berbayar = tlibur_nas_d + tlibur_bers_d + tlibur_perush_d %}
+{% set _libur_from_cal = _cal_total > 0 %}
+
+{# Dept breakdown — alpha, hadir, karyawan per dept #}
+{% set dept_alpha = namespace(name='—', count=0) %}
+{% set dept_map = {} %}
+{% set dept_emp_map = {} %}
+{% set dept_hadir_map = {} %}
+{% for row in report_rows %}
+  {% set dept_key = (row.user.department if row.user.department else row.user.role) or '—' %}
+  {% if dept_key not in dept_map %}
+    {% set _ = dept_map.update({dept_key: 0}) %}
+    {% set _ = dept_emp_map.update({dept_key: 0}) %}
+    {% set _ = dept_hadir_map.update({dept_key: 0}) %}
+  {% endif %}
+  {% set _ = dept_map.update({dept_key: dept_map[dept_key] + (row.stats.absent or 0)}) %}
+  {% set _ = dept_emp_map.update({dept_key: dept_emp_map[dept_key] + 1}) %}
+  {% set _ = dept_hadir_map.update({dept_key: dept_hadir_map[dept_key] + (row.stats.present or 0) + (row.stats.late or 0)}) %}
+{% endfor %}
+{% for k, v in dept_map.items() %}
+  {% if v > dept_alpha.count %}{% set dept_alpha.name = k %}{% set dept_alpha.count = v %}{% endif %}
 {% endfor %}
 {% set n_emp = report_rows | length %}
 {% set avg_h = (twmin.v / twdays.v / 60) | round(1) if twdays.v > 0 else 0 %}
@@ -351,7 +391,7 @@
 
   </div>{# /col-b #}
 
-  {# ── Column C: Day-of-Week Radar + Mini Metrics ── #}
+  {# ── Column C: Day-of-Week Radar + Libur Berbayar + Dept + Insight metrics ── #}
   <div class="rpab-col rpab-col--c">
 
     {# DOW Pattern Radar #}
@@ -365,61 +405,62 @@
       </div>
     </div>
 
-    {# Mini Insight Metrics #}
-    <div class="rpab-insights-stack">
-      <div class="rpab-insight-card" style="--rpai-col:#16a34a">
-        <span class="rpai-icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        </span>
-        <div>
-          <span class="rpai-val">{{ avg_h }}j</span>
-          <span class="rpai-lbl">Rata-rata Jam Kerja</span>
-        </div>
+    {# Libur Berbayar Panel #}
+    <div class="rpab-libur-panel">
+      <div class="rpab-libur-header">
+        <span class="rpab-panel-label">{{ _('Libur Berbayar') }}</span>
+        <span class="rpab-panel-sub">{{ _('Periode ini') }}</span>
       </div>
-      <div class="rpab-insight-card" style="--rpai-col:#0ea5e9">
-        <span class="rpai-icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        </span>
-        <div>
-          <span class="rpai-val">{{ tr_v.v }}</span>
-          <span class="rpai-lbl">Hari Remote</span>
+      <div class="rpab-libur-body">
+        <div class="rpab-libur-total">
+          <span class="rpab-libur-num">{{ tlibur_berbayar }}</span>
+          <span class="rpab-libur-unit">hari</span>
         </div>
+        <div class="rpab-libur-rows">
+          <div class="rpab-libur-row rpab-libur-row--nas">
+            <span class="rpab-libur-dot"></span>
+            <span class="rpab-libur-lbl">Libur Nasional</span>
+            <span class="rpab-libur-val">{{ tlibur_nas_d }}</span>
+          </div>
+          <div class="rpab-libur-row rpab-libur-row--bers">
+            <span class="rpab-libur-dot"></span>
+            <span class="rpab-libur-lbl">Cuti Bersama</span>
+            <span class="rpab-libur-val">{{ tlibur_bers_d }}</span>
+          </div>
+          <div class="rpab-libur-row rpab-libur-row--perush">
+            <span class="rpab-libur-dot"></span>
+            <span class="rpab-libur-lbl">Libur Perusahaan</span>
+            <span class="rpab-libur-val">{{ tlibur_perush_d }}</span>
+          </div>
+        </div>
+        <div class="rpab-libur-src">{{ 'dari kalender perusahaan' if _libur_from_cal else 'dari log (kalender belum terhubung)' }}</div>
       </div>
-      <div class="rpab-insight-card" style="--rpai-col:#d97706">
-        <span class="rpai-icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        </span>
-        <div>
-          <span class="rpai-val">{{ tl.v }}</span>
-          <span class="rpai-lbl">Total Terlambat</span>
-        </div>
+    </div>
+
+    {# Per-Dept breakdown #}
+    <div class="rpab-dept-panel">
+      <div class="rpab-dept-header">
+        <span class="rpab-panel-label">{{ _('Per Departemen') }}</span>
       </div>
-      <div class="rpab-insight-card" style="--rpai-col:#818cf8">
-        <span class="rpai-icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        </span>
-        <div>
-          <span class="rpai-val">{{ total_wd.v }}</span>
-          <span class="rpai-lbl">Total Hari Kerja</span>
+      <div class="rpab-dept-list">
+        {% for dept_key, dept_absent in dept_map.items() | sort(attribute=1, reverse=true) %}
+        {% set d_emp = dept_emp_map.get(dept_key, 0) %}
+        {% set d_hadir = dept_hadir_map.get(dept_key, 0) %}
+        {% set d_rate = ((d_hadir / (d_hadir + dept_absent)) * 100) | round | int if (d_hadir + dept_absent) > 0 else 100 %}
+        <div class="rpab-dept-row">
+          <div class="rpab-dept-badge rpab-dept-badge--{{ 'bad' if d_rate < 75 else ('warn' if d_rate < 90 else 'good') }}">{{ dept_key[:2].upper() }}</div>
+          <div class="rpab-dept-info">
+            <span class="rpab-dept-name">{{ dept_key | truncate(14, true, '…') }}</span>
+            <span class="rpab-dept-sub">{{ d_emp }} kary · {{ d_hadir }} H · {{ dept_absent }} α</span>
+            <div class="rpab-dept-bar">
+              <div class="rpab-dept-bar-fill rpab-dept-bar--{{ 'bad' if d_rate < 75 else ('warn' if d_rate < 90 else 'good') }}" style="width:{{ d_rate }}%"></div>
+            </div>
+          </div>
+          <div class="rpab-dept-pct rpab-dept-pct--{{ 'bad' if d_rate < 75 else ('warn' if d_rate < 90 else 'good') }}">{{ d_rate }}%</div>
         </div>
-      </div>
-      <div class="rpab-insight-card" style="--rpai-col:#f59e0b">
-        <span class="rpai-icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        </span>
-        <div>
-          <span class="rpai-val">{{ ts.v }}</span>
-          <span class="rpai-lbl">Hari Sakit</span>
-        </div>
-      </div>
-      <div class="rpab-insight-card" style="--rpai-col:#1b4f72">
-        <span class="rpai-icon">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        </span>
-        <div>
-          <span class="rpai-val">{{ n_emp }}</span>
-          <span class="rpai-lbl">Total Karyawan</span>
-        </div>
+        {% else %}
+        <div class="rpab-dept-empty">Tidak ada data</div>
+        {% endfor %}
       </div>
     </div>
 
@@ -479,7 +520,7 @@
    DATA JSON (untuk JS)
 ════════════════════════════════════════════════════════════════ #}
 <script id="rpt-log-data" type="application/json">
-  [{% for row in report_rows %}{% set _ba_list = row.user.bank_accounts | list %}{% set _ba0 = _ba_list[0] if _ba_list else none %}{"id":{{ loop.index }},"name":{{ row.user.full_name | tojson }},"dept":{{ (row.user.department or row.user.role) | tojson }},"initials":{{ row.user.full_name[:2].upper() | tojson }},"bank":{{ (_ba0.bank_name ~ ' · ' ~ _ba0.account_number ~ ' a/n ' ~ _ba0.account_name if _ba0 else '') | tojson }},"stats":{"present":{{ row.stats.present }},"late":{{ row.stats.late }},"absent":{{ row.stats.absent }},"day_off":{{ row.stats.day_off }},"extra_off":{{ row.stats.extra_off }},"sick":{{ row.stats.sick }},"remote":{{ row.stats.remote }}},"working_days":{{ row.working_days or 0 }},"logs":[{% for lg in row.logs %}{"date":{{ ((lg.shift_date if lg.shift_date else lg.work_date).isoformat()) | tojson }},"dow":{{ (lg.shift_date if lg.shift_date else lg.work_date).weekday() }},"status":{{ lg.status | tojson }},"check_in":{{ (lg.check_in_str if lg.check_in_at else "") | tojson }},"check_out":{{ (lg.check_out_at.strftime("%H:%M") if lg.check_out_at else "") | tojson }},"duration":{{ lg.working_minutes or 0 }},"late_min":{{ lg.late_minutes or 0 }},"source":{{ (lg.source or "gps") | tojson }},"corrector":{{ (lg.corrector_name or "") | tojson }},"shift_type":{{ (lg.shift.shift_type if lg.shift else "") | tojson }},"shift_label":{{ (lg.shift.name if lg.shift else "") | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]
+  [{% for row in report_rows %}{% set _ba_list = row.user.bank_accounts | list %}{% set _ba0 = _ba_list[0] if _ba_list else none %}{"id":{{ loop.index }},"name":{{ row.user.full_name | tojson }},"dept":{{ (row.user.department or row.user.role) | tojson }},"initials":{{ row.user.full_name[:2].upper() | tojson }},"bank":{{ (_ba0.bank_name ~ ' · ' ~ _ba0.account_number ~ ' a/n ' ~ _ba0.account_name if _ba0 else '') | tojson }},"stats":{"present":{{ row.stats.present }},"late":{{ row.stats.late }},"absent":{{ row.stats.absent }},"day_off":{{ row.stats.day_off }},"extra_off":{{ row.stats.extra_off }},"sick":{{ row.stats.sick }},"remote":{{ row.stats.remote }},"late_tier1":{{ row.stats.late_tier1 }},"late_tier2":{{ row.stats.late_tier2 }},"late_tier3":{{ row.stats.late_tier3 }},"late_tier4":{{ row.stats.late_tier4 }},"total_late_min":{{ row.stats.total_late_min }},"libur_nasional":{{ row.stats.libur_nasional }},"libur_bersama":{{ row.stats.libur_bersama }},"libur_perusahaan":{{ row.stats.libur_perusahaan }}},"working_days":{{ row.working_days or 0 }},"logs":[{% for lg in row.logs %}{"date":{{ ((lg.shift_date if lg.shift_date else lg.work_date).isoformat()) | tojson }},"dow":{{ (lg.shift_date if lg.shift_date else lg.work_date).weekday() }},"status":{{ lg.status | tojson }},"check_in":{{ (lg.check_in_str if lg.check_in_at else "") | tojson }},"check_out":{{ (lg.check_out_at.strftime("%H:%M") if lg.check_out_at else "") | tojson }},"duration":{{ lg.working_minutes or 0 }},"late_min":{{ lg.late_minutes or 0 }},"source":{{ (lg.source or "gps") | tojson }},"corrector":{{ (lg.corrector_name or "") | tojson }},"shift_type":{{ (lg.shift.shift_type if lg.shift else "") | tojson }},"shift_label":{{ (lg.shift.name if lg.shift else "") | tojson }},"shift_start":{{ (lg.shift.work_start.strftime("%H:%M") if lg.shift and lg.shift.work_start else "") | tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]
 </script>
 
 
@@ -709,14 +750,25 @@
       <table class="rekap-table">
         <thead>
           <tr>
-            <th class="rekap-th-name">{{ _('Nama') }}</th>
-            <th class="rekap-th-num" title="{{ _('Hadir Tepat Waktu') }}">{{ _('Hadir') }}</th>
-            <th class="rekap-th-num" title="{{ _('Terlambat') }}">{{ _('Terlambat') }}</th>
-            <th class="rekap-th-num" title="{{ _('Sakit') }}">{{ _('Sakit') }}</th>
-            <th class="rekap-th-num" title="{{ _('Izin') }}">{{ _('Izin') }}</th>
-            <th class="rekap-th-num" title="{{ _('Tidak Hadir / Alpha') }}">{{ _('Alpha') }}</th>
-            <th class="rekap-th-pct">%</th>
-            <th class="rekap-th-bank">{{ _('Rekening Bank') }}</th>
+            <th class="rekap-th-name" rowspan="2">{{ _('Nama') }}</th>
+            <th class="rekap-th-num rekap-present" rowspan="2" title="{{ _('Hadir Tepat Waktu') }}">{{ _('Hadir') }}</th>
+            <th class="rekap-th-colgroup rekap-colgroup--late" colspan="5">{{ _('Terlambat') }}</th>
+            <th class="rekap-th-num rekap-sick" rowspan="2" title="{{ _('Sakit') }}">{{ _('Sakit') }}</th>
+            <th class="rekap-th-num rekap-extoff" rowspan="2" title="{{ _('Izin') }}">{{ _('Izin') }}</th>
+            <th class="rekap-th-num rekap-absent" rowspan="2" title="{{ _('Tidak Hadir / Alpha') }}">{{ _('Alpha') }}</th>
+            <th class="rekap-th-colgroup rekap-colgroup--libur" colspan="3">{{ _('Libur Berbayar') }}</th>
+            <th class="rekap-th-pct" rowspan="2">%</th>
+            <th class="rekap-th-bank" rowspan="2">{{ _('Rekening Bank') }}</th>
+          </tr>
+          <tr>
+            <th class="rekap-th-num rekap-late rekap-th-tier" title="1–10 menit">1–10m</th>
+            <th class="rekap-th-num rekap-late rekap-th-tier" title="11–20 menit">11–20m</th>
+            <th class="rekap-th-num rekap-late rekap-th-tier" title="21–30 menit">21–30m</th>
+            <th class="rekap-th-num rekap-late rekap-th-tier" title=">30 menit">&gt;30m</th>
+            <th class="rekap-th-num rekap-late rekap-th-tier-total" title="{{ _('Total hari terlambat') }}">{{ _('Total') }}</th>
+            <th class="rekap-th-num rekap-libur rekap-th-tier" title="{{ _('Libur Nasional') }}">{{ _('Nas.') }}</th>
+            <th class="rekap-th-num rekap-libur rekap-th-tier" title="{{ _('Cuti Bersama') }}">{{ _('Bersm.') }}</th>
+            <th class="rekap-th-num rekap-libur rekap-th-tier" title="{{ _('Libur Perusahaan') }}">{{ _('Perush.') }}</th>
           </tr>
         </thead>
         <tbody id="rekap-tbody">
@@ -736,11 +788,20 @@
               <div class="rekap-emp-name">{{ emp.full_name }}</div>
               <div class="rekap-emp-dept">{{ emp.department if emp.department else emp.role }}</div>
             </td>
-            <td class="rekap-td-num rekap-present">{{ s.present }}</td>
-            <td class="rekap-td-num rekap-late">{{ s.late }}</td>
-            <td class="rekap-td-num rekap-sick">{{ s.sick }}</td>
-            <td class="rekap-td-num rekap-extoff">{{ s.extra_off }}</td>
-            <td class="rekap-td-num rekap-absent">{{ s.absent }}</td>
+            <td class="rekap-td-num rekap-present rekap-num--strong">{{ s.present }}</td>
+            {# Late tier columns #}
+            <td class="rekap-td-num rekap-late rekap-td-tier{% if s.late_tier1 > 0 %} rekap-num--nonzero{% endif %}">{{ s.late_tier1 if s.late_tier1 > 0 else '–' }}</td>
+            <td class="rekap-td-num rekap-late rekap-td-tier{% if s.late_tier2 > 0 %} rekap-num--nonzero{% endif %}">{{ s.late_tier2 if s.late_tier2 > 0 else '–' }}</td>
+            <td class="rekap-td-num rekap-late rekap-td-tier{% if s.late_tier3 > 0 %} rekap-num--nonzero{% endif %}">{{ s.late_tier3 if s.late_tier3 > 0 else '–' }}</td>
+            <td class="rekap-td-num rekap-late rekap-td-tier{% if s.late_tier4 > 0 %} rekap-num--nonzero rekap-num--warn{% endif %}">{{ s.late_tier4 if s.late_tier4 > 0 else '–' }}</td>
+            <td class="rekap-td-num rekap-late rekap-td-tier-total">{{ s.late }}</td>
+            <td class="rekap-td-num rekap-sick rekap-num--strong">{{ s.sick }}</td>
+            <td class="rekap-td-num rekap-extoff rekap-num--strong">{{ s.extra_off }}</td>
+            <td class="rekap-td-num rekap-absent rekap-num--strong{% if s.absent > 0 %} rekap-num--alert{% endif %}">{{ s.absent }}</td>
+            {# Libur berbayar columns #}
+            <td class="rekap-td-num rekap-libur{% if s.libur_nasional > 0 %} rekap-num--nonzero{% endif %}">{{ s.libur_nasional if s.libur_nasional > 0 else '–' }}</td>
+            <td class="rekap-td-num rekap-libur{% if s.libur_bersama > 0 %} rekap-num--nonzero{% endif %}">{{ s.libur_bersama if s.libur_bersama > 0 else '–' }}</td>
+            <td class="rekap-td-num rekap-libur{% if s.libur_perusahaan > 0 %} rekap-num--nonzero{% endif %}">{{ s.libur_perusahaan if s.libur_perusahaan > 0 else '–' }}</td>
             <td class="rekap-td-pct">
               <div class="rekap-pct-val" style="color:{{ r_clr }}">{{ r_rate }}%</div>
               <div class="rekap-bar">
@@ -765,13 +826,30 @@
           {% endfor %}
         </tbody>
         <tfoot>
+          {% set tlt1 = namespace(v=0) %}{% set tlt2 = namespace(v=0) %}
+          {% set tlt3 = namespace(v=0) %}{% set tlt4 = namespace(v=0) %}
+          {% set tln = namespace(v=0) %}{% set tlb = namespace(v=0) %}{% set tlp = namespace(v=0) %}
+          {% for row in report_rows %}
+            {% set s = row.stats %}
+            {% set tlt1.v = tlt1.v + s.late_tier1 %}{% set tlt2.v = tlt2.v + s.late_tier2 %}
+            {% set tlt3.v = tlt3.v + s.late_tier3 %}{% set tlt4.v = tlt4.v + s.late_tier4 %}
+            {% set tln.v = tln.v + s.libur_nasional %}{% set tlb.v = tlb.v + s.libur_bersama %}
+            {% set tlp.v = tlp.v + s.libur_perusahaan %}
+          {% endfor %}
           <tr class="rekap-tr-total">
             <td class="rekap-td-name"><strong>{{ _('Total') }}</strong></td>
             <td class="rekap-td-num rekap-present"><strong>{{ tp.v }}</strong></td>
-            <td class="rekap-td-num rekap-late"><strong>{{ tl.v }}</strong></td>
+            <td class="rekap-td-num rekap-late rekap-td-tier"><strong>{{ tlt1.v }}</strong></td>
+            <td class="rekap-td-num rekap-late rekap-td-tier"><strong>{{ tlt2.v }}</strong></td>
+            <td class="rekap-td-num rekap-late rekap-td-tier"><strong>{{ tlt3.v }}</strong></td>
+            <td class="rekap-td-num rekap-late rekap-td-tier"><strong>{{ tlt4.v }}</strong></td>
+            <td class="rekap-td-num rekap-late rekap-td-tier-total"><strong>{{ tl.v }}</strong></td>
             <td class="rekap-td-num rekap-sick"><strong>{{ ts.v }}</strong></td>
             <td class="rekap-td-num rekap-extoff"><strong>{{ te.v }}</strong></td>
             <td class="rekap-td-num rekap-absent"><strong>{{ ta.v }}</strong></td>
+            <td class="rekap-td-num rekap-libur"><strong>{{ tln.v }}</strong></td>
+            <td class="rekap-td-num rekap-libur"><strong>{{ tlb.v }}</strong></td>
+            <td class="rekap-td-num rekap-libur"><strong>{{ tlp.v }}</strong></td>
             <td class="rekap-td-pct">
               <strong style="color:{{ '#1a5c35' if att_rate >= 90 else ('#8c5e00' if att_rate >= 75 else '#8c2e22') }}">{{ att_rate }}%</strong>
             </td>
@@ -779,6 +857,15 @@
           </tr>
         </tfoot>
       </table>
+      <div class="rekap-tier-legend">
+        <span class="rekap-tier-legend-title">Keterangan Tier Terlambat (Finance):</span>
+        <span class="rekap-tier-item"><span class="rekap-tier-dot rekap-tier-dot--1"></span>1–10 menit</span>
+        <span class="rekap-tier-item"><span class="rekap-tier-dot rekap-tier-dot--2"></span>11–20 menit</span>
+        <span class="rekap-tier-item"><span class="rekap-tier-dot rekap-tier-dot--3"></span>21–30 menit</span>
+        <span class="rekap-tier-item"><span class="rekap-tier-dot rekap-tier-dot--4"></span>&gt;30 menit</span>
+        <span class="rekap-tier-sep">·</span>
+        <span class="rekap-tier-item rekap-tier-item--libur">Libur Berbayar: Nasional / Cuti Bersama / Perusahaan (mingguan tidak dihitung)</span>
+      </div>
     </div>
   </div>
 
@@ -1037,25 +1124,125 @@ document.addEventListener('DOMContentLoaded', function() {
         ['#ef4444','#f59e0b','#0ea5e9','#818cf8'], 'donut-absence-legend');
     }
 
-    /* ══ ARRIVAL TIME DISTRIBUTION ══
-       Bucket check-in times from present+late logs into 30-min intervals.
-       Color narrative: early=navy→green, on-time=green, late=amber→red
+    /* ══ ARRIVAL TIME DISTRIBUTION — Shift-Aware ══
+       Grouped by shift type. Each shift has its own time buckets relative to work_start.
+       Toggle buttons let manager switch between shifts.
     ══════════════════════════════════════════════════════════════════ */
     (function() {
-      var bucketLabels = ['<07:00','07:00–07:30','07:30–08:00','08:00–08:30','08:30–09:00','09:00–09:30','09:30–10:00','>10:00'];
-      var counts = [0,0,0,0,0,0,0,0];
-      /* Itten split-complementary applied to time axis: early=cool-teal, 
-         ideal=green, late=warm-amber-red */
-      var arrColors = [
-        '#1b4f72',  /* <07:00  — deep navy: before-dawn proactive */
-        '#2874a6',  /* 07:00–  — mid blue */
-        '#0f8c7e',  /* 07:30–  — teal: early on-time */
-        '#16a34a',  /* 08:00–  — green: ideal band */
-        '#65a30d',  /* 08:30–  — yellow-green */
-        '#d97706',  /* 09:00–  — amber: late signal */
-        '#dc2626',  /* 09:30–  — red: significantly late */
-        '#991b1b',  /* >10:00  — deep red: very late */
-      ];
+      /* Shift definitions: type → { label, color, buckets: [{label,from,to}] }
+         buckets are in minutes from midnight. "to" is exclusive upper bound.
+         Last bucket uses Infinity for ">" label. */
+      var SHIFT_DEFS = {
+        'management': {
+          label: 'Kantor (08:30)',
+          color: '#2563eb',
+          buckets: [
+            { label: '<08:00', from: 0,   to: 480  },
+            { label: '08:00–08:15', from: 480, to: 495  },
+            { label: '08:15–08:30', from: 495, to: 510  },
+            { label: '08:30–08:45', from: 510, to: 525  },
+            { label: '08:45–09:00', from: 525, to: 540  },
+            { label: '09:00–09:30', from: 540, to: 570  },
+            { label: '>09:30',      from: 570, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#16a34a','#65a30d','#d97706','#dc2626','#991b1b'],
+        },
+        'shift_1': {
+          label: 'Produksi 1 (07:00)',
+          color: '#16a34a',
+          buckets: [
+            { label: '<06:30', from: 0,   to: 390  },
+            { label: '06:30–06:45', from: 390, to: 405  },
+            { label: '06:45–07:00', from: 405, to: 420  },
+            { label: '07:00–07:15', from: 420, to: 435  },
+            { label: '07:15–07:30', from: 435, to: 450  },
+            { label: '07:30–08:00', from: 450, to: 480  },
+            { label: '>08:00',      from: 480, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#16a34a','#65a30d','#d97706','#dc2626','#991b1b'],
+        },
+        'shift_2': {
+          label: 'Produksi 2 (16:00)',
+          color: '#9333ea',
+          buckets: [
+            { label: '<15:30', from: 0,   to: 930  },
+            { label: '15:30–15:45', from: 930, to: 945  },
+            { label: '15:45–16:00', from: 945, to: 960  },
+            { label: '16:00–16:15', from: 960, to: 975  },
+            { label: '16:15–16:30', from: 975, to: 990  },
+            { label: '16:30–17:00', from: 990, to: 1020 },
+            { label: '>17:00',      from: 1020, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#7c3aed','#a855f7','#d97706','#dc2626','#991b1b'],
+        },
+        'shift_3': {
+          label: 'Inventaris 1 (06:00)',
+          color: '#0891b2',
+          buckets: [
+            { label: '<05:30', from: 0,   to: 330  },
+            { label: '05:30–05:45', from: 330, to: 345  },
+            { label: '05:45–06:00', from: 345, to: 360  },
+            { label: '06:00–06:15', from: 360, to: 375  },
+            { label: '06:15–06:30', from: 375, to: 390  },
+            { label: '06:30–07:00', from: 390, to: 420  },
+            { label: '>07:00',      from: 420, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#0891b2','#16a34a','#d97706','#dc2626','#991b1b'],
+        },
+        'shift_4': {
+          label: 'Inventaris 2 (11:00)',
+          color: '#d97706',
+          buckets: [
+            { label: '<10:30', from: 0,   to: 630  },
+            { label: '10:30–10:45', from: 630, to: 645  },
+            { label: '10:45–11:00', from: 645, to: 660  },
+            { label: '11:00–11:15', from: 660, to: 675  },
+            { label: '11:15–11:30', from: 675, to: 690  },
+            { label: '11:30–12:00', from: 690, to: 720  },
+            { label: '>12:00',      from: 720, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#16a34a','#d97706','#dc2626','#dc2626','#991b1b'],
+        },
+        'shift_5': {
+          label: 'Inventaris 3 (17:00)',
+          color: '#db2777',
+          buckets: [
+            { label: '<16:30', from: 0,   to: 990  },
+            { label: '16:30–16:45', from: 990, to: 1005 },
+            { label: '16:45–17:00', from: 1005, to: 1020 },
+            { label: '17:00–17:15', from: 1020, to: 1035 },
+            { label: '17:15–17:30', from: 1035, to: 1050 },
+            { label: '17:30–18:00', from: 1050, to: 1080 },
+            { label: '>18:00',      from: 1080, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#db2777','#ec4899','#d97706','#dc2626','#991b1b'],
+        },
+        'shift_6': {
+          label: 'Security (23:00)',
+          color: '#0f172a',
+          buckets: [
+            { label: '<22:30', from: 0,   to: 1350 },
+            { label: '22:30–22:45', from: 1350, to: 1365 },
+            { label: '22:45–23:00', from: 1365, to: 1380 },
+            { label: '23:00–23:15', from: 1380, to: 1395 },
+            { label: '23:15–23:30', from: 1395, to: 1410 },
+            { label: '23:30–00:00', from: 1410, to: 1440 },
+            { label: '>00:00 (+1)', from: 1440, to: Infinity },
+          ],
+          colors: ['#1b4f72','#2874a6','#334155','#475569','#d97706','#dc2626','#991b1b'],
+        },
+      };
+
+      /* Build per-shift check-in buckets */
+      var shiftData = {};
+      Object.keys(SHIFT_DEFS).forEach(function(stype) {
+        shiftData[stype] = SHIFT_DEFS[stype].buckets.map(function(){ return 0; });
+      });
+
+      /* Also a combined "Semua" bucket using relative offset from shift_start */
+      var relBuckets = ['<-30m','-30–-15m','-15–0m','0–+10m','+10–+20m','+20–+30m','>+30m'];
+      var relColors  = ['#1b4f72','#2874a6','#16a34a','#65a30d','#d97706','#dc2626','#991b1b'];
+      var relCounts  = [0,0,0,0,0,0,0];
 
       rows.forEach(function(row) {
         row.logs.forEach(function(lg) {
@@ -1065,71 +1252,153 @@ document.addEventListener('DOMContentLoaded', function() {
           var h = parseInt(p[0],10), m = parseInt(p[1],10);
           if (isNaN(h)||isNaN(m)) return;
           var t = h*60+m;
-          if (t < 420)       counts[0]++;
-          else if (t < 450)  counts[1]++;
-          else if (t < 480)  counts[2]++;
-          else if (t < 510)  counts[3]++;
-          else if (t < 540)  counts[4]++;
-          else if (t < 570)  counts[5]++;
-          else if (t < 600)  counts[6]++;
-          else               counts[7]++;
+
+          /* Per-shift absolute bucket */
+          var stype = lg.shift_type;
+          if (stype && shiftData[stype]) {
+            var buckets = SHIFT_DEFS[stype].buckets;
+            for (var i = 0; i < buckets.length; i++) {
+              if (t < buckets[i].to) { shiftData[stype][i]++; break; }
+            }
+          }
+
+          /* Combined relative bucket (relative to shift start) */
+          if (lg.shift_start) {
+            var sp = lg.shift_start.split(':');
+            var startMin = parseInt(sp[0],10)*60 + parseInt(sp[1],10);
+            var delta = t - startMin;
+            /* Handle midnight crossing: if delta > 720 (12h) assume negative crossing */
+            if (delta > 720) delta -= 1440;
+            if (delta < -720) delta += 1440;
+            if      (delta < -30) relCounts[0]++;
+            else if (delta < -15) relCounts[1]++;
+            else if (delta < 0)   relCounts[2]++;
+            else if (delta < 10)  relCounts[3]++;
+            else if (delta < 20)  relCounts[4]++;
+            else if (delta < 30)  relCounts[5]++;
+            else                  relCounts[6]++;
+          }
         });
+      });
+
+      /* Only show shifts that have data */
+      var availableShifts = Object.keys(shiftData).filter(function(s) {
+        return shiftData[s].some(function(v){ return v > 0; });
       });
 
       var canvas = document.getElementById('rp-arrival-chart');
       if (!canvas) return;
-      var total = counts.reduce(function(a,b){return a+b;},0);
-      if (!total) {
+
+      /* If no data at all, show empty state */
+      var totalAll = relCounts.reduce(function(a,b){return a+b;},0);
+      if (!totalAll && !availableShifts.length) {
         canvas.parentElement.innerHTML = '<div class="rpab-empty-state">Tidak ada data check-in pada periode ini</div>';
         return;
       }
 
-      /* Build per-bar border radius: max value gets rounder cap */
-      var maxCount = Math.max.apply(null, counts);
+      /* Build toggle buttons */
+      var arrivalPanel = canvas.closest('.rpab-arrival-panel');
+      if (arrivalPanel) {
+        var toggleWrap = document.createElement('div');
+        toggleWrap.className = 'rpab-arrival-toggles';
+        /* "Semua (relatif)" button */
+        var btnAll = document.createElement('button');
+        btnAll.type = 'button';
+        btnAll.className = 'rpab-arrival-btn rpab-arrival-btn--active';
+        btnAll.textContent = 'Semua (±shift)';
+        btnAll.dataset.shift = '_rel';
+        toggleWrap.appendChild(btnAll);
+        /* Per-shift buttons */
+        availableShifts.forEach(function(stype) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'rpab-arrival-btn';
+          btn.textContent = SHIFT_DEFS[stype].label;
+          btn.dataset.shift = stype;
+          btn.style.setProperty('--btn-color', SHIFT_DEFS[stype].color);
+          toggleWrap.appendChild(btn);
+        });
+        var header = arrivalPanel.querySelector('.rpab-panel-header');
+        if (header) header.insertAdjacentElement('afterend', toggleWrap);
+      }
 
-      new Chart(canvas, {
-        type: 'bar',
-        data: {
-          labels: bucketLabels,
-          datasets: [{
-            data: counts,
-            backgroundColor: arrColors,
-            borderRadius: counts.map(function(c){ return c === maxCount ? 6 : 3; }),
-            borderWidth: 0,
-            hoverBorderWidth: 2,
-            hoverBorderColor: '#fff',
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true, maintainAspectRatio: false,
-          animation: { duration: 700, easing: 'easeOutQuart' },
-          plugins: {
-            legend: { display: false },
-            tooltip: Object.assign({}, sharedTooltip, {
-              callbacks: {
-                label: function(ctx) {
-                  var pct = total > 0 ? Math.round(ctx.parsed.x/total*100) : 0;
-                  return '  ' + ctx.parsed.x + ' karyawan (' + pct + '%)';
-                }
-              }
-            }),
+      /* Build initial chart with relative buckets */
+      var currentChart = new Chart(canvas, buildArrivalChartConfig(
+        relBuckets, relCounts, relColors,
+        'Distribusi relatif terhadap jam masuk shift'
+      ));
+
+      /* Wire toggle buttons */
+      var toggleBtns = (arrivalPanel || document).querySelectorAll('.rpab-arrival-btn');
+      toggleBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          toggleBtns.forEach(function(b){ b.classList.remove('rpab-arrival-btn--active'); });
+          btn.classList.add('rpab-arrival-btn--active');
+          currentChart.destroy();
+          var skey = btn.dataset.shift;
+          if (skey === '_rel') {
+            currentChart = new Chart(canvas, buildArrivalChartConfig(
+              relBuckets, relCounts, relColors,
+              'Distribusi relatif terhadap jam masuk shift'
+            ));
+          } else {
+            var def = SHIFT_DEFS[skey];
+            currentChart = new Chart(canvas, buildArrivalChartConfig(
+              def.buckets.map(function(b){ return b.label; }),
+              shiftData[skey], def.colors,
+              def.label
+            ));
+          }
+        });
+      });
+
+      function buildArrivalChartConfig(lbls, counts, colors, titleNote) {
+        var total = counts.reduce(function(a,b){return a+b;},0);
+        var maxCount = Math.max.apply(null, counts);
+        return {
+          type: 'bar',
+          data: {
+            labels: lbls,
+            datasets: [{
+              data: counts,
+              backgroundColor: colors,
+              borderRadius: counts.map(function(c){ return c === maxCount ? 6 : 3; }),
+              borderWidth: 0,
+              hoverBorderWidth: 2,
+              hoverBorderColor: '#fff',
+            }]
           },
-          scales: {
-            x: {
-              beginAtZero: true,
-              grid: { color: 'rgba(226,232,239,0.4)', drawTicks: false },
-              ticks: { color: '#8dabbe', font: { family: "'IBM Plex Mono', monospace", size: 10 }, precision: 0 },
-              border: { color: 'transparent' },
+          options: {
+            indexAxis: 'y',
+            responsive: true, maintainAspectRatio: false,
+            animation: { duration: 700, easing: 'easeOutQuart' },
+            plugins: {
+              legend: { display: false },
+              tooltip: Object.assign({}, sharedTooltip, {
+                callbacks: {
+                  label: function(ctx) {
+                    var pct = total > 0 ? Math.round(ctx.parsed.x/total*100) : 0;
+                    return '  ' + ctx.parsed.x + ' karyawan (' + pct + '%)';
+                  }
+                }
+              }),
             },
-            y: {
-              grid: { display: false },
-              ticks: { color: '#5d7a8c', font: { family: "'IBM Plex Mono', monospace", size: 10 } },
-              border: { color: '#e2e8ef' },
+            scales: {
+              x: {
+                beginAtZero: true,
+                grid: { color: 'rgba(226,232,239,0.4)', drawTicks: false },
+                ticks: { color: '#8dabbe', font: { family: "'IBM Plex Mono', monospace", size: 10 }, precision: 0 },
+                border: { color: 'transparent' },
+              },
+              y: {
+                grid: { display: false },
+                ticks: { color: '#5d7a8c', font: { family: "'IBM Plex Mono', monospace", size: 10 } },
+                border: { color: '#e2e8ef' },
+              }
             }
           }
-        }
-      });
+        };
+      }
     })();
 
     /* ══ DAY-OF-WEEK RADAR ══
@@ -1211,6 +1480,50 @@ document.addEventListener('DOMContentLoaded', function() {
     })();
 
     /* ══ TOP RANKINGS — lollipop style ══ */
+
+    /* Register track-bar plugin once, before any chart is built */
+    (function() {
+      if (typeof Chart === 'undefined') return;
+      /* Avoid re-registering if already done (e.g. hot-reload) */
+      if (Chart.registry && Chart.registry.plugins && Chart.registry.plugins.get('trackBar')) return;
+      Chart.register({
+        id: 'trackBar',
+        beforeDatasetsDraw: function(chart) {
+          var maxVal = (chart.options.plugins.trackBar && chart.options.plugins.trackBar.maxVal)
+            || chart._lollipopMaxVal;
+          if (!maxVal) return;
+          var ctx2 = chart.ctx;
+          var meta = chart.getDatasetMeta(0);
+          if (!meta || !meta.data || !meta.data.length) return;
+          ctx2.save();
+          ctx2.fillStyle = 'rgba(226,232,239,0.45)';
+          meta.data.forEach(function(bar) {
+            var xScale = chart.scales.x;
+            if (!xScale) return;
+            var xMax  = xScale.getPixelForValue(maxVal);
+            var xZero = xScale.getPixelForValue(0);
+            /* Use actual rendered bar height from Chart.js — works in v4 */
+            var barH  = bar.height || 12;
+            var y     = bar.y - barH / 2;
+            var w     = xMax - xZero;
+            var x     = xZero;
+            var r     = Math.min(barH / 2, 6);
+            ctx2.beginPath();
+            ctx2.moveTo(x + r, y);
+            ctx2.lineTo(x + w - r, y);
+            ctx2.arcTo(x + w, y, x + w, y + barH, r);
+            ctx2.arcTo(x + w, y + barH, x, y + barH, r);
+            ctx2.lineTo(x + r, y + barH);
+            ctx2.arcTo(x, y + barH, x, y, r);
+            ctx2.arcTo(x, y, x + w, y, r);
+            ctx2.closePath();
+            ctx2.fill();
+          });
+          ctx2.restore();
+        }
+      });
+    })();
+
     function buildLollipop(canvasId, topList, nameKey, valKey, accentColor, emptyMsg) {
       var canvas = document.getElementById(canvasId);
       if (!canvas) return;
@@ -1218,7 +1531,7 @@ document.addEventListener('DOMContentLoaded', function() {
         .filter(function(x){ return (x[valKey]||0) > 0; })
         .sort(function(a,b){ return b[valKey]-a[valKey]; })
         .slice(0,10)
-        .reverse(); /* asc so highest at top in horiz bar */
+        .reverse();
 
       if (!filtered.length) {
         canvas.parentElement.innerHTML = '<div class="rpab-empty-state">' + (emptyMsg||'Tidak ada data') + '</div>';
@@ -1232,38 +1545,23 @@ document.addEventListener('DOMContentLoaded', function() {
 
       var maxVal = Math.max.apply(null, filtered.map(function(x){return x[valKey];}));
 
-      /* Lollipop via scatter + floating bars trick using Chart.js bar
-         with very thin bars and custom borderRadius */
-      new Chart(canvas, {
+      var chart = new Chart(canvas, {
         type: 'bar',
         data: {
           labels: shortNames,
-          datasets: [
-            /* Track bar (full width, light) */
-            {
-              data: filtered.map(function(){ return maxVal; }),
-              backgroundColor: 'rgba(226,232,239,0.35)',
-              borderWidth: 0,
-              borderRadius: 20,
-              barThickness: 6,
-              order: 2,
-            },
-            /* Value bar (lollipop stem) */
-            {
-              label: 'Hari',
-              data: filtered.map(function(x){ return x[valKey]; }),
-              backgroundColor: filtered.map(function(x,i){
-                /* Gradient intensity: top entries darker */
-                var ratio = i / (filtered.length - 1 || 1);
-                return accentColor.replace('1)', (0.45 + ratio * 0.5).toFixed(2) + ')');
-              }),
-              borderColor: accentColor.replace('1)', '0.9)'),
-              borderWidth: 1.5,
-              borderRadius: 20,
-              barThickness: 6,
-              order: 1,
-            }
-          ]
+          datasets: [{
+            label: 'Hari',
+            data: filtered.map(function(x){ return x[valKey]; }),
+            backgroundColor: filtered.map(function(x,i){
+              var ratio = i / (filtered.length - 1 || 1);
+              return accentColor.replace('1)', (0.55 + ratio * 0.45).toFixed(2) + ')');
+            }),
+            borderColor: accentColor.replace('1)', '0.9)'),
+            borderWidth: 1.5,
+            borderRadius: 6,
+            barThickness: 14,
+            maxBarThickness: 18,
+          }]
         },
         options: {
           indexAxis: 'y',
@@ -1272,8 +1570,10 @@ document.addEventListener('DOMContentLoaded', function() {
           animation: { duration: 700, easing: 'easeOutQuart' },
           plugins: {
             legend: { display: false },
+            trackBar: { maxVal: maxVal },
             tooltip: {
-              filter: function(item) { return item.datasetIndex === 1; },
+              mode: 'nearest',
+              intersect: true,
               backgroundColor: '#0f2537', titleColor: '#e2e8ef', bodyColor: '#8dabbe',
               padding: 10, cornerRadius: 8,
               titleFont: { family: "'IBM Plex Mono', monospace", size: 11 },
@@ -1287,9 +1587,11 @@ document.addEventListener('DOMContentLoaded', function() {
               }
             },
           },
+          hover: { mode: 'nearest', intersect: true },
           scales: {
             x: {
               beginAtZero: true,
+              max: maxVal,
               grid: { color: 'rgba(226,232,239,0.4)', drawTicks: false },
               ticks: { color: '#8dabbe', font: { family: "'IBM Plex Mono', monospace", size: 10 }, precision: 0 },
               border: { color: 'transparent' },
@@ -1302,10 +1604,16 @@ document.addEventListener('DOMContentLoaded', function() {
           }
         }
       });
+      chart._lollipopMaxVal = maxVal;
     }
 
     var perPerson = rows.map(function(r) {
-      return { name: r.name, absent: r.stats.absent||0, izin: r.stats.extra_off||0, sick: r.stats.sick||0 };
+      return {
+        name:   r.name,
+        absent: r.stats.absent    || 0,
+        izin:   r.stats.extra_off || 0,
+        sick:   r.stats.sick      || 0,
+      };
     });
 
     buildLollipop('rp-top-alpha', perPerson, 'name', 'absent',
