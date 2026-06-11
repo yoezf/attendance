@@ -1040,6 +1040,24 @@ current_user.full_name.split()[0] }}{% endblock %} {% block head %}
     gpsConnectionError: "{{ _('Koneksi bermasalah. Periksa internet Anda.') }}",
     checkoutTooEarly:
       "{{ _('Check-out tersedia mulai pukul %(t)s WIB.', t=checkout_window_open if checkout_window_open else '') }}",
+    /* ── Keys untuk dashboard.js (ISSUE 4 FIX) ── */
+    checkoutOpenAt:
+      "{{ _('Check-out tersedia mulai pukul {time} WIB.') }}",
+    checkinOpenAt:
+      "{{ _('Check-in dibuka pukul {time} WIB') }}",
+    cutoffReachedAt:
+      "{{ _('Absensi sudah ditutup (cutoff: {cutoff})') }}",
+    checkInCutoffPassed:
+      "{{ _('Batas waktu check-in telah terlewati.') }}",
+    confirmApprove:
+      "{{ _('Setujui pengajuan izin ini?') }}",
+    confirmReject:
+      "{{ _('Tolak pengajuan izin ini?') }}",
+    requestError:
+      "{{ _('Terjadi kesalahan. Coba lagi.') }}",
+    /* ── Key untuk gps.js retry (ISSUE 3 FIX) ── */
+    gpsRetry:
+      "{{ _('Coba Lagi') }}",
   };
 </script>
 <script src="{{ url_for('static', filename='js/gps.js') }}"></script>

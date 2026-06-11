@@ -9,36 +9,46 @@
  *  2. window.OFFICES tetap sebagai fallback jika fetch gagal (offline, dsb).
  *  3. setStatus() mempertahankan base class elemen (mgr-gps-status vs gps-status).
  *
+ * CHANGELOG:
+ *  ISSUE 1 FIX: Ganti optional chaining (?.) ke null-safe ES5 equivalent
+ *               — mencegah SyntaxError di Chrome < 80 / Safari iOS < 13.4.
+ *  ISSUE 2 FIX: GPS_TIMEOUT dinaikkan 12s → 20s, GPS_MAX_AGE 8s → 30s
+ *               — cold-start GPS chip di HP lama butuh hingga 15–30 detik.
+ *  ISSUE 3 FIX: Tambahkan retry mechanism — setelah GPS error, tombol
+ *               "Coba Lagi" muncul; klik re-run acquisition tanpa full reload.
+ *
  * I18N keys yang dibutuhkan (definisikan di template sebelum script ini):
  *   gpsOfficeNotConfigured, gpsOfficeNotFound, gpsTapCheckOut, gpsTapCheckIn,
  *   gpsWaiting, gpsDetecting, gpsInsideArea, gpsOutsideArea, gpsDistanceUnknown,
  *   gpsMetersFromOffice, gpsKmFromOffice, gpsPermissionDenied, gpsSignalUnavailable,
  *   gpsTimedOut, gpsError, gpsOutsideOffice, gpsBrowserNoSupport, gpsNotSupported,
- *   gpsNotReady, gpsProcessing, gpsUpdatingPage, gpsConnectionError
+ *   gpsNotReady, gpsProcessing, gpsUpdatingPage, gpsConnectionError, gpsRetry
  */
 
 (function () {
   "use strict";
 
-  const I18N = window.I18N || {};
+  var I18N = window.I18N || {};
 
-  const GPS_TIMEOUT = 12000;
-  const GPS_MAX_AGE = 8000;
+  /* ISSUE 2 FIX: Naikkan timeout & max_age */
+  var GPS_TIMEOUT = 20000;  // dari 12000 — cold-start chip butuh 15-30 detik
+  var GPS_MAX_AGE = 30000;  // dari 8000  — cached fix masih valid 30 detik
 
-  const btnMain = document.getElementById("btn-main");
-  const statusEl = document.getElementById("gps-status");
-  const statusText = statusEl?.querySelector(".gps-status-text");
-  const accuracyEl = document.getElementById("gps-accuracy");
-  const noteEl = document.getElementById("checkin-note");
+  var btnMain  = document.getElementById("btn-main");
+  var statusEl = document.getElementById("gps-status");
 
-  // Preserve base class: employee uses "gps-status", manager uses "mgr-gps-status"
-  const GPS_BASE_CLASS = statusEl?.classList.contains("mgr-gps-status")
+  /* ISSUE 1 FIX: Ganti ?. ke null-safe equivalent */
+  var statusText = statusEl ? statusEl.querySelector(".gps-status-text") : null;
+  var GPS_BASE_CLASS = (statusEl && statusEl.classList.contains("mgr-gps-status"))
     ? "mgr-gps-status"
     : "gps-status";
 
-  const STATE = window.CHECKIN_STATE || "out";
-  const IS_MANAGER = window.location.pathname.startsWith("/manager");
-  const BASE_PATH = IS_MANAGER ? "/manager" : "/employee";
+  var accuracyEl = document.getElementById("gps-accuracy");
+  var noteEl     = document.getElementById("checkin-note");
+
+  var STATE              = window.CHECKIN_STATE || "out";
+  var IS_MANAGER         = window.location.pathname.indexOf("/manager") === 0;
+  var BASE_PATH          = IS_MANAGER ? "/manager" : "/employee";
 
   // Jika sudah check-out, sedang cuti/izin, atau terlalu awal untuk checkout
   // — tidak perlu GPS sama sekali.
@@ -48,19 +58,19 @@
   // GPS tetap berjalan agar tombol bisa aktif saat jam buka checkout tiba —
   // NAMUN jika CHECKOUT_TOO_EARLY = true saat init, nonaktifkan tombol dulu
   // dengan pesan yang tepat sampai GPS resolve & waktu valid.
-  const IS_CHECKOUT_TOO_EARLY = window.CHECKOUT_TOO_EARLY === true;
+  var IS_CHECKOUT_TOO_EARLY = window.CHECKOUT_TOO_EARLY === true;
 
   // Jika btn-main tidak ada (misal: absensi ditutup / past_cutoff),
   // GPS tetap berjalan agar status lokasi tetap ditampilkan di UI.
   // enableButton() dan disableButton() sudah null-safe (ada guard !btnMain).
 
   // ── State ──────────────────────────────────────────────────────────────────
-  let offices = []; // populated after API fetch (or fallback)
-  let userLat = null;
-  let userLng = null;
-  let userAccuracy = null;
-  let gpsReady = false;
-  let positionReady = false;
+  var offices       = [];    // populated after API fetch (or fallback)
+  var userLat       = null;
+  var userLng       = null;
+  var userAccuracy  = null;
+  var gpsReady      = false;
+  var positionReady = false;
 
   // ── UI helpers ─────────────────────────────────────────────────────────────
   function setStatus(type, text) {
@@ -85,15 +95,90 @@
     setNote(reason);
   }
 
+  // ── ISSUE 3 FIX: Retry mechanism ──────────────────────────────────────────
+  // Setelah GPS error, tampilkan tombol "Coba Lagi" tanpa full page reload.
+  // Tombol disisipkan ke dalam statusEl; di-remove saat retry dimulai.
+
+  var retryBtn = null;
+
+  function showRetryButton() {
+    if (!statusEl || retryBtn) return;  // sudah ada, skip
+    retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.textContent = I18N.gpsRetry || "Coba Lagi";
+    retryBtn.style.cssText = [
+      "margin-left:8px",
+      "padding:2px 8px",
+      "font-size:11px",
+      "font-weight:600",
+      "border:1.5px solid currentColor",
+      "border-radius:5px",
+      "background:transparent",
+      "color:inherit",
+      "cursor:pointer",
+      "flex-shrink:0"
+    ].join(";");
+    retryBtn.addEventListener("click", retryGps);
+    statusEl.appendChild(retryBtn);
+  }
+
+  function removeRetryButton() {
+    if (retryBtn && retryBtn.parentNode) {
+      retryBtn.parentNode.removeChild(retryBtn);
+    }
+    retryBtn = null;
+  }
+
+  function retryGps() {
+    removeRetryButton();
+    positionReady = false;
+    gpsReady      = false;
+    userLat       = null;
+    userLng       = null;
+    userAccuracy  = null;
+
+    setStatus("detecting", I18N.gpsDetecting);
+    if (IS_CHECKOUT_TOO_EARLY) {
+      disableButton(I18N.checkoutTooEarly || I18N.gpsWaiting);
+    } else {
+      disableButton(I18N.gpsWaiting);
+    }
+
+    var geoRetryPromise = new Promise(function (resolve) {
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          onPosition(pos);
+          resolve();
+        },
+        function (err) {
+          onError(err);
+          resolve();
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: GPS_TIMEOUT,
+          maximumAge: GPS_MAX_AGE,
+        }
+      );
+    });
+
+    geoRetryPromise.then(function () {
+      if (!positionReady) return;
+      evaluatePosition();
+    });
+  }
+
   // ── Haversine ──────────────────────────────────────────────────────────────
   function haversine(lat1, lng1, lat2, lng2) {
-    const R = 6_371_000;
-    const toRad = (d) => (d * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    var R      = 6371000;
+    var toRad  = function (d) { return (d * Math.PI) / 180; };
+    var dLat   = toRad(lat2 - lat1);
+    var dLng   = toRad(lng2 - lng1);
+    var sinDLat = Math.sin(dLat / 2);
+    var sinDLng = Math.sin(dLng / 2);
+    var a =
+      sinDLat * sinDLat +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * sinDLng * sinDLng;
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
@@ -101,20 +186,21 @@
   function checkAllOffices(lat, lng) {
     if (!offices.length) return { inside: false, office: null, distance: null };
 
-    let nearestOffice = null;
-    let nearestDistance = null;
+    var nearestOffice   = null;
+    var nearestDistance = null;
 
-    for (const office of offices) {
+    for (var i = 0; i < offices.length; i++) {
+      var office = offices[i];
       if (office.lat == null || office.lng == null) continue;
-      const d = haversine(lat, lng, office.lat, office.lng);
+      var d = haversine(lat, lng, office.lat, office.lng);
 
       if (nearestDistance === null || d < nearestDistance) {
         nearestDistance = d;
-        nearestOffice = office;
+        nearestOffice   = office;
       }
 
       if (d <= office.radius_meters) {
-        return { inside: true, office, distance: d };
+        return { inside: true, office: office, distance: d };
       }
     }
 
@@ -131,7 +217,7 @@
       return;
     }
 
-    const result = checkAllOffices(userLat, userLng);
+    var result = checkAllOffices(userLat, userLng);
 
     if (result.inside) {
       setStatus("ok", I18N.gpsInsideArea + " " + (result.office.name || ""));
@@ -145,14 +231,14 @@
       }
     } else {
       gpsReady = false;
-      const dist = result.distance;
-      const distText =
+      var dist     = result.distance;
+      var distText =
         dist === null
           ? I18N.gpsDistanceUnknown
           : dist < 1000
             ? Math.round(dist) + " " + I18N.gpsMetersFromOffice
             : (dist / 1000).toFixed(1) + " " + I18N.gpsKmFromOffice;
-      setStatus("outside", I18N.gpsOutsideArea + " · " + distText);
+      setStatus("outside", I18N.gpsOutsideArea + " \u00b7 " + distText);
       disableButton(I18N.gpsOutsideOffice);
     }
   }
@@ -188,8 +274,8 @@
 
   // ── GPS callbacks ──────────────────────────────────────────────────────────
   function onPosition(pos) {
-    userLat = pos.coords.latitude;
-    userLng = pos.coords.longitude;
+    userLat      = pos.coords.latitude;
+    userLng      = pos.coords.longitude;
     userAccuracy = pos.coords.accuracy;
     positionReady = true;
 
@@ -199,15 +285,21 @@
   }
 
   function onError(err) {
-    const msgs = {
+    var msgs = {
       1: I18N.gpsPermissionDenied,
       2: I18N.gpsSignalUnavailable,
       3: I18N.gpsTimedOut,
     };
-    const msg = msgs[err.code] || I18N.gpsError;
+    var msg = msgs[err.code] || I18N.gpsError;
     setStatus("error", msg);
     disableButton(msg);
     positionReady = false;
+
+    /* ISSUE 3 FIX: Tampilkan tombol retry setelah error */
+    // Tidak perlu retry untuk permission denied (code=1) — user harus ubah setting browser
+    if (err.code !== 1) {
+      showRetryButton();
+    }
   }
 
   // ── Bootstrap: run GPS + office fetch in parallel ─────────────────────────
@@ -225,7 +317,7 @@
     disableButton(I18N.gpsWaiting);
   }
 
-  const geoPromise = new Promise(function (resolve) {
+  var geoPromise = new Promise(function (resolve) {
     navigator.geolocation.getCurrentPosition(
       function (pos) {
         onPosition(pos);
@@ -239,11 +331,11 @@
         enableHighAccuracy: true,
         timeout: GPS_TIMEOUT,
         maximumAge: GPS_MAX_AGE,
-      },
+      }
     );
   });
 
-  const officesPromise = fetchOffices();
+  var officesPromise = fetchOffices();
 
   // Evaluate once BOTH are ready
   Promise.all([geoPromise, officesPromise]).then(function () {

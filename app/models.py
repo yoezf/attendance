@@ -556,13 +556,15 @@ class Shift(db.Model):
         return f"{fmt(self.work_start)} – {close_str}"
 
     def is_late(self, check_in_at: datetime) -> bool:
-        """True jika check-in melewati work_start + late_tolerance_minutes."""
-        from datetime import timedelta
-        threshold = (
-            datetime.combine(check_in_at.date(), self.work_start)
-            + timedelta(minutes=self.late_tolerance_minutes)
-        )
-        return check_in_at.replace(tzinfo=None) > threshold
+        """True jika check-in melewati work_start + late_tolerance_minutes.
+
+        [BUG-LATE-TIER FIX] Delegasi ke late_minutes_for() agar konsisten:
+        is_late True  ↔  late_minutes_for > 0.
+        Sebelumnya pakai second-precision comparison sementara late_minutes_for
+        pakai integer-minute truncation — menyebabkan is_late=True tapi
+        late_minutes=0 pada window 1–59 detik di awal tiap tier.
+        """
+        return self.late_minutes_for(check_in_at) > 0
 
     def late_minutes_for(self, check_in_at: datetime) -> int:
         """Hitung menit keterlambatan (0 jika tidak terlambat)."""

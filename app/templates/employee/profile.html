@@ -4,6 +4,7 @@ Indonesia{% endblock %} {% block head %}
   rel="stylesheet"
   href="{{ url_for('static', filename='css/profile.css') }}"
 />
+
 {% endblock %} {# ── Override mobile topbar: tampilkan nama + kode karyawan ──
 #} {% block mobile_topbar %}
 <div class="mobile-topbar">
@@ -181,20 +182,32 @@ Indonesia{% endblock %} {% block head %}
               </span>
             </div>
           </div>
-          {% set work_days = schedule.work_days if schedule and
-          schedule.work_days else (shift.work_days if shift.work_days else [])
-          %} {% if work_days %}
+          {# ── Chip hari kerja — disesuaikan kalender perusahaan minggu ini ──
+          Default: Senin–Sabtu (isoweekday 1–6) = hari kerja. Minggu (7) = libur
+          kecuali manajer TIDAK mendaftarkannya sebagai libur (artinya Minggu
+          dianggap masuk jika tidak ada entri mingguan di kalender).
+          week_dayoff_map : dict {isoweekday: dayoff_type} dari routes.py berisi
+          hari yg punya entri libur di kalender minggu ini. Logika per chip: •
+          Hari di week_dayoff_map → libur (chip redup + warna sesuai tipe) •
+          Hari 1–6 tidak di map → kerja (chip aktif, brand color) • Hari 7 tidak
+          di map → kerja juga (masuk jika manajer tidak set libur) #} {% set
+          dayoff_map = week_dayoff_map | default({}) %}
           <div class="profile-workdays">
             {% set day_labels = [_('Sen'), _('Sel'), _('Rab'), _('Kam'),
             _('Jum'), _('Sab'), _('Min')] %} {% set day_nums = [1, 2, 3, 4, 5,
-            6, 0] %} {% for i in range(7) %}
+            6, 7] %} {% for i in range(7) %} {% set iso = day_nums[i] %} {% if
+            iso in dayoff_map %} {# Hari libur — beri class sesuai tipe dari
+            kalender #} {% set dtype = dayoff_map[iso] %}
             <span
-              class="profile-workday-chip{{ ' active' if day_nums[i] in work_days else '' }}"
+              class="profile-workday-chip profile-workday-chip--off profile-workday-chip--{{ dtype }}"
+              title="{{ dtype | replace('_',' ') | title }}"
               >{{ day_labels[i] }}</span
             >
-            {% endfor %}
+            {% else %} {# Hari kerja (tidak ada entri libur di kalender minggu
+            ini) #}
+            <span class="profile-workday-chip active">{{ day_labels[i] }}</span>
+            {% endif %} {% endfor %}
           </div>
-          {% endif %}
         </div>
         {% else %}
         <div class="profile-empty-state">
@@ -500,6 +513,200 @@ Indonesia{% endblock %} {% block head %}
         </div>
       </section>
 
+      {# ══ AKUN PICO ════════════════════════════════════════════════ #}
+      <section class="profile-section profile-section--pico">
+        <div class="profile-section-header">
+          <div class="profile-section-icon profile-section-icon--pico">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="8" r="3" />
+              <path d="M6 20v-1a6 6 0 0112 0v1" />
+              <path d="M3 10h2M19 10h2M12 3V1" />
+            </svg>
+          </div>
+          <h2 class="profile-section-title">{{ _('Akun Pico') }}</h2>
+          {% if pico_account %}
+          <button
+            class="profile-edit-btn profile-bank-edit-btn"
+            id="btn-edit-pico"
+            aria-label="{{ _('Edit akun Pico') }}"
+            data-username="{{ pico_account.pico_username or '' }}"
+            data-callname="{{ pico_account.call_name or '' }}"
+            data-gender="{{ pico_account.gender or '' }}"
+            data-height="{{ pico_account.height_cm or '' }}"
+            data-arm="{{ pico_account.arm_length_cm or '' }}"
+            data-leg="{{ pico_account.leg_length_cm or '' }}"
+            data-notes="{{ pico_account.notes or '' }}"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+            {{ _('Edit') }}
+          </button>
+          {% else %}
+          <button
+            class="profile-edit-btn profile-bank-edit-btn"
+            id="btn-edit-pico"
+            aria-label="{{ _('Tambah akun Pico') }}"
+            data-username=""
+            data-callname=""
+            data-gender=""
+            data-height=""
+            data-arm=""
+            data-leg=""
+            data-notes=""
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            {{ _('Tambah') }}
+          </button>
+          {% endif %}
+        </div>
+
+        {% if pico_account %}
+        <div class="profile-fields">
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Username Pico') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value emp-code" id="val-pico-username">
+                {{ pico_account.pico_username or '—' }}
+              </div>
+            </div>
+          </div>
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Nama Panggilan') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-pico-callname">
+                {{ pico_account.call_name or '<span class="text-faint">—</span
+                >'|safe }}
+              </div>
+            </div>
+          </div>
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Jenis Kelamin') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-pico-gender">
+                {% if pico_account.gender == 'male' %}Laki-laki {% elif
+                pico_account.gender == 'female' %}Perempuan {% elif
+                pico_account.gender == 'other' %}Lainnya {% else %}<span
+                  class="text-faint"
+                  >—</span
+                >{% endif %}
+              </div>
+            </div>
+          </div>
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Tinggi Badan') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-pico-height">
+                {% if pico_account.height_cm %}{{ pico_account.height_cm }} cm
+                {% else %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Panjang Lengan') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-pico-arm">
+                {% if pico_account.arm_length_cm %}{{ pico_account.arm_length_cm
+                }} cm {% else %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Panjang Kaki') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value" id="val-pico-leg">
+                {% if pico_account.leg_length_cm %}{{ pico_account.leg_length_cm
+                }} cm {% else %}<span class="text-faint">—</span>{% endif %}
+              </div>
+            </div>
+          </div>
+          {% if pico_account.notes %}
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Catatan') }}</label>
+            <div class="profile-field-row">
+              <div
+                class="profile-field-value profile-pico-notes"
+                id="val-pico-notes"
+              >
+                {{ pico_account.notes }}
+              </div>
+            </div>
+          </div>
+          {% endif %} {% if pico_account.current_pico %}
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Perangkat Pico') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value">
+                <span class="profile-pico-device-badge">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    width="11"
+                    height="11"
+                  >
+                    <rect x="2" y="3" width="20" height="14" rx="2" />
+                    <line x1="8" y1="21" x2="16" y2="21" />
+                    <line x1="12" y1="17" x2="12" y2="21" />
+                  </svg>
+                  {{ pico_account.current_pico.pico_number }}
+                </span>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+          <div class="profile-field">
+            <label class="profile-field-label">{{ _('Status') }}</label>
+            <div class="profile-field-row">
+              <div class="profile-field-value">
+                <span
+                  class="profile-pico-status profile-pico-status--{{ pico_account.status }}"
+                >
+                  {{ pico_account.status_label }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="profile-empty-state">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="12" cy="8" r="3" />
+            <path d="M6 20v-1a6 6 0 0112 0v1" />
+          </svg>
+          <p>{{ _('Belum ada data Akun Pico') }}</p>
+          <small
+            >{{ _('Lengkapi data akun Pico untuk keperluan produksi.') }}</small
+          >
+        </div>
+        {% endif %}
+      </section>
+
       {# ══ KEAMANAN AKUN ════════════════════════════════════════════ #}
       <section class="profile-section profile-section--security">
         <div class="profile-section-header">
@@ -567,10 +774,28 @@ Indonesia{% endblock %} {% block head %}
   aria-labelledby="modal-title"
 >
   <div class="profile-modal-box">
-    <div class="profile-modal-header">
-      <span class="profile-modal-title" id="modal-title">{{ _('Edit') }}</span>
+    <div class="profile-modal-header pmod-header">
+      <div class="pmod-header-icon pmod-icon--edit" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="20"
+          height="20"
+        >
+          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+        </svg>
+      </div>
+      <div class="pmod-header-text">
+        <span class="profile-modal-title pmod-title" id="modal-title"
+          >{{ _('Edit') }}</span
+        >
+        <span class="pmod-subtitle" id="modal-desc"></span>
+      </div>
       <button
-        class="profile-modal-close"
+        class="profile-modal-close pmod-close"
         id="modal-close"
         aria-label="{{ _('Tutup') }}"
       >
@@ -578,55 +803,88 @@ Indonesia{% endblock %} {% block head %}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="2.5"
+          width="15"
+          height="15"
         >
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
       </button>
     </div>
-    <div class="profile-modal-body">
-      <p class="profile-modal-desc" id="modal-desc"></p>
+    <div class="profile-modal-body pmod-body--simple">
       <label
-        class="profile-modal-label"
+        class="profile-modal-label pmod-field-label"
         id="modal-input-label"
         for="modal-input"
       ></label>
       <input
-        class="profile-modal-input"
+        class="profile-modal-input pmod-input"
         id="modal-input"
         type="text"
         autocomplete="off"
       />
       <span class="profile-modal-error" id="modal-error" role="alert"></span>
     </div>
-    <div class="profile-modal-footer">
-      <button class="btn btn-outline profile-modal-cancel" id="modal-cancel">
+    <div class="profile-modal-footer pmod-footer">
+      <button class="pmod-btn-cancel" id="modal-cancel">
         {{ _('Batal') }}
       </button>
-      <button class="btn btn-primary profile-modal-save" id="modal-save">
+      <button class="pmod-btn-save" id="modal-save">
         <span class="profile-spinner" id="modal-spinner"></span>
-        {{ _('Simpan') }}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="15"
+          height="15"
+          aria-hidden="true"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        {{ _('Simpan Perubahan') }}
       </button>
     </div>
   </div>
 </div>
 
-{# ══ MODAL — Ganti Kata Sandi ══════════════════════════════════ #}
+{# ══ MODAL — Ganti Kata Sandi (redesigned v2)
+══════════════════════════════════ #}
 <div
-  class="profile-modal-overlay"
+  class="pwdm-overlay"
   id="password-modal"
   role="dialog"
   aria-modal="true"
   aria-labelledby="pwd-modal-title"
 >
-  <div class="profile-modal-box">
-    <div class="profile-modal-header">
-      <span class="profile-modal-title" id="pwd-modal-title"
-        >{{ _('Ganti Kata Sandi') }}</span
-      >
+  <div class="pwdm-sheet">
+    {# ── Drag handle (mobile feel) ── #}
+    <div class="pwdm-handle" aria-hidden="true"></div>
+
+    {# ── Header ── #}
+    <div class="pwdm-header">
+      <div class="pwdm-header-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0110 0v4" />
+        </svg>
+      </div>
+      <div class="pwdm-header-text">
+        <span class="pwdm-title" id="pwd-modal-title"
+          >{{ _('Ganti Kata Sandi') }}</span
+        >
+        <span class="pwdm-subtitle"
+          >{{ _('Ikuti 3 langkah untuk memperbarui kata sandi') }}</span
+        >
+      </div>
       <button
-        class="profile-modal-close"
+        class="pwdm-close"
         id="pwd-modal-close"
         aria-label="{{ _('Tutup') }}"
       >
@@ -634,84 +892,235 @@ Indonesia{% endblock %} {% block head %}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="2.5"
+          width="16"
+          height="16"
         >
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
       </button>
     </div>
-    <div class="profile-modal-body">
-      <div class="profile-pwd-field-group">
-        <label class="profile-modal-label" for="pwd-current"
-          >{{ _('Kata Sandi Saat Ini') }}</label
-        >
-        <div class="profile-pwd-input-wrap">
+
+    {# ── Step progress ── #}
+    <div class="pwdm-steps" aria-label="{{ _('Langkah') }}">
+      <div class="pwdm-step pwdm-step--active" id="step-1-indicator">
+        <div class="pwdm-step-dot"></div>
+        <span class="pwdm-step-label">{{ _('Verifikasi') }}</span>
+      </div>
+      <div class="pwdm-step-line"></div>
+      <div class="pwdm-step" id="step-2-indicator">
+        <div class="pwdm-step-dot"></div>
+        <span class="pwdm-step-label">{{ _('Kata Sandi Baru') }}</span>
+      </div>
+      <div class="pwdm-step-line"></div>
+      <div class="pwdm-step" id="step-3-indicator">
+        <div class="pwdm-step-dot"></div>
+        <span class="pwdm-step-label">{{ _('Konfirmasi') }}</span>
+      </div>
+    </div>
+
+    {# ── Body ── #}
+    <div class="pwdm-body">
+      {# ── Field 1: Kata Sandi Saat Ini ── #}
+      <div class="pwdm-field" id="pwdm-field-current">
+        <label class="pwdm-label" for="pwd-current">
+          <span class="pwdm-label-step">1</span>
+          {{ _('Kata Sandi Saat Ini') }}
+        </label>
+        <p class="pwdm-hint">{{ _('Konfirmasi identitasmu dulu.') }}</p>
+        <div class="pwdm-input-wrap">
+          <span class="pwdm-input-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              width="16"
+              height="16"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0110 0v4" />
+            </svg>
+          </span>
           <input
-            class="profile-modal-input"
+            class="pwdm-input"
             id="pwd-current"
             type="password"
             autocomplete="current-password"
+            placeholder="{{ _('Kata sandi aktif Anda') }}"
           />
           <button
             type="button"
-            class="profile-pwd-toggle"
+            class="pwdm-eye"
             data-target="pwd-current"
-            aria-label="{{ _('Tampilkan/sembunyikan') }}"
+            aria-label="{{ _('Tampilkan/sembunyikan kata sandi') }}"
           ></button>
         </div>
+        <span
+          class="pwdm-field-error"
+          id="pwdm-error-current"
+          role="alert"
+        ></span>
       </div>
-      <div class="profile-pwd-field-group">
-        <label class="profile-modal-label" for="pwd-new"
-          >{{ _('Kata Sandi Baru') }}</label
-        >
-        <div class="profile-pwd-input-wrap">
+
+      {# ── Divider ── #}
+      <div class="pwdm-divider" aria-hidden="true">
+        <span>{{ _('Buat yang baru') }}</span>
+      </div>
+
+      {# ── Field 2: Kata Sandi Baru ── #}
+      <div class="pwdm-field" id="pwdm-field-new">
+        <label class="pwdm-label" for="pwd-new">
+          <span class="pwdm-label-step">2</span>
+          {{ _('Kata Sandi Baru') }}
+        </label>
+        <p class="pwdm-hint">
+          {{ _('Min. 8 karakter — huruf besar, angka, dan simbol.') }}
+        </p>
+        <div class="pwdm-input-wrap">
+          <span class="pwdm-input-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              width="16"
+              height="16"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </span>
           <input
-            class="profile-modal-input"
+            class="pwdm-input"
             id="pwd-new"
             type="password"
             autocomplete="new-password"
+            placeholder="{{ _('Buat kata sandi baru') }}"
           />
           <button
             type="button"
-            class="profile-pwd-toggle"
+            class="pwdm-eye"
             data-target="pwd-new"
-            aria-label="{{ _('Tampilkan/sembunyikan') }}"
+            aria-label="{{ _('Tampilkan/sembunyikan kata sandi baru') }}"
           ></button>
         </div>
-        <span class="profile-pwd-strength" id="pwd-strength"></span>
-      </div>
-      <div class="profile-pwd-field-group">
-        <label class="profile-modal-label" for="pwd-confirm"
-          >{{ _('Konfirmasi Kata Sandi Baru') }}</label
+
+        {# ── Strength meter ── #}
+        <div
+          class="pwdm-strength-wrap"
+          id="pwdm-strength-wrap"
+          aria-hidden="true"
         >
-        <div class="profile-pwd-input-wrap">
+          <div class="pwdm-strength-bars-row">
+            <div class="pwdm-strength-bars">
+              <div class="pwdm-strength-bar" id="pwdm-bar-1"></div>
+              <div class="pwdm-strength-bar" id="pwdm-bar-2"></div>
+              <div class="pwdm-strength-bar" id="pwdm-bar-3"></div>
+              <div class="pwdm-strength-bar" id="pwdm-bar-4"></div>
+            </div>
+            <span class="pwdm-strength-label" id="pwd-strength"></span>
+          </div>
+        </div>
+
+        {# ── Requirements checklist ── #}
+        <ul class="pwdm-reqs" id="pwdm-reqs" aria-live="polite">
+          <li class="pwdm-req" id="req-length" data-rule="length">
+            <span class="pwdm-req-icon" aria-hidden="true"></span>
+            {{ _('Minimal 8 karakter') }}
+          </li>
+          <li class="pwdm-req" id="req-upper" data-rule="upper">
+            <span class="pwdm-req-icon" aria-hidden="true"></span>
+            {{ _('Huruf besar (A–Z)') }}
+          </li>
+          <li class="pwdm-req" id="req-number" data-rule="number">
+            <span class="pwdm-req-icon" aria-hidden="true"></span>
+            {{ _('Angka (0–9)') }}
+          </li>
+          <li class="pwdm-req" id="req-special" data-rule="special">
+            <span class="pwdm-req-icon" aria-hidden="true"></span>
+            {{ _('Karakter khusus (!@#$…)') }}
+          </li>
+        </ul>
+
+        <span class="pwdm-field-error" id="pwdm-error-new" role="alert"></span>
+      </div>
+
+      {# ── Field 3: Konfirmasi ── #}
+      <div class="pwdm-field" id="pwdm-field-confirm">
+        <label class="pwdm-label" for="pwd-confirm">
+          <span class="pwdm-label-step">3</span>
+          {{ _('Ulangi Kata Sandi Baru') }}
+        </label>
+        <p class="pwdm-hint">{{ _('Pastikan keduanya sama persis.') }}</p>
+        <div class="pwdm-input-wrap">
+          <span class="pwdm-input-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              width="16"
+              height="16"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0110 0v4" />
+            </svg>
+          </span>
           <input
-            class="profile-modal-input"
+            class="pwdm-input"
             id="pwd-confirm"
             type="password"
             autocomplete="new-password"
+            placeholder="{{ _('Ketik ulang kata sandi baru') }}"
           />
           <button
             type="button"
-            class="profile-pwd-toggle"
+            class="pwdm-eye"
             data-target="pwd-confirm"
-            aria-label="{{ _('Tampilkan/sembunyikan') }}"
+            aria-label="{{ _('Tampilkan/sembunyikan konfirmasi') }}"
           ></button>
         </div>
+
+        {# ── Match indicator ── #}
+        <div class="pwdm-match" id="pwdm-match" aria-live="polite"></div>
+
+        <span
+          class="pwdm-field-error"
+          id="pwdm-error-confirm"
+          role="alert"
+        ></span>
       </div>
-      <span class="profile-modal-error" id="pwd-error" role="alert"></span>
+
+      {# ── General error ── #}
+      <span
+        class="pwdm-field-error pwdm-error-general"
+        id="pwd-error"
+        role="alert"
+      ></span>
     </div>
-    <div class="profile-modal-footer">
-      <button
-        class="btn btn-outline profile-modal-cancel"
-        id="pwd-modal-cancel"
-      >
-        {{ _('Batal') }}
-      </button>
-      <button class="btn btn-primary profile-modal-save" id="pwd-modal-save">
+
+    {# ── Footer: CTA di thumb zone ── #}
+    <div class="pwdm-footer">
+      <button class="pwdm-btn-save" id="pwd-modal-save">
         <span class="profile-spinner" id="pwd-spinner"></span>
-        {{ _('Simpan') }}
+        <svg
+          class="pwdm-save-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="16"
+          height="16"
+          aria-hidden="true"
+        >
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0110 0v4" />
+        </svg>
+        {{ _('Perbarui Kata Sandi') }}
+      </button>
+      <button class="pwdm-btn-cancel" id="pwd-modal-cancel">
+        {{ _('Batal') }}
       </button>
     </div>
   </div>
@@ -726,12 +1135,30 @@ Indonesia{% endblock %} {% block head %}
   aria-labelledby="bank-modal-title"
 >
   <div class="profile-modal-box profile-modal-box--bank">
-    <div class="profile-modal-header">
-      <span class="profile-modal-title" id="bank-modal-title"
-        >{{ _('Edit Rekening Bank') }}</span
-      >
+    <div class="profile-modal-header pmod-header">
+      <div class="pmod-header-icon pmod-icon--bank" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="20"
+          height="20"
+        >
+          <rect x="2" y="5" width="20" height="14" rx="3" />
+          <line x1="2" y1="10" x2="22" y2="10" />
+        </svg>
+      </div>
+      <div class="pmod-header-text">
+        <span class="profile-modal-title pmod-title" id="bank-modal-title"
+          >{{ _('Rekening Bank') }}</span
+        >
+        <span class="pmod-subtitle"
+          >{{ _('Pastikan data rekening sesuai buku tabungan') }}</span
+        >
+      </div>
       <button
-        class="profile-modal-close"
+        class="profile-modal-close pmod-close"
         id="bank-modal-close"
         aria-label="{{ _('Tutup') }}"
       >
@@ -739,7 +1166,9 @@ Indonesia{% endblock %} {% block head %}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="2"
+          stroke-width="2.5"
+          width="15"
+          height="15"
         >
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
@@ -983,20 +1412,482 @@ Indonesia{% endblock %} {% block head %}
         role="alert"
       ></span>
     </div>
-    <div class="profile-modal-footer">
-      <button
-        class="btn btn-outline profile-modal-cancel"
-        id="bank-modal-cancel"
-      >
+    <div class="profile-modal-footer pmod-footer">
+      <button class="pmod-btn-cancel" id="bank-modal-cancel">
         {{ _('Batal') }}
       </button>
-      <button
-        class="btn btn-primary profile-modal-save"
-        id="bank-modal-save"
-        disabled
-      >
+      <button class="pmod-btn-save" id="bank-modal-save" disabled>
         <span class="profile-spinner" id="bank-spinner"></span>
-        {{ _('Simpan') }}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="15"
+          height="15"
+          aria-hidden="true"
+        >
+          <path
+            d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"
+          />
+          <polyline points="17 21 17 13 7 13 7 21" />
+          <polyline points="7 3 7 8 15 8" />
+        </svg>
+        {{ _('Simpan Rekening') }}
+      </button>
+    </div>
+  </div>
+</div>
+
+{# ══ MODAL — Akun Pico ════════════════════════════════════════════════ #}
+<div
+  class="profile-modal-overlay profile-modal-overlay--wide"
+  id="pico-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="pico-modal-title"
+>
+  <div class="profile-modal-box">
+    <div class="profile-modal-header pmod-header">
+      <div class="pmod-header-icon pmod-icon--pico" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          width="20"
+          height="20"
+        >
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+        </svg>
+      </div>
+      <div class="pmod-header-text">
+        <span class="profile-modal-title pmod-title" id="pico-modal-title"
+          >{{ _('Akun Pico') }}</span
+        >
+        <span class="pmod-subtitle"
+          >{{ _('Untuk keperluan produksi — bisa diisi sendiri atau manajer')
+          }}</span
+        >
+      </div>
+      <button
+        class="profile-modal-close pmod-close"
+        id="pico-modal-close"
+        aria-label="{{ _('Tutup') }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="15"
+          height="15"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+    <div class="profile-modal-body">
+      {# Username #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="pico-username"
+          >{{ _('Username Pico') }}
+          <span style="color: var(--danger)">*</span></label
+        >
+        <input
+          class="profile-modal-input"
+          id="pico-username"
+          type="text"
+          autocomplete="off"
+          placeholder="{{ _('Contoh: john_doe_pico') }}"
+          maxlength="100"
+        />
+        <span
+          class="profile-modal-error"
+          id="pico-username-error"
+          role="alert"
+        ></span>
+      </div>
+
+      {# Nama Panggilan #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="pico-callname">
+          {{ _('Nama Panggilan') }}
+          <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
+        </label>
+        <input
+          class="profile-modal-input"
+          id="pico-callname"
+          type="text"
+          autocomplete="off"
+          placeholder="{{ _('Nama yang digunakan saat produksi') }}"
+          maxlength="100"
+        />
+      </div>
+
+      {# Jenis Kelamin #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="pico-gender">
+          {{ _('Jenis Kelamin') }}
+          <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
+        </label>
+        <select
+          class="profile-modal-input profile-modal-select"
+          id="pico-gender"
+        >
+          <option value="">— {{ _('Pilih') }} —</option>
+          <option value="male">{{ _('Laki-laki') }}</option>
+          <option value="female">{{ _('Perempuan') }}</option>
+          <option value="other">{{ _('Lainnya') }}</option>
+        </select>
+      </div>
+
+      {# Ukuran tubuh — body visualizer #}
+      <div class="pico-body-section">
+        <div class="pico-body-label-row">
+          <span class="pico-body-section-title">{{ _('Ukuran Tubuh') }}</span>
+          <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
+        </div>
+        <div class="pico-body-layout">
+          {# SVG Silhouette #}
+          <div class="pico-body-visual" aria-hidden="true">
+            <svg
+              id="pico-body-svg"
+              viewBox="0 0 100 220"
+              xmlns="http://www.w3.org/2000/svg"
+              class="pico-silhouette"
+            >
+              {# ── Height bracket (right side) ── #}
+              <line
+                id="pico-dim-line-h"
+                class="pico-dim-line"
+                x1="83"
+                y1="8"
+                x2="83"
+                y2="160"
+              />
+              <line class="pico-dim-tick" x1="80" y1="8" x2="86" y2="8" />
+              <line
+                id="pico-dim-tick-h-bot"
+                class="pico-dim-tick"
+                x1="80"
+                y1="160"
+                x2="86"
+                y2="160"
+              />
+              <text
+                id="pico-dim-height"
+                class="pico-dim-text"
+                x="90"
+                y="84"
+                transform="rotate(90,90,84)"
+              >
+                —
+              </text>
+
+              {# ── Head (fixed, never moves) ── #}
+              <ellipse id="pico-head" cx="45" cy="16" rx="11" ry="12" />
+
+              {# ── Neck (fixed) ── #}
+              <rect id="pico-neck" x="40" y="27" width="10" height="6" rx="2" />
+
+              {# ── Torso (height = total − head/neck − legs) ── #}
+              <rect
+                id="pico-torso"
+                x="28"
+                y="33"
+                width="34"
+                height="48"
+                rx="5"
+              />
+
+              {# ── Left arm (top anchored to torso top) ── #}
+              <g id="pico-arm-left">
+                <rect
+                  id="pico-arm-left-rect"
+                  x="18"
+                  y="33"
+                  width="10"
+                  height="36"
+                  rx="4"
+                />
+                {# Arm bracket (left side) #}
+                <line
+                  id="pico-arm-dim-line"
+                  class="pico-dim-line"
+                  x1="7"
+                  y1="33"
+                  x2="7"
+                  y2="69"
+                />
+                <line
+                  id="pico-arm-dim-tick-top"
+                  class="pico-dim-tick"
+                  x1="4"
+                  y1="33"
+                  x2="10"
+                  y2="33"
+                />
+                <line
+                  id="pico-arm-dim-tick-bot"
+                  class="pico-dim-tick"
+                  x1="4"
+                  y1="69"
+                  x2="10"
+                  y2="69"
+                />
+                <text
+                  id="pico-dim-arm"
+                  class="pico-dim-text"
+                  x="2"
+                  y="51"
+                  transform="rotate(-90,2,51)"
+                >
+                  —
+                </text>
+              </g>
+
+              {# ── Right arm (mirror, follows left arm) ── #}
+              <rect
+                id="pico-arm-right-rect"
+                x="62"
+                y="33"
+                width="10"
+                height="36"
+                rx="4"
+                class="pico-right-side"
+              />
+
+              {# ── Left leg (top anchored to torso bottom) ── #}
+              <g id="pico-leg-left">
+                <rect
+                  id="pico-leg-left-rect"
+                  x="29"
+                  y="81"
+                  width="14"
+                  height="60"
+                  rx="5"
+                />
+                {# Leg bracket (left side) #}
+                <line
+                  id="pico-leg-dim-line"
+                  class="pico-dim-line"
+                  x1="7"
+                  y1="81"
+                  x2="7"
+                  y2="141"
+                />
+                <line
+                  id="pico-leg-dim-tick-top"
+                  class="pico-dim-tick"
+                  x1="4"
+                  y1="81"
+                  x2="10"
+                  y2="81"
+                />
+                <line
+                  id="pico-leg-dim-tick-bot"
+                  class="pico-dim-tick"
+                  x1="4"
+                  y1="141"
+                  x2="10"
+                  y2="141"
+                />
+                <text
+                  id="pico-dim-leg"
+                  class="pico-dim-text"
+                  x="2"
+                  y="111"
+                  transform="rotate(-90,2,111)"
+                >
+                  —
+                </text>
+              </g>
+
+              {# ── Right leg (mirror, follows left leg) ── #}
+              <rect
+                id="pico-leg-right-rect"
+                x="47"
+                y="81"
+                width="14"
+                height="60"
+                rx="5"
+                class="pico-right-side"
+              />
+
+              {# ── Feet ── #}
+              <ellipse id="pico-foot-left" cx="36" cy="143" rx="9" ry="4" />
+              <ellipse
+                id="pico-foot-right"
+                cx="54"
+                cy="143"
+                rx="9"
+                ry="4"
+                class="pico-right-side"
+              />
+            </svg>
+          </div>
+
+          {# Input fields #}
+          <div class="pico-body-inputs">
+            <div class="pico-body-input-row" data-measure="height">
+              <div class="pico-body-input-icon pico-body-input-icon--height">
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <line x1="8" y1="1" x2="8" y2="15" />
+                  <polyline points="5,4 8,1 11,4" />
+                  <polyline points="5,12 8,15 11,12" />
+                </svg>
+              </div>
+              <div class="pico-body-input-wrap">
+                <label class="pico-body-input-label" for="pico-height"
+                  >{{ _('Tinggi Badan') }}</label
+                >
+                <div class="pico-body-input-field-row">
+                  <input
+                    class="profile-modal-input pico-body-input"
+                    id="pico-height"
+                    type="number"
+                    inputmode="decimal"
+                    min="50"
+                    max="250"
+                    step="0.1"
+                    placeholder="170"
+                  />
+                  <span class="pico-body-unit">cm</span>
+                </div>
+                <span
+                  class="profile-modal-error"
+                  id="pico-height-error"
+                  role="alert"
+                ></span>
+              </div>
+            </div>
+
+            <div class="pico-body-input-row" data-measure="arm">
+              <div class="pico-body-input-icon pico-body-input-icon--arm">
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <line x1="3" y1="8" x2="13" y2="8" />
+                  <polyline points="6,5 3,8 6,11" />
+                  <line x1="8" y1="3" x2="8" y2="13" opacity="0.35" />
+                </svg>
+              </div>
+              <div class="pico-body-input-wrap">
+                <label class="pico-body-input-label" for="pico-arm"
+                  >{{ _('Panjang Lengan') }}</label
+                >
+                <div class="pico-body-input-field-row">
+                  <input
+                    class="profile-modal-input pico-body-input"
+                    id="pico-arm"
+                    type="number"
+                    inputmode="decimal"
+                    min="30"
+                    max="150"
+                    step="0.1"
+                    placeholder="65"
+                  />
+                  <span class="pico-body-unit">cm</span>
+                </div>
+                <span
+                  class="profile-modal-error"
+                  id="pico-arm-error"
+                  role="alert"
+                ></span>
+              </div>
+            </div>
+
+            <div class="pico-body-input-row" data-measure="leg">
+              <div class="pico-body-input-icon pico-body-input-icon--leg">
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <line x1="8" y1="2" x2="8" y2="14" />
+                  <polyline points="5,5 8,2 11,5" />
+                  <line x1="4" y1="9" x2="12" y2="9" opacity="0.35" />
+                </svg>
+              </div>
+              <div class="pico-body-input-wrap">
+                <label class="pico-body-input-label" for="pico-leg"
+                  >{{ _('Panjang Kaki') }}</label
+                >
+                <div class="pico-body-input-field-row">
+                  <input
+                    class="profile-modal-input pico-body-input"
+                    id="pico-leg"
+                    type="number"
+                    inputmode="decimal"
+                    min="30"
+                    max="150"
+                    step="0.1"
+                    placeholder="80"
+                  />
+                  <span class="pico-body-unit">cm</span>
+                </div>
+                <span
+                  class="profile-modal-error"
+                  id="pico-leg-error"
+                  role="alert"
+                ></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# Catatan #}
+      <div class="profile-bank-field-group">
+        <label class="profile-modal-label" for="pico-notes">
+          {{ _('Catatan') }}
+          <span class="profile-bank-optional">{{ _('(opsional)') }}</span>
+        </label>
+        <textarea
+          class="profile-modal-input profile-modal-textarea"
+          id="pico-notes"
+          rows="3"
+          maxlength="500"
+          placeholder="{{ _('Informasi tambahan tentang akun Pico…') }}"
+        ></textarea>
+      </div>
+
+      <span
+        class="profile-modal-error"
+        id="pico-general-error"
+        role="alert"
+      ></span>
+    </div>
+    <div class="profile-modal-footer pmod-footer">
+      <button class="pmod-btn-cancel" id="pico-modal-cancel">
+        {{ _('Batal') }}
+      </button>
+      <button class="pmod-btn-save" id="pico-modal-save">
+        <span class="profile-spinner" id="pico-spinner"></span>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          width="15"
+          height="15"
+          aria-hidden="true"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        {{ _('Simpan Data Pico') }}
       </button>
     </div>
   </div>

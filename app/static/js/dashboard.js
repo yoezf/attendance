@@ -1,6 +1,7 @@
 /**
  * dashboard.js — Manager dashboard interactions
- * Depends on: window.APP (injected by dashboard.html)
+ * Depends on: window.I18N, window.CHECKIN_STATE, window.CHECKOUT_TOO_EARLY,
+ *             window.CHECKOUT_OPEN, window.CSRF_TOKEN (injected by dashboard.html)
  *
  * filterTable() mendukung 7 shift: shift_3, shift_1, management,
  * shift_4, shift_2, shift_5, shift_6 — filter status dan shift
@@ -16,6 +17,8 @@
  *             kini otomatis menyertakan X-CSRFToken.
  *  BUG-9 FIX: updateCheckinButton() — tampilkan jam buka check-in dari
  *             active_shift.checkin_open_before_minutes.
+ *  ISSUE 4 FIX: Ganti semua window.APP.I18N → window.I18N — window.APP tidak
+ *               pernah didefinisikan di template; window.I18N sudah di-set lengkap.
  */
 
 "use strict";
@@ -23,12 +26,12 @@
 /* ── CSRF & API helpers (BUG-7 FIX) ──────────────────────────────────────── */
 
 function getCsrfToken() {
-  if (window.APP && window.APP.CSRF_TOKEN) return window.APP.CSRF_TOKEN;
-  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (window.CSRF_TOKEN) return window.CSRF_TOKEN;
+  var meta = document.querySelector('meta[name="csrf-token"]');
   if (meta) return meta.getAttribute("content");
-  const input = document.querySelector('input[name="csrf_token"]');
+  var input = document.querySelector('input[name="csrf_token"]');
   if (input) return input.value;
-  return window.CSRF_TOKEN || "";
+  return "";
 }
 
 async function apiFetch(url, method, body) {
@@ -54,6 +57,8 @@ async function apiFetch(url, method, body) {
  * - Jika keduanya false             → sembunyikan
  *
  * Ini mencegah kasus jam 02:43 bisa klik checkout saat shift belum dimulai.
+ *
+ * ISSUE 4 FIX: Ganti window.APP.I18N → window.I18N
  *
  * @param {object} ctx
  *   ctx.today_log.check_in_at   {string|null}
@@ -82,8 +87,9 @@ function updateCheckoutButton(ctx) {
     btn.classList.remove("btn-checkin-out");
     btn.classList.add("btn-checkin-out-early");
     if (ctx.checkout_open && note) {
+      /* ISSUE 4 FIX: window.APP.I18N → window.I18N */
       note.textContent = (
-        window.APP.I18N.checkoutOpenAt ||
+        window.I18N.checkoutOpenAt ||
         "Check-out tersedia mulai pukul {time} WIB."
       ).replace("{time}", ctx.checkout_open);
     }
@@ -120,8 +126,9 @@ function updateCheckinButton(ctx) {
       const openM = ((totalMins % 60) + 60) % 60;
       const openStr =
         String(openH).padStart(2, "0") + ":" + String(openM).padStart(2, "0");
+      /* ISSUE 4 FIX: window.APP.I18N → window.I18N */
       status.textContent = (
-        window.APP.I18N.checkinOpenAt || "Check-in dibuka pukul {time} WIB"
+        window.I18N.checkinOpenAt || "Check-in dibuka pukul {time} WIB"
       ).replace("{time}", openStr);
     }
   } else if (ctx.past_cutoff) {
@@ -129,12 +136,13 @@ function updateCheckinButton(ctx) {
     btn.classList.add("btn-checkin-done");
     btn.classList.remove("btn-checkin-in");
     const cutoff = ctx.active_shift ? ctx.active_shift.cutoff : null;
+    /* ISSUE 4 FIX: window.APP.I18N → window.I18N */
     status.textContent = cutoff
       ? (
-          window.APP.I18N.cutoffReachedAt ||
+          window.I18N.cutoffReachedAt ||
           "Absensi sudah ditutup (cutoff: {cutoff})"
         ).replace("{cutoff}", cutoff)
-      : window.APP.I18N.checkInCutoffPassed ||
+      : window.I18N.checkInCutoffPassed ||
         "Batas waktu check-in telah terlewati.";
   } else {
     btn.classList.remove("btn-checkin-done");
@@ -191,7 +199,8 @@ function _updateVisibleCount() {
 
 /* ── Leave review ─────────────────────────────────────────────────────────── */
 function reviewLeave(id, action) {
-  const I18N = window.APP.I18N;
+  /* ISSUE 4 FIX: window.APP.I18N → window.I18N */
+  const I18N = window.I18N || {};
   const msg = action === "approved" ? I18N.confirmApprove : I18N.confirmReject;
   if (!confirm(msg)) return;
 
@@ -205,7 +214,7 @@ function reviewLeave(id, action) {
       el.style.opacity = "0";
       setTimeout(() => el.remove(), 320);
     })
-    .catch(() => alert(window.APP.I18N.requestError));
+    .catch(() => alert(window.I18N.requestError || "Terjadi kesalahan. Coba lagi."));
 }
 
 /* ── Notifications ────────────────────────────────────────────────────────── */

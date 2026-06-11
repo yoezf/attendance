@@ -438,11 +438,16 @@ def _dedup_logs_by_date(logs: list) -> list:
 
 
 def _late_tier(minutes: int) -> str:
-    """Klasifikasi tier keterlambatan untuk payroll."""
-    if minutes <= 0:
+    """Klasifikasi tier keterlambatan untuk payroll.
+
+    [BUG-LATE-TIER FIX] Ubah batas guard dari <= 0 menjadi < 0.
+    minutes == 0 (boundary <1 menit penuh) tetap masuk tier1 karena
+    record sudah ber-status 'late' — artinya threshold sudah dilanggar.
+    """
+    if minutes < 0:
         return None
     if minutes <= 10:
-        return "tier1"   # 1–10 menit
+        return "tier1"   # 0–10 menit (termasuk boundary <1 mnt)
     if minutes <= 20:
         return "tier2"   # 11–20 menit
     if minutes <= 30:
@@ -471,11 +476,16 @@ def _summarize_logs(logs: list, dayoffs_by_date: dict = None) -> dict:
         result[key] += 1
 
         # Late tier tracking
-        if log.status in ("late",) and (log.late_minutes or 0) > 0:
-            tier = _late_tier(log.late_minutes)
+        # [BUG-LATE-TIER FIX] Hapus gate (late_minutes > 0): setiap record
+        # status='late' wajib masuk tepat satu tier. Record dengan late_minutes=0
+        # (boundary <1 mnt) masuk tier1 via _late_tier(0). Ini menjamin
+        # sum(tier1..tier4) == s.late untuk semua karyawan tanpa sentuh DB.
+        if log.status == "late":
+            minutes = log.late_minutes or 0
+            tier = _late_tier(minutes)
             if tier:
                 result["late_" + tier] += 1
-            result["total_late_min"] += (log.late_minutes or 0)
+            result["total_late_min"] += minutes
 
         # Libur breakdown — dari company_day_off.dayoff_type
         # Fallback ke dayoffs_by_date jika FK company_day_off_id tidak ter-set
@@ -2030,12 +2040,34 @@ def shift_swap_respond(swap_id: str):
     req_office_id = req_uo.office_id if req_uo else None
     tgt_office_id = tgt_uo.office_id if tgt_uo else None
 
+    # FIX: Ambil work_days dari schedule aktif masing-masing pihak di tanggal swap,
+    # bukan hardcode list(range(0,5)) yang 0-indexed dan melewatkan Jumat & Sabtu.
+    def _resolve_work_days(uid: str, on_date) -> list:
+        sched = WorkSchedule.query.filter(
+            WorkSchedule.user_id        == uid,
+            WorkSchedule.effective_from <= on_date,
+            db.or_(
+                WorkSchedule.effective_until == None,   # noqa: E711
+                WorkSchedule.effective_until >= on_date,
+            ),
+        ).order_by(WorkSchedule.effective_from.desc()).first()
+        if sched and sched.work_days:
+            wd = list(sched.work_days)
+            # Normalisasi: jika ada nilai 0, data lama 0-indexed → geser ke 1-indexed
+            if 0 in wd:
+                wd = [d + 1 for d in wd]
+            return wd
+        return list(DEFAULT_WORK_DAYS)  # fallback: Senin–Sabtu [1,2,3,4,5,6]
+
+    req_work_days = _resolve_work_days(swap_req.requester_id, swap_req.swap_date)
+    tgt_work_days = _resolve_work_days(swap_req.target_id,    swap_req.swap_date)
+
     ws_req = WorkSchedule(
         id             = str(__import__("uuid").uuid4()),
         user_id        = swap_req.requester_id,
         office_id      = req_office_id or tgt_office_id,
         shift_id       = swap_req.target_shift_id,    # A dapat shift B
-        work_days      = list(range(0, 5)),            # Mon–Fri (override berlaku setiap hari kerja)
+        work_days      = req_work_days,
         day_off_day    = [],
         effective_from = swap_req.swap_date,
         effective_until= eff_until,
@@ -2047,7 +2079,7 @@ def shift_swap_respond(swap_id: str):
         user_id        = swap_req.target_id,
         office_id      = tgt_office_id or req_office_id,
         shift_id       = swap_req.requester_shift_id,  # B dapat shift A
-        work_days      = list(range(0, 5)),
+        work_days      = tgt_work_days,
         day_off_day    = [],
         effective_from = swap_req.swap_date,
         effective_until= eff_until,
@@ -2317,16 +2349,21 @@ def profile():
       open_checkin_time → time — waktu buka check-in dihitung dari
                           shift.work_start - checkin_open_before_minutes
                           (atau None jika shift tidak ada / work_start None)
- 
+      week_dayoff_map   → dict {isoweekday(1–7): dayoff_type str}
+                          berisi hari-hari yang libur pada minggu kalender saat ini
+                          (Senin s.d. Minggu), diambil dari CompanyDayOff.
+                          Default karyawan: Senin–Sabtu kerja, Minggu TIDAK otomatis
+                          libur — manajer harus set entri 'mingguan' di kalender.
+
     FASE 1 FIX: open_checkin_time dihitung di sini karena model Shift tidak
     memiliki atribut open_checkin; nilai ini dipakai di profile.html sebagai
     pengganti shift.open_checkin yang tidak ada.
     """
     today = today_wib()
- 
+
     # ── Shift aktif ─────────────────────────────────────────────────────────
     shift = get_user_shift(current_user)
- 
+
     # ── FASE 1 FIX: Hitung waktu buka check-in ──────────────────────────────
     # Model Shift tidak punya atribut open_checkin — hitung dari work_start.
     # Logika sama dengan is_too_early_for_user() & _build_checkin_status().
@@ -2338,7 +2375,7 @@ def profile():
             open_checkin_time = open_dt.time()
         except Exception:
             open_checkin_time = None
- 
+
     # ── Rekening bank utama ──────────────────────────────────────────────────
     bank = (
         BankAccount.query
@@ -2351,7 +2388,7 @@ def profile():
             .filter_by(user_id=current_user.id, deleted_at=None)
             .first()
         )
- 
+
     # ── Jadwal kerja aktif ───────────────────────────────────────────────────
     schedule = (
         WorkSchedule.query
@@ -2366,13 +2403,48 @@ def profile():
         .order_by(WorkSchedule.effective_from.desc())
         .first()
     )
- 
+
+    # ── Libur perusahaan minggu ini (Senin–Minggu) ───────────────────────────
+    # Ambil rentang Senin s.d. Minggu dari minggu kalender saat ini.
+    # week_dayoff_map: {isoweekday: dayoff_type} — hanya hari yang ada entri libur.
+    # Karyawan default bekerja Senin–Sabtu; Minggu libur HANYA jika manajer
+    # mendaftarkannya di kalender (dayoff_type='mingguan').
+    # Hari lain (nasional, bersama, perusahaan) juga masuk sebagai libur.
+    week_start = today - timedelta(days=today.isoweekday() - 1)  # Senin minggu ini
+    week_end   = week_start + timedelta(days=6)                   # Minggu minggu ini
+
+    week_dayoffs = (
+        CompanyDayOff.query
+        .filter(
+            CompanyDayOff.date >= week_start,
+            CompanyDayOff.date <= week_end,
+        )
+        .order_by(CompanyDayOff.date.asc())
+        .all()
+    )
+
+    # Bangun map: isoweekday (1=Sen…7=Min) → dayoff_type
+    # Jika satu hari punya >1 entri (misal nasional + perusahaan), pakai yang pertama.
+    week_dayoff_map = {}
+    for d in week_dayoffs:
+        iso = d.date.isoweekday()  # 1=Senin … 7=Minggu
+        if iso not in week_dayoff_map:
+            week_dayoff_map[iso] = d.dayoff_type
+
+    # ── Akun Pico ────────────────────────────────────────────────────────────
+    pico_account = None
+    pa = current_user.pico_account
+    if pa and pa.deleted_at is None:
+        pico_account = pa
+
     return render_template(
         "employee/profile.html",
         shift             = shift,
         bank              = bank,
         schedule          = schedule,
-        open_checkin_time = open_checkin_time,   # ← FASE 1 FIX: ditambahkan
+        open_checkin_time = open_checkin_time,   # ← FASE 1 FIX
+        week_dayoff_map   = week_dayoff_map,      # ← BARU: libur minggu ini
+        pico_account      = pico_account,
     )
 
 
@@ -2708,6 +2780,119 @@ def profile_update_bank():
         current_app.logger.error(
             f"[profile_update_bank] ERROR user={current_user.id}: {exc}",
             exc_info=True,
+        )
+        return jsonify({"ok": False, "error": "Gagal menyimpan. Coba lagi."}), 500
+
+
+# =============================================================================
+#  POST /employee/profile/update-pico  → update akun Pico (self-assessment)
+# =============================================================================
+
+@employee_bp.route("/profile/update-pico", methods=["POST"])
+@login_required
+@role_required(ROLE_EMPLOYEE)
+def profile_update_pico():
+    """
+    Upsert data akun Pico milik karyawan yang sedang login.
+    Bisa diisi sendiri (self-assessment) maupun oleh manajer via endpoint terpisah.
+    Body JSON: { pico_username, call_name, gender, height_cm, arm_length_cm, leg_length_cm, notes }
+    Response : { ok: true } | { ok: false, error, field? }
+    """
+    data = request.get_json(silent=True) or {}
+
+    pico_username = (data.get("pico_username") or "").strip()
+    if not pico_username:
+        return jsonify({"ok": False, "error": "Username Pico wajib diisi.", "field": "pico_username"}), 400
+    if len(pico_username) > 100:
+        return jsonify({"ok": False, "error": "Username Pico maksimal 100 karakter.", "field": "pico_username"}), 400
+
+    call_name = (data.get("call_name") or "").strip() or None
+    gender    = data.get("gender") or None
+    if gender and gender not in ("male", "female", "other"):
+        gender = None
+    notes = (data.get("notes") or "").strip()[:500] or None
+
+    def _to_dec(val, label, lo, hi):
+        if val in (None, ""):
+            return None, None
+        try:
+            v = float(val)
+        except (ValueError, TypeError):
+            return None, f"{label} harus berupa angka."
+        if v <= 0:
+            return None, None
+        if not (lo <= v <= hi):
+            return None, f"{label} harus antara {lo}–{hi} cm."
+        return v, None
+
+    height_cm,     err_h = _to_dec(data.get("height_cm"),     "Tinggi badan",  50,  250)
+    arm_length_cm, err_a = _to_dec(data.get("arm_length_cm"), "Panjang lengan", 30, 150)
+    leg_length_cm, err_l = _to_dec(data.get("leg_length_cm"), "Panjang kaki",  30,  150)
+
+    if err_h:
+        return jsonify({"ok": False, "error": err_h, "field": "height_cm"}), 400
+    if err_a:
+        return jsonify({"ok": False, "error": err_a, "field": "arm_length_cm"}), 400
+    if err_l:
+        return jsonify({"ok": False, "error": err_l, "field": "leg_length_cm"}), 400
+
+    try:
+        pa = current_user.pico_account
+
+        if pa is None or pa.deleted_at is not None:
+            # Cek duplikasi username
+            conflict = PicoAccount.query.filter_by(pico_username=pico_username).first()
+            if conflict:
+                return jsonify({
+                    "ok": False,
+                    "error": f"Username Pico '{pico_username}' sudah terdaftar.",
+                    "field": "pico_username",
+                }), 409
+            pa = PicoAccount(
+                pico_username = pico_username,
+                call_name     = call_name,
+                user_id       = current_user.id,
+                gender        = gender,
+                height_cm     = height_cm,
+                arm_length_cm = arm_length_cm,
+                leg_length_cm = leg_length_cm,
+                notes         = notes,
+                status        = "active",
+            )
+            db.session.add(pa)
+            write_audit("pico_account.create_self", table="pico_accounts", record_id=pa.id,
+                        new_data={"pico_username": pico_username, "user_id": current_user.id})
+        else:
+            # Cek konflik username jika berubah
+            if pico_username != pa.pico_username:
+                conflict = PicoAccount.query.filter(
+                    PicoAccount.pico_username == pico_username,
+                    PicoAccount.id            != pa.id,
+                ).first()
+                if conflict:
+                    return jsonify({
+                        "ok": False,
+                        "error": f"Username Pico '{pico_username}' sudah dipakai akun lain.",
+                        "field": "pico_username",
+                    }), 409
+            old = {"pico_username": pa.pico_username}
+            pa.pico_username  = pico_username
+            pa.call_name      = call_name
+            pa.gender         = gender
+            pa.height_cm      = height_cm
+            pa.arm_length_cm  = arm_length_cm
+            pa.leg_length_cm  = leg_length_cm
+            pa.notes          = notes
+            write_audit("pico_account.update_self", table="pico_accounts", record_id=pa.id,
+                        old_data=old, new_data={"pico_username": pa.pico_username})
+
+        db.session.commit()
+        return jsonify({"ok": True})
+
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error(
+            f"[profile_update_pico] ERROR user={current_user.id}: {exc}", exc_info=True
         )
         return jsonify({"ok": False, "error": "Gagal menyimpan. Coba lagi."}), 500
 
@@ -4437,12 +4622,25 @@ def shift_schedule_swap():
     uo_a = UserOffice.query.filter_by(user_id=uid_a, is_primary=True).first()
     uo_b = UserOffice.query.filter_by(user_id=uid_b, is_primary=True).first()
 
+    # FIX: Ambil work_days dari schedule aktif masing-masing karyawan di tanggal swap.
+    # Normalisasi 0-indexed → 1-indexed untuk data lama yang mungkin sudah tersimpan salah.
+    def _norm_work_days(sched) -> list:
+        if sched and sched.work_days:
+            wd = list(sched.work_days)
+            if 0 in wd:
+                wd = [d + 1 for d in wd]
+            return wd
+        return list(DEFAULT_WORK_DAYS)  # fallback: Senin–Sabtu [1,2,3,4,5,6]
+
+    work_days_a = _norm_work_days(sched_a)
+    work_days_b = _norm_work_days(sched_b)
+
     db.session.add(WorkSchedule(
         id              = str(__import__("uuid").uuid4()),
         user_id         = uid_a,
         office_id       = (uo_a.office_id if uo_a else None) or sched_a.office_id,
         shift_id        = old_b,          # A dapat shift B
-        work_days       = list(range(0, 5)),
+        work_days       = work_days_a,
         day_off_day     = [],
         effective_from  = swap_date,
         effective_until = eff_until,
@@ -4454,7 +4652,7 @@ def shift_schedule_swap():
         user_id         = uid_b,
         office_id       = (uo_b.office_id if uo_b else None) or sched_b.office_id,
         shift_id        = old_a,          # B dapat shift A
-        work_days       = list(range(0, 5)),
+        work_days       = work_days_b,
         day_off_day     = [],
         effective_from  = swap_date,
         effective_until = eff_until,
@@ -5306,6 +5504,25 @@ def correction_submit():
         # jika negatif (data rusak di DB), jangan simpan nilai negatif
         else:
             log.working_minutes = None
+
+    # [BUG-LATE-RECALC FIX] Recalculate late_minutes setelah check_in_at dikoreksi.
+    # Nilai GPS lama di DB diganti berdasarkan check_in_at baru vs work_start shift.
+    if log.status == "late" and log.check_in_at:
+        if log.shift:
+            log.late_minutes = log.shift.late_minutes_for(log.check_in_at)
+        elif log.office:
+            tz_recalc = ZoneInfo(log.office.timezone or "Asia/Jakarta")
+            work_start_dt = datetime.combine(
+                effective_date, log.office.work_start
+            ).replace(tzinfo=tz_recalc)
+            log.late_minutes = max(
+                0, int((log.check_in_at - work_start_dt).total_seconds() / 60)
+            )
+        else:
+            log.late_minutes = 0
+    elif log.status != "late":
+        # Status dikoreksi ke non-late → hapus menit terlambat
+        log.late_minutes = 0
 
     log.source = "correction"
 
@@ -6574,7 +6791,7 @@ def reports():
 @role_required(ROLE_MANAGER)
 def backup_sql():
     """
-    Ekspor SELURUH database ke format SQL dump (INSERT OR IGNORE).
+    Ekspor SELURUH database ke format SQL dump (INSERT IGNORE).
     Mencakup semua 17 tabel dalam urutan FK-safe:
       offices → users → user_offices → shifts → work_schedules →
       company_day_offs → leave_requests → attendance_logs →
@@ -6586,7 +6803,7 @@ def backup_sql():
       - Gunakan SQLAlchemy text() untuk SELECT * FROM setiap tabel
       - Kolom dibaca dari result.keys()
       - Nilai di-escape manual (SQL-safe, tidak butuh library eksternal)
-      - Output: file .sql UTF-8 siap diimport ke DB yang sama (MySQL/SQLite)
+      - Output: file .sql UTF-8 siap diimport ke DB yang sama (MySQL)
     """
     import io as _io
     from datetime import datetime as _dt, date as _date, time as _time
@@ -6646,7 +6863,7 @@ def backup_sql():
     lines.append("-- FULL DATABASE BACKUP — CC Indonesia Attendance System")
     lines.append(f"-- Dibuat  : {now_str} WIB")
     lines.append(f"-- Oleh    : {current_user.full_name} ({current_user.email})")
-    lines.append("-- Format  : INSERT OR IGNORE (aman untuk re-import / restore)")
+    lines.append("-- Format  : INSERT IGNORE (MySQL — aman untuk re-import / restore)")
     lines.append("-- Tabel   : " + ", ".join(TABLE_ORDER))
     lines.append("-- =============================================================")
     lines.append("")
@@ -6677,7 +6894,7 @@ def backup_sql():
         for row in rows:
             vals = ", ".join(_escape(v) for v in row)
             lines.append(
-                f"INSERT OR IGNORE INTO `{table}` ({col_list}) VALUES ({vals});"
+                f"INSERT IGNORE INTO `{table}` ({col_list}) VALUES ({vals});"
             )
         grand_total += len(rows)
         lines.append("")
@@ -8676,17 +8893,40 @@ def mark_absent_at_cutoff(shift_type=None):
             ).first():
                 continue
 
-            # 7. Hari libur perusahaan? → SKIP
+            # 7. Hari libur perusahaan? → buat record day_off, jangan biarkan kosong.
+            # Karyawan yang tetap check-in (misal Security) akan override record ini
+            # via _do_checkin() yang mencari existing log dan meng-update statusnya.
             emp_office_ids = [
                 uo.office_id for uo in UserOffice.query.filter_by(user_id=emp.id).all()
             ]
-            if CompanyDayOff.query.filter(
+            company_dayoff = CompanyDayOff.query.filter(
                 CompanyDayOff.date == shift_date,
                 db.or_(
                     CompanyDayOff.applies_to == "all",
                     CompanyDayOff.office_id.in_(emp_office_ids),
                 ),
-            ).first():
+            ).first()
+
+            if company_dayoff:
+                user_office_do = UserOffice.query.filter_by(
+                    user_id=emp.id, is_primary=True
+                ).first()
+                if user_office_do:
+                    dayoff_log = AttendanceLog(
+                        user_id            = emp.id,
+                        office_id          = user_office_do.office_id,
+                        shift_id           = shift.id if shift else None,
+                        work_date          = shift_date,
+                        shift_date         = shift_date,
+                        status             = "day_off",
+                        source             = "system",
+                        company_day_off_id = company_dayoff.id,
+                    )
+                    db.session.add(dayoff_log)
+                    try:
+                        db.session.commit()
+                    except IntegrityError:
+                        db.session.rollback()
                 continue
 
             # 8. Apakah shift_date adalah hari kerja karyawan?
@@ -8699,10 +8939,16 @@ def mark_absent_at_cutoff(shift_type=None):
                 ),
             ).order_by(WorkSchedule.effective_from.desc()).first()
 
-            work_days = set(
-                schedule.work_days if (schedule and schedule.work_days)
-                else [1, 2, 3, 4, 5]
-            )
+            if schedule and schedule.work_days:
+                raw_wd = list(schedule.work_days)
+                # FIX: Normalisasi data lama yang tersimpan 0-indexed (dari swap lama).
+                # isoweekday() adalah 1-indexed (Senin=1 … Sabtu=6 … Minggu=7).
+                if 0 in raw_wd:
+                    raw_wd = [d + 1 for d in raw_wd]
+                work_days = set(raw_wd)
+            else:
+                # FIX: Default perusahaan Senin–Sabtu, bukan hanya Senin–Jumat.
+                work_days = DEFAULT_WORK_DAYS  # {1, 2, 3, 4, 5, 6}
 
             if shift_date.isoweekday() not in work_days:
                 continue

@@ -70,6 +70,19 @@
     });
   });
 
+  /* ── Fill eye icons on pwdm modal toggles (scoped, no dual-class conflict) ── */
+  document.querySelectorAll(".pwdm-eye").forEach((btn) => {
+    btn.innerHTML = EYE_OPEN;
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.target;
+      const input = document.getElementById(targetId);
+      if (!input) return;
+      const isPass = input.type === "password";
+      input.type = isPass ? "text" : "password";
+      btn.innerHTML = isPass ? EYE_CLOSED : EYE_OPEN;
+    });
+  });
+
   /* ══════════════════════════════════════════════════════════════════════════
      MODAL — Edit field (nama, telepon, rekening, bank, kota)
   ══════════════════════════════════════════════════════════════════════════ */
@@ -160,10 +173,11 @@
     });
   }
 
-  /* Buka modal dari semua tombol edit (kecuali password DAN tombol bank terintegrasi) */
+  /* Buka modal dari semua tombol edit
+     (kecuali password, bank terintegrasi, DAN pico — keduanya punya modal sendiri) */
   document
     .querySelectorAll(
-      ".profile-edit-btn:not(#btn-change-password):not(#btn-edit-bank)",
+      ".profile-edit-btn:not(#btn-change-password):not(#btn-edit-bank):not(#btn-edit-pico)",
     )
     .forEach((btn) => {
       btn.addEventListener("click", () => openEditModal(btn));
@@ -279,7 +293,9 @@
   });
 
   /* ══════════════════════════════════════════════════════════════════════════
-     MODAL — Ganti Kata Sandi
+     MODAL — Ganti Kata Sandi v2
+     Supports: step progress, per-field errors, requirements checklist,
+     strength bar, match indicator, thumb-zone CTA.
   ══════════════════════════════════════════════════════════════════════════ */
 
   const pwdModal = document.getElementById("password-modal");
@@ -287,26 +303,127 @@
   const pwdCancel = document.getElementById("pwd-modal-cancel");
   const pwdSave = document.getElementById("pwd-modal-save");
   const pwdSpinner = document.getElementById("pwd-spinner");
-  const pwdError = document.getElementById("pwd-error");
+  const pwdError = document.getElementById("pwd-error"); /* general */
   const pwdCurrent = document.getElementById("pwd-current");
   const pwdNew = document.getElementById("pwd-new");
   const pwdConfirm = document.getElementById("pwd-confirm");
-  const pwdStrength = document.getElementById("pwd-strength");
+  const pwdStrength = document.getElementById("pwd-strength"); /* label */
   const btnChangePwd = document.getElementById("btn-change-password");
 
+  /* Per-field error elements (new in v2) */
+  const pwdErrCurrent = document.getElementById("pwdm-error-current");
+  const pwdErrNew = document.getElementById("pwdm-error-new");
+  const pwdErrConfirm = document.getElementById("pwdm-error-confirm");
+
+  /* Step indicators */
+  const step1 = document.getElementById("step-1-indicator");
+  const step2 = document.getElementById("step-2-indicator");
+  const step3 = document.getElementById("step-3-indicator");
+
+  /* Strength bars + requirements */
+  const strengthWrap = document.getElementById("pwdm-strength-wrap");
+  const matchEl = document.getElementById("pwdm-match");
+
+  /* ── Per-field error helpers ── */
+  function setPwdFieldError(input, errEl, msg) {
+    if (input) input.classList.add("is-error");
+    if (input) input.classList.remove("is-ok");
+    if (errEl) errEl.textContent = msg;
+  }
+  function clearPwdFieldError(input, errEl) {
+    if (input) input.classList.remove("is-error");
+    if (errEl) errEl.textContent = "";
+  }
+  function setPwdFieldOk(input, errEl) {
+    if (input) {
+      input.classList.remove("is-error");
+      input.classList.add("is-ok");
+    }
+    if (errEl) errEl.textContent = "";
+  }
+
+  /* ── Update step progress ── */
+  function updateSteps() {
+    const hasCurrent = pwdCurrent && pwdCurrent.value.trim().length > 0;
+    const hasNew = pwdNew && pwdNew.value.trim().length >= 8;
+    const hasMatch =
+      pwdConfirm &&
+      pwdConfirm.value.trim() === pwdNew.value.trim() &&
+      pwdConfirm.value.trim().length > 0;
+
+    /* step 1 */
+    if (step1) {
+      step1.classList.toggle("pwdm-step--active", !hasCurrent);
+      step1.classList.toggle("pwdm-step--done", hasCurrent);
+    }
+    /* step 2 */
+    if (step2) {
+      step2.classList.toggle("pwdm-step--active", hasCurrent && !hasNew);
+      step2.classList.toggle("pwdm-step--done", hasCurrent && hasNew);
+    }
+    /* step 3 */
+    if (step3) {
+      step3.classList.toggle(
+        "pwdm-step--active",
+        hasCurrent && hasNew && !hasMatch,
+      );
+      step3.classList.toggle(
+        "pwdm-step--done",
+        hasCurrent && hasNew && hasMatch,
+      );
+    }
+    /* line between step 1-2 */
+    const line1 = step1 && step1.nextElementSibling;
+    if (line1) line1.classList.toggle("pwdm-step-line--done", hasCurrent);
+    /* line between step 2-3 */
+    const line2 = step2 && step2.nextElementSibling;
+    if (line2)
+      line2.classList.toggle("pwdm-step-line--done", hasCurrent && hasNew);
+  }
+
+  /* ── Open / close ── */
   function openPwdModal() {
     [pwdCurrent, pwdNew, pwdConfirm].forEach((i) => {
+      if (!i) return;
       i.value = "";
-      i.classList.remove("is-error");
+      i.classList.remove("is-error", "is-ok");
+      i.type = "password"; /* reset visibility state */
     });
-    clearError(pwdError);
+    /* Re-inject eye icons — ensures SVG is present even if DOMContentLoaded
+       ran before all pwdm buttons were queryable (e.g. lazy-render scenarios) */
+    pwdModal.querySelectorAll(".pwdm-eye").forEach((btn) => {
+      btn.innerHTML = EYE_OPEN;
+    });
+    [pwdErrCurrent, pwdErrNew, pwdErrConfirm, pwdError].forEach((e) => {
+      if (e) e.textContent = "";
+    });
     if (pwdStrength) {
       pwdStrength.textContent = "";
-      pwdStrength.className = "profile-pwd-strength";
+      pwdStrength.className = "pwdm-strength-label";
     }
-    pwdSave.disabled = false;
+    if (strengthWrap) {
+      strengthWrap.classList.remove("is-visible");
+      strengthWrap.removeAttribute("data-strength");
+    }
+    if (matchEl) {
+      matchEl.textContent = "";
+      matchEl.className = "pwdm-match";
+    }
+    /* Reset requirements */
+    document.querySelectorAll(".pwdm-req").forEach((r) => {
+      r.classList.remove("is-met", "is-fail");
+    });
+    if (pwdSave) pwdSave.disabled = false;
+    /* Reset steps */
+    [step1, step2, step3].forEach((s, i) => {
+      if (!s) return;
+      s.className = "pwdm-step" + (i === 0 ? " pwdm-step--active" : "");
+    });
+    document
+      .querySelectorAll(".pwdm-step-line")
+      .forEach((l) => l.classList.remove("pwdm-step-line--done"));
     pwdModal.classList.add("is-open");
-    setTimeout(() => pwdCurrent.focus(), 80);
+    setTimeout(() => pwdCurrent && pwdCurrent.focus(), 80);
   }
 
   function closePwdModal() {
@@ -316,18 +433,45 @@
   if (btnChangePwd) btnChangePwd.addEventListener("click", openPwdModal);
   if (pwdClose) pwdClose.addEventListener("click", closePwdModal);
   if (pwdCancel) pwdCancel.addEventListener("click", closePwdModal);
-  pwdModal.addEventListener("click", (e) => {
-    if (e.target === pwdModal) closePwdModal();
-  });
+  if (pwdModal) {
+    pwdModal.addEventListener("click", (e) => {
+      if (e.target === pwdModal) closePwdModal();
+    });
+  }
 
-  /* Password strength meter */
+  /* ── Step update on current field ── */
+  if (pwdCurrent) {
+    pwdCurrent.addEventListener("input", () => {
+      clearPwdFieldError(pwdCurrent, pwdErrCurrent);
+      updateSteps();
+    });
+    pwdCurrent.addEventListener("blur", () => {
+      if (!pwdCurrent.value.trim()) {
+        setPwdFieldError(
+          pwdCurrent,
+          pwdErrCurrent,
+          "Kata sandi saat ini harus diisi.",
+        );
+      }
+      updateSteps();
+    });
+  }
+
+  /* ── Strength meter + requirements ── */
   const STRENGTH_LEVELS = [
-    { label: "Sangat Lemah", cls: "strength-very-weak", min: 0 },
-    { label: "Lemah", cls: "strength-weak", min: 6 },
-    { label: "Cukup", cls: "strength-fair", min: 8 },
-    { label: "Kuat", cls: "strength-strong", min: 10 },
-    { label: "Sangat Kuat", cls: "strength-very-strong", min: 12 },
+    { label: "Sangat Lemah", cls: "strength-very-weak", score: 0, bars: 1 },
+    { label: "Lemah", cls: "strength-weak", score: 1, bars: 2 },
+    { label: "Cukup", cls: "strength-fair", score: 3, bars: 3 },
+    { label: "Kuat", cls: "strength-strong", score: 4, bars: 4 },
+    { label: "Sangat Kuat", cls: "strength-very-strong", score: 5, bars: 4 },
   ];
+
+  const RULES = {
+    length: (p) => p.length >= 8,
+    upper: (p) => /[A-Z]/.test(p),
+    number: (p) => /[0-9]/.test(p),
+    special: (p) => /[^A-Za-z0-9]/.test(p),
+  };
 
   function measureStrength(pwd) {
     let score = 0;
@@ -337,78 +481,152 @@
     if (/[a-z]/.test(pwd)) score++;
     if (/[0-9]/.test(pwd)) score++;
     if (/[^A-Za-z0-9]/.test(pwd)) score++;
-    return Math.min(score, STRENGTH_LEVELS.length - 1);
+    /* Map raw score (0-6) to 5 levels */
+    if (score <= 1) return 0;
+    if (score === 2) return 1;
+    if (score === 3) return 2;
+    if (score === 4) return 3;
+    return 4;
   }
 
-  if (pwdNew && pwdStrength) {
+  if (pwdNew) {
     pwdNew.addEventListener("input", () => {
       const val = pwdNew.value;
+      clearPwdFieldError(pwdNew, pwdErrNew);
+
+      /* Requirements checklist */
+      document.querySelectorAll(".pwdm-req[data-rule]").forEach((el) => {
+        const rule = el.dataset.rule;
+        if (RULES[rule]) {
+          const met = RULES[rule](val);
+          el.classList.toggle("is-met", met && val.length > 0);
+          el.classList.toggle("is-fail", !met && val.length > 0);
+        }
+      });
+
       if (!val) {
-        pwdStrength.textContent = "";
-        pwdStrength.className = "profile-pwd-strength";
+        if (strengthWrap) {
+          strengthWrap.classList.remove("is-visible");
+          strengthWrap.removeAttribute("data-strength");
+        }
+        if (pwdStrength) {
+          pwdStrength.textContent = "";
+          pwdStrength.className = "pwdm-strength-label";
+        }
+        updateSteps();
         return;
       }
+
+      /* Strength bars */
       const idx = measureStrength(val);
       const level = STRENGTH_LEVELS[idx];
-      pwdStrength.textContent = level.label;
-      pwdStrength.className = "profile-pwd-strength " + level.cls;
-      /* Jika confirm sudah diisi, re-validate live agar state sinkron */
-      if (pwdConfirm.value.trim()) {
-        if (pwdNew.value.trim() === pwdConfirm.value.trim()) {
-          pwdConfirm.classList.remove("is-error");
-          clearError(pwdError);
-        } else {
-          pwdConfirm.classList.add("is-error");
-          showError(pwdError, "Konfirmasi kata sandi tidak cocok.");
-        }
+      if (strengthWrap) {
+        strengthWrap.classList.add("is-visible");
+        strengthWrap.dataset.strength = String(idx + 1);
+      }
+      if (pwdStrength) {
+        pwdStrength.textContent = level.label;
+        pwdStrength.className = "pwdm-strength-label " + level.cls;
+      }
+
+      /* Re-check confirm live */
+      if (pwdConfirm && pwdConfirm.value.trim().length > 0) {
+        updateMatchIndicator();
+      }
+      updateSteps();
+    });
+
+    pwdNew.addEventListener("blur", () => {
+      if (pwdNew.value.trim().length > 0 && pwdNew.value.trim().length < 8) {
+        setPwdFieldError(
+          pwdNew,
+          pwdErrNew,
+          "Kata sandi baru minimal 8 karakter.",
+        );
       }
     });
   }
 
-  /* Live validation: hapus/tampilkan error confirm saat user sedang mengetik ulang */
+  /* ── Match indicator ── */
+  function updateMatchIndicator() {
+    if (!pwdConfirm || !matchEl) return;
+    const conf = pwdConfirm.value.trim();
+    const nw = pwdNew ? pwdNew.value.trim() : "";
+    if (!conf) {
+      matchEl.textContent = "";
+      matchEl.className = "pwdm-match";
+      clearPwdFieldError(pwdConfirm, pwdErrConfirm);
+      return;
+    }
+    if (conf === nw) {
+      matchEl.innerHTML = "✓ Kata sandi cocok";
+      matchEl.className = "pwdm-match pwdm-match--ok";
+      setPwdFieldOk(pwdConfirm, pwdErrConfirm);
+    } else {
+      matchEl.innerHTML = "✗ Kata sandi tidak cocok";
+      matchEl.className = "pwdm-match pwdm-match--fail";
+      pwdConfirm.classList.add("is-error");
+      pwdConfirm.classList.remove("is-ok");
+    }
+  }
+
   if (pwdConfirm) {
     pwdConfirm.addEventListener("input", () => {
-      if (pwdConfirm.value.trim() === pwdNew.value.trim()) {
-        pwdConfirm.classList.remove("is-error");
-        clearError(pwdError);
-      } else {
-        /* Hanya tampilkan error kalau field sudah pernah punya isi */
-        if (pwdConfirm.value.trim().length > 0) {
-          pwdConfirm.classList.add("is-error");
-        }
-      }
+      clearPwdFieldError(pwdConfirm, pwdErrConfirm);
+      updateMatchIndicator();
+      updateSteps();
     });
   }
 
-  /* Simpan password */
+  /* ── Save password ── */
   if (pwdSave) {
     pwdSave.addEventListener("click", async () => {
-      /* Trim spasi tak kasat mata yang kadang diinject browser/autofill */
-      const cur = pwdCurrent.value.trim();
-      const nw = pwdNew.value.trim();
-      const conf = pwdConfirm.value.trim();
+      const cur = pwdCurrent ? pwdCurrent.value.trim() : "";
+      const nw = pwdNew ? pwdNew.value.trim() : "";
+      const conf = pwdConfirm ? pwdConfirm.value.trim() : "";
 
-      [pwdCurrent, pwdNew, pwdConfirm].forEach((i) =>
-        i.classList.remove("is-error"),
-      );
-      clearError(pwdError);
+      /* Clear all per-field errors */
+      [pwdCurrent, pwdNew, pwdConfirm].forEach((i) => {
+        if (i) {
+          i.classList.remove("is-error");
+          i.classList.remove("is-ok");
+        }
+      });
+      [pwdErrCurrent, pwdErrNew, pwdErrConfirm, pwdError].forEach((e) => {
+        if (e) e.textContent = "";
+      });
 
+      /* Validate each field → show per-field error */
+      let valid = true;
       if (!cur) {
-        setInputError(pwdCurrent, pwdError, "Masukkan kata sandi saat ini.");
-        return;
+        setPwdFieldError(
+          pwdCurrent,
+          pwdErrCurrent,
+          "Kata sandi saat ini harus diisi.",
+        );
+        valid = false;
       }
       if (nw.length < 8) {
-        setInputError(pwdNew, pwdError, "Kata sandi baru minimal 8 karakter.");
-        return;
+        setPwdFieldError(
+          pwdNew,
+          pwdErrNew,
+          "Kata sandi baru minimal 8 karakter.",
+        );
+        valid = false;
       }
       if (nw !== conf) {
-        setInputError(
+        setPwdFieldError(
           pwdConfirm,
-          pwdError,
-          "Konfirmasi kata sandi tidak cocok.",
+          pwdErrConfirm,
+          "Konfirmasi tidak cocok dengan kata sandi baru.",
         );
-        return;
+        if (matchEl) {
+          matchEl.innerHTML = "✗ Kata sandi tidak cocok";
+          matchEl.className = "pwdm-match pwdm-match--fail";
+        }
+        valid = false;
       }
+      if (!valid) return;
 
       setSpinner(pwdSave, pwdSpinner, true);
 
@@ -416,12 +634,11 @@
         const data = await apiFetch("/employee/profile/change-password", {
           current_password: cur,
           new_password: nw,
-          confirm_password: conf /* FIX: backend memvalidasi field ini */,
+          confirm_password: conf,
         });
 
         if (data.ok) {
           closePwdModal();
-          /* Update tanggal terakhir ubah di UI */
           const changedEl = document.querySelector(
             ".profile-password-changed-at",
           );
@@ -435,9 +652,12 @@
             changedEl.textContent = "Diubah " + fmt;
           }
         } else {
-          showError(pwdError, data.error || "Gagal menyimpan kata sandi.");
+          const msg = data.error || "Gagal menyimpan kata sandi.";
+          /* Route error to the right field */
           if (data.error && data.error.toLowerCase().includes("saat ini")) {
-            pwdCurrent.classList.add("is-error");
+            setPwdFieldError(pwdCurrent, pwdErrCurrent, msg);
+          } else {
+            showError(pwdError, msg);
           }
         }
       } catch (err) {
@@ -991,4 +1211,434 @@
     },
     { capture: false },
   );
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     MODAL — Akun Pico
+  ══════════════════════════════════════════════════════════════════════════ */
+
+  const picoModal = document.getElementById("pico-modal");
+  const picoModalClose = document.getElementById("pico-modal-close");
+  const picoModalCancel = document.getElementById("pico-modal-cancel");
+  const picoModalSave = document.getElementById("pico-modal-save");
+  const picoSpinner = document.getElementById("pico-spinner");
+  const btnEditPico = document.getElementById("btn-edit-pico");
+
+  const picoUsername = document.getElementById("pico-username");
+  const picoCallname = document.getElementById("pico-callname");
+  const picoGender = document.getElementById("pico-gender");
+  const picoHeight = document.getElementById("pico-height");
+  const picoArm = document.getElementById("pico-arm");
+  const picoLeg = document.getElementById("pico-leg");
+  const picoNotes = document.getElementById("pico-notes");
+
+  const picoUsernameErr = document.getElementById("pico-username-error");
+  const picoHeightErr = document.getElementById("pico-height-error");
+  const picoArmErr = document.getElementById("pico-arm-error");
+  const picoLegErr = document.getElementById("pico-leg-error");
+  const picoGenErr = document.getElementById("pico-general-error");
+
+  function openPicoModal() {
+    if (!picoModal || !btnEditPico) return;
+    const d = btnEditPico.dataset;
+
+    picoUsername.value = d.username || "";
+    picoCallname.value = d.callname || "";
+    picoGender.value = d.gender || "";
+    picoHeight.value = d.height || "";
+    picoArm.value = d.arm || "";
+    picoLeg.value = d.leg || "";
+    picoNotes.value = d.notes || "";
+
+    [
+      picoUsernameErr,
+      picoHeightErr,
+      picoArmErr,
+      picoLegErr,
+      picoGenErr,
+    ].forEach((el) => {
+      if (el) el.textContent = "";
+    });
+    [picoUsername, picoHeight, picoArm, picoLeg].forEach((el) => {
+      if (el) el.classList.remove("is-error");
+    });
+
+    picoModal.classList.add("is-open");
+    setTimeout(() => picoUsername.focus(), 80);
+  }
+
+  function closePicoModal() {
+    if (!picoModal) return;
+    smoothClose(picoModal, null);
+  }
+
+  if (btnEditPico) btnEditPico.addEventListener("click", openPicoModal);
+  if (picoModalClose) picoModalClose.addEventListener("click", closePicoModal);
+  if (picoModalCancel)
+    picoModalCancel.addEventListener("click", closePicoModal);
+  if (picoModal) {
+    picoModal.addEventListener("click", (e) => {
+      if (e.target === picoModal) closePicoModal();
+    });
+  }
+
+  function _validateDecimal(input, errEl, label, lo, hi) {
+    const raw = (input.value || "").trim();
+    if (!raw) return null; // opsional — boleh kosong
+    const v = parseFloat(raw);
+    if (isNaN(v)) {
+      setInputError(input, errEl, `${label} harus berupa angka.`);
+      return false;
+    }
+    if (v < lo || v > hi) {
+      setInputError(input, errEl, `${label} harus antara ${lo}–${hi} cm.`);
+      return false;
+    }
+    clearInputError(input, errEl);
+    return true;
+  }
+
+  if (picoModalSave) {
+    picoModalSave.addEventListener("click", async () => {
+      // Reset errors
+      [
+        picoUsernameErr,
+        picoHeightErr,
+        picoArmErr,
+        picoLegErr,
+        picoGenErr,
+      ].forEach((el) => {
+        if (el) el.textContent = "";
+      });
+      [picoUsername, picoHeight, picoArm, picoLeg].forEach((el) => {
+        if (el) el.classList.remove("is-error");
+      });
+
+      const usernameVal = (picoUsername.value || "").trim();
+      if (!usernameVal) {
+        setInputError(
+          picoUsername,
+          picoUsernameErr,
+          "Username Pico wajib diisi.",
+        );
+        return;
+      }
+
+      let hasErr = false;
+      const rH = _validateDecimal(
+        picoHeight,
+        picoHeightErr,
+        "Tinggi badan",
+        50,
+        250,
+      );
+      const rA = _validateDecimal(
+        picoArm,
+        picoArmErr,
+        "Panjang lengan",
+        30,
+        150,
+      );
+      const rL = _validateDecimal(picoLeg, picoLegErr, "Panjang kaki", 30, 150);
+      if (rH === false || rA === false || rL === false) hasErr = true;
+      if (hasErr) return;
+
+      setSpinner(picoModalSave, picoSpinner, true);
+
+      try {
+        const res = await apiFetch("/employee/profile/update-pico", {
+          pico_username: usernameVal,
+          call_name: (picoCallname.value || "").trim() || null,
+          gender: picoGender.value || null,
+          height_cm: picoHeight.value ? parseFloat(picoHeight.value) : null,
+          arm_length_cm: picoArm.value ? parseFloat(picoArm.value) : null,
+          leg_length_cm: picoLeg.value ? parseFloat(picoLeg.value) : null,
+          notes: (picoNotes.value || "").trim() || null,
+        });
+
+        if (res.ok) {
+          /* Update tampilan di halaman */
+          const upd = (id, val, suffix) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.innerHTML = val
+              ? suffix
+                ? val + " " + suffix
+                : val
+              : '<span class="text-faint">—</span>';
+          };
+          upd("val-pico-username", usernameVal, "");
+          upd("val-pico-callname", (picoCallname.value || "").trim(), "");
+          const gMap = {
+            male: "Laki-laki",
+            female: "Perempuan",
+            other: "Lainnya",
+          };
+          upd("val-pico-gender", gMap[picoGender.value] || "", "");
+          upd(
+            "val-pico-height",
+            picoHeight.value ? parseFloat(picoHeight.value) : "",
+            "cm",
+          );
+          upd(
+            "val-pico-arm",
+            picoArm.value ? parseFloat(picoArm.value) : "",
+            "cm",
+          );
+          upd(
+            "val-pico-leg",
+            picoLeg.value ? parseFloat(picoLeg.value) : "",
+            "cm",
+          );
+          if (document.getElementById("val-pico-notes")) {
+            document.getElementById("val-pico-notes").textContent = (
+              picoNotes.value || ""
+            ).trim();
+          }
+
+          /* Update data-* pada tombol supaya re-open terisi benar */
+          if (btnEditPico) {
+            btnEditPico.dataset.username = usernameVal;
+            btnEditPico.dataset.callname = (picoCallname.value || "").trim();
+            btnEditPico.dataset.gender = picoGender.value || "";
+            btnEditPico.dataset.height = picoHeight.value || "";
+            btnEditPico.dataset.arm = picoArm.value || "";
+            btnEditPico.dataset.leg = picoLeg.value || "";
+            btnEditPico.dataset.notes = (picoNotes.value || "").trim();
+          }
+
+          closePicoModal();
+        } else {
+          const field = res.field || "";
+          if (field === "pico_username") {
+            setInputError(
+              picoUsername,
+              picoUsernameErr,
+              res.error || "Username tidak valid.",
+            );
+          } else if (field === "height_cm") {
+            setInputError(picoHeight, picoHeightErr, res.error);
+          } else if (field === "arm_length_cm") {
+            setInputError(picoArm, picoArmErr, res.error);
+          } else if (field === "leg_length_cm") {
+            setInputError(picoLeg, picoLegErr, res.error);
+          } else {
+            showError(picoGenErr, res.error || "Gagal menyimpan. Coba lagi.");
+          }
+        }
+      } catch (err) {
+        showError(picoGenErr, "Terjadi kesalahan jaringan.");
+      } finally {
+        setSpinner(picoModalSave, picoSpinner, false);
+      }
+    });
+  }
+
+  /* Escape menutup pico modal */
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (picoModal && picoModal.classList.contains("is-open")) closePicoModal();
+  });
+
+  /* ══════════════════════════════════════════════════════════════════════════
+     BODY VISUALIZER v4 — Model anatomis proporsional
+     ─────────────────────────────────────────────────
+     Referensi anatomi:
+       Kepala + leher  ≈ 14.5% dari tinggi badan
+       Torso (bahu→pinggul) + Kaki (pinggul→lantai) = 85.5% sisa
+       Kaki sebagai RASIO terhadap (tinggi − kepala):
+         leg_ratio = leg_cm / (h_cm × 0.855)
+         torso_px  = body_px × (1 − leg_ratio)
+       Lengan: rasio langsung terhadap tinggi (arm_cm / h_cm)
+               tidak ada cap — 110cm tetap lebih panjang dari 65cm
+
+     Constraint utama:
+       Tinggi sama → footCY selalu sama, berapapun panjang kaki.
+       Kaki lebih panjang → torso lebih pendek (saling mengimbangi).
+  ══════════════════════════════════════════════════════════════════════════ */
+
+  (function initBodyVisualizer() {
+    const svg = document.getElementById("pico-body-svg");
+    if (!svg) return;
+
+    /* ── Elemen SVG ── */
+    const torsoEl = document.getElementById("pico-torso");
+    const armLeftRect = document.getElementById("pico-arm-left-rect");
+    const armRightRect = document.getElementById("pico-arm-right-rect");
+    const legLeftRect = document.getElementById("pico-leg-left-rect");
+    const legRightRect = document.getElementById("pico-leg-right-rect");
+    const footLeft = document.getElementById("pico-foot-left");
+    const footRight = document.getElementById("pico-foot-right");
+
+    const armDimLine = document.getElementById("pico-arm-dim-line");
+    const armTickTop = document.getElementById("pico-arm-dim-tick-top");
+    const armTickBot = document.getElementById("pico-arm-dim-tick-bot");
+    const legDimLine = document.getElementById("pico-leg-dim-line");
+    const legTickTop = document.getElementById("pico-leg-dim-tick-top");
+    const legTickBot = document.getElementById("pico-leg-dim-tick-bot");
+    const heightDimLine = document.getElementById("pico-dim-line-h");
+    const heightTickBot = document.getElementById("pico-dim-tick-h-bot");
+    const dimHeight = document.getElementById("pico-dim-height");
+    const dimArm = document.getElementById("pico-dim-arm");
+    const dimLeg = document.getElementById("pico-dim-leg");
+
+    /* ── Konstanta layout (viewBox units) ──
+       viewBox = 0 0 100 220
+       Kepala (ellipse cy=16, ry=12): top=4
+       Leher  (rect y=27, h=6):       bottom=33
+       TORSO_TOP = 33 (fixed, tidak pernah bergerak)
+
+       Skala: 170cm → total_px = 140  (px/cm = 140/170 ≈ 0.8235)
+       Kepala+leher = 14.5% × total_px
+    */
+    const HEAD_TOP = 4;
+    const TORSO_TOP = 33;
+    const FOOT_RY = 4;
+
+    const REF_CM = 170; // tinggi referensi kalibrasi
+    const REF_PX = 140; // px viewBox untuk REF_CM
+    const SCALE = REF_PX / REF_CM; // ~0.8235 px/cm
+
+    const HEAD_RATIO = 0.145; // kepala+leher = 14.5% tinggi
+    const BODY_RATIO = 1 - HEAD_RATIO; // 85.5%
+
+    // Default proporsi kaki jika tidak diisi: 48% dari tinggi
+    // (rata-rata inseam manusia dewasa asia ~47-50% tinggi)
+    const DEFAULT_LEG_RATIO = 0.48;
+    // Default lengan jika tidak diisi: 44% dari tinggi
+    const DEFAULT_ARM_RATIO = 0.44;
+
+    const DEFAULT_H_CM = 170;
+
+    function setAttrs(el, attrs) {
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    }
+
+    function updateSilhouette() {
+      const hVal = parseFloat(picoHeight.value);
+      const aVal = parseFloat(picoArm.value);
+      const lVal = parseFloat(picoLeg.value);
+
+      const hasH = !isNaN(hVal) && hVal > 0;
+      const hasA = !isNaN(aVal) && aVal > 0;
+      const hasL = !isNaN(lVal) && lVal > 0;
+
+      /* ── 1. Total px tubuh berdasarkan tinggi ── */
+      const h_cm = hasH ? hVal : DEFAULT_H_CM;
+      const total_px = Math.round(h_cm * SCALE); // skala proporsional
+
+      /* ── 2. Kepala+leher selalu 14.5% dari total_px ── */
+      const head_px = Math.round(total_px * HEAD_RATIO);
+      const body_px = total_px - head_px; // torso + kaki
+
+      /* ── 3. Rasio kaki terhadap body (bukan terhadap total) ──
+              leg_ratio = (leg_cm / h_cm) / BODY_RATIO
+              Artinya: jika seseorang 170cm dan kakinya 79cm,
+              leg/h = 79/170 = 0.465, body_ratio = 0.855
+              leg_body_ratio = 0.465/0.855 = 0.544
+              Kaki mengisi 54.4% dari body_px, torso 45.6%.
+              Ini tepat proporsional ke gambar referensi. */
+      let leg_ratio;
+      if (hasL) {
+        leg_ratio = lVal / h_cm / BODY_RATIO;
+      } else {
+        leg_ratio = DEFAULT_LEG_RATIO / BODY_RATIO;
+      }
+      // Batasi agar torso minimal 10% body_px (tidak hilang)
+      leg_ratio = Math.min(leg_ratio, 0.9);
+
+      const leg_px = Math.round(body_px * leg_ratio);
+      const torso_px = Math.max(Math.round(body_px * 0.1), body_px - leg_px);
+
+      /* ── 4. Posisi Y ── */
+      const torso_bottom = TORSO_TOP + torso_px;
+      const legTop = torso_bottom;
+      const legBottom = legTop + leg_px;
+      const footCY = legBottom + FOOT_RY;
+
+      /* ── 5. Apply torso ── */
+      torsoEl.setAttribute("height", String(torso_px));
+
+      /* ── 6. Apply kaki ── */
+      [legLeftRect, legRightRect].forEach((el) =>
+        setAttrs(el, { y: legTop, height: leg_px }),
+      );
+      [footLeft, footRight].forEach((el) =>
+        el.setAttribute("cy", String(footCY)),
+      );
+
+      /* ── 7. Leg bracket ── */
+      const legMid = legTop + leg_px / 2;
+      setAttrs(legDimLine, { y1: legTop, y2: legBottom });
+      setAttrs(legTickTop, { y1: legTop, y2: legTop });
+      setAttrs(legTickBot, { y1: legBottom, y2: legBottom });
+      setAttrs(dimLeg, { y: legMid, transform: `rotate(-90,2,${legMid})` });
+      dimLeg.textContent = hasL ? lVal + " cm" : "—";
+      dimLeg.style.opacity = hasL ? "1" : "0.4";
+
+      /* ── 8. Height bracket (kepala atas → bawah kaki) ── */
+      const bracketBot = footCY + FOOT_RY;
+      setAttrs(heightDimLine, { y1: HEAD_TOP, y2: bracketBot });
+      setAttrs(heightTickBot, { y1: bracketBot, y2: bracketBot });
+      const hMid = (HEAD_TOP + bracketBot) / 2;
+      setAttrs(dimHeight, { y: hMid, transform: `rotate(90,90,${hMid})` });
+      dimHeight.textContent = hasH ? hVal + " cm" : "—";
+      dimHeight.style.opacity = hasH ? "1" : "0.4";
+
+      /* ── 9. Lengan — rasio langsung terhadap tinggi, tidak ada cap ──
+              arm_px = (arm_cm / h_cm) × total_px
+              Lengan 110cm pada orang 170cm: (110/170) × 140 = 90.6px
+              Lengan 65cm pada orang 170cm:  (65/170) × 140 = 53.5px
+              Perbedaan visual jelas dan proporsional. */
+      let arm_px;
+      if (hasA) {
+        arm_px = Math.max(6, Math.round((aVal / h_cm) * total_px));
+      } else {
+        arm_px = Math.round(total_px * DEFAULT_ARM_RATIO);
+      }
+      const armBottom = TORSO_TOP + arm_px;
+
+      [armLeftRect, armRightRect].forEach((el) =>
+        setAttrs(el, { y: TORSO_TOP, height: arm_px }),
+      );
+
+      /* Arm bracket */
+      const armMid = TORSO_TOP + arm_px / 2;
+      setAttrs(armDimLine, { y1: TORSO_TOP, y2: armBottom });
+      setAttrs(armTickTop, { y1: TORSO_TOP, y2: TORSO_TOP });
+      setAttrs(armTickBot, { y1: armBottom, y2: armBottom });
+      setAttrs(dimArm, { y: armMid, transform: `rotate(-90,2,${armMid})` });
+      dimArm.textContent = hasA ? aVal + " cm" : "—";
+      dimArm.style.opacity = hasA ? "1" : "0.4";
+    }
+
+    /* ── Focus highlight ── */
+    function setActiveClass(measure) {
+      svg.classList.remove(
+        "pico-active--height",
+        "pico-active--arm",
+        "pico-active--leg",
+      );
+      if (measure) svg.classList.add("pico-active--" + measure);
+    }
+
+    picoHeight.addEventListener("input", updateSilhouette);
+    picoArm.addEventListener("input", updateSilhouette);
+    picoLeg.addEventListener("input", updateSilhouette);
+
+    picoHeight.addEventListener("focus", () => setActiveClass("height"));
+    picoArm.addEventListener("focus", () => setActiveClass("arm"));
+    picoLeg.addEventListener("focus", () => setActiveClass("leg"));
+
+    [picoHeight, picoArm, picoLeg].forEach((el) =>
+      el.addEventListener("blur", () => setActiveClass(null)),
+    );
+
+    if (btnEditPico) {
+      btnEditPico.addEventListener("click", () =>
+        requestAnimationFrame(updateSilhouette),
+      );
+    }
+
+    updateSilhouette();
+  })();
 })();
