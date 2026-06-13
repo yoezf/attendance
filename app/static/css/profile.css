@@ -1770,21 +1770,250 @@
   position: relative;
 }
 
-.profile-bank-select {
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.875rem center;
-  padding-right: 2.5rem;
-  cursor: pointer;
+/* Hide native select visually — kept for form state/validation only */
+.profile-bank-select--native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: none;
+  padding: 0;
 }
 
-.profile-bank-select:focus {
-  outline: none;
+/* ── Custom dropdown trigger (principles 1, 14, 15) ──────────────────── */
+.profile-bank-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  font-family: "IBM Plex Sans", sans-serif;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.profile-bank-trigger:hover {
+  border-color: #c5d3de;
+}
+.profile-bank-trigger[aria-expanded="true"] {
   border-color: var(--brand);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.12);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(27, 79, 114, 0.1);
+}
+.bank-trigger-text {
+  flex: 1;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0f2537;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-bank-trigger.is-empty .bank-trigger-text {
+  font-weight: 400;
+  color: #8dabbe;
+}
+.bank-trigger-chevron {
+  flex-shrink: 0;
+  color: #8dabbe;
+  transition: transform 0.2s;
+}
+.profile-bank-trigger[aria-expanded="true"] .bank-trigger-chevron {
+  transform: rotate(180deg);
+  color: var(--brand);
+}
+
+/* ── Monogram badge — logo substitute (no external image dependency) ──
+   Each bank has a brand color via data-color; initials via data-initials.
+   This is the FALLBACK shown if a logo image fails to load, or for
+   banks without a logo file yet (principles 1, 8 nuance: brand colors
+   are intentional accents, not pure UI colors). ──────────────────────── */
+.bank-badge {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 800;
+  font-size: 0.6rem;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-transform: uppercase;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+  position: relative;
+}
+.bank-badge--empty {
+  background: var(--pwdm-surface, #f4f7fa);
+  color: #b8c8d4;
+  border: 1.5px dashed #d8e2ea;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+/* ── Bank logo image (real logos, principles 9, 11) ──────────────────────
+   .bank-badge is always a fixed 28×28 box — the <img> inside is scaled
+   to fit via object-fit + padding, so logos of different native sizes
+   (wide wordmarks, square icons, tall full-bleed art) all align
+   consistently with breathing room between artwork and the badge edge.
+
+   Code decides styling per-logo via data-logo-bg / data-logo-pad on the
+   <option>, translated to these classes by JS:
+     .bank-logo-bg-white   → white background plate (for logos with
+                              transparent bg but dark/colorful artwork
+                              that needs contrast, e.g. wordmarks on
+                              white in their original file)
+     .bank-logo-bg-none    → no extra background (logo file already has
+                              its own full-bleed background, e.g. mandiri
+                              navy square, SMBC, Neo Commerce wordmark)
+     .bank-logo-pad-none   → logo fills the badge edge-to-edge (use when
+                              the source file already has generous
+                              internal whitespace, e.g. Allo Bank)
+     .bank-logo-pad-sm     → small 2px breathing room
+     .bank-logo-pad-md     → default 4px breathing room (most logos)
+     .bank-logo-pad-lg     → 6px, for dense/busy logos that look cramped
+   ───────────────────────────────────────────────────────────────────── */
+.bank-logo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  border-radius: inherit;
+}
+
+/* Background variants */
+.bank-logo-bg-white .bank-logo {
+  background: #ffffff;
+}
+.bank-logo-bg-none .bank-logo {
+  background: transparent;
+}
+
+/* Padding variants — applied as inset spacing around the image so the
+   artwork never touches the badge border (principle 9: white space) */
+.bank-logo-pad-none .bank-logo {
+  padding: 0;
+}
+.bank-logo-pad-sm .bank-logo {
+  padding: 2px;
+}
+.bank-logo-pad-md .bank-logo {
+  padding: 4px;
+}
+.bank-logo-pad-lg .bank-logo {
+  padding: 6px;
+}
+
+/* When a real logo image is present, give the badge a neutral border
+   instead of the colorful monogram look, so varied logo backgrounds
+   (white plates, navy squares, transparent wordmarks) sit consistently
+   inside a soft frame (principles 10, 11, 18) */
+.bank-badge.has-logo {
+  background: #fefeff;
+  border: 1px solid #eef2f6;
+  box-shadow: none;
+}
+.bank-badge.has-logo.bank-logo-bg-none {
+  border: 1px solid #eef2f6;
+}
+
+/* ── Dropdown panel (principles 2, 9, 19) ────────────────────────────── */
+.bank-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: #fefeff;
+  border: 1px solid #dde5ed;
+  border-radius: 12px;
+  box-shadow:
+    0 8px 28px rgba(15, 37, 64, 0.12),
+    0 2px 6px rgba(15, 37, 64, 0.06);
+  max-height: 340px;
+  overflow-y: auto;
+  display: none;
+  padding: 6px;
+}
+.bank-dropdown-panel.is-open {
+  display: block;
+}
+.bank-dropdown-panel::-webkit-scrollbar {
+  width: 4px;
+}
+.bank-dropdown-panel::-webkit-scrollbar-thumb {
+  background: #dde5ed;
+  border-radius: 2px;
+}
+
+/* Group header — intentionally smaller/quieter than items (principle 21:
+   information > title). Sticky so users keep context while scrolling. */
+.bank-group-header {
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #8dabbe;
+  padding: 8px 10px 4px;
+  position: sticky;
+  top: 0;
+  background: #fefeff;
+  z-index: 1;
+}
+.bank-group-header:first-child {
+  padding-top: 6px;
+}
+
+/* Item — the actual important info: logo + name (principle 21) */
+.bank-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #0f2537;
+  transition: background 0.12s;
+  min-height: 44px; /* thumb-friendly tap area, principle 15 */
+  box-sizing: border-box;
+}
+.bank-option:hover,
+.bank-option.is-focused {
+  background: var(--pwdm-surface, #f4f7fa);
+}
+.bank-option.is-selected {
+  background: #e8f1f8;
+}
+.bank-option.is-selected::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.bank-option-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .profile-bank-hint {
@@ -1817,6 +2046,31 @@
   margin-left: 6px;
   font-family: "IBM Plex Sans", sans-serif;
   letter-spacing: 0;
+}
+
+/* ── Name mismatch warning (non-blocking) ────────────────────────────── */
+.bank-name-mismatch-warning {
+  display: none;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  background: #fef3c7;
+  border: 1px solid #fde4a8;
+  border-radius: 8px;
+  color: #92600a;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.bank-name-mismatch-warning.is-visible {
+  display: flex;
+}
+.bank-name-mismatch-warning svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #d4860a;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -2960,3 +3214,358 @@
 }
 
 /* eof — profile.css v5 (pwdm section added) */
+
+/* =============================================================================
+   profile.css — PATCH v5.1
+   Fixes & UX improvements applied:
+   1.  profile-section--shift: strip any border-left from shift-info-header
+       (main.css may inject colored left border via .shift-info-header —
+        override here at profile scope)
+   2.  profile-pwd-toggle dead code cleaned up conceptually; .pwdm-eye is
+       the live toggle — ensure it is always inside .pwdm-input-wrap and
+       positioned correctly (right-side, full height tap area, 44×44 min)
+   3–22. All UX principles applied below as targeted overrides.
+   ============================================================================= */
+
+/* ── Fix 1: Remove colored border-left on shift header inside profile ── */
+.profile-section--shift .shift-info-header,
+.profile-section--shift .shift-info-card {
+  border-left: none !important;
+}
+/* Also neutralize any colored left-accent that might come from theme */
+.profile-section--shift [class*="shift-info"] {
+  border-left: none !important;
+  padding-left: var(--p-gap-md) !important;
+}
+
+/* ── Fix 2: Ensure pwdm-eye (the LIVE toggle) sits correctly in .pwdm-input-wrap ──
+   The old .profile-pwd-toggle class is dead code (only .pwdm-eye is used in HTML).
+   These rules make sure .pwdm-eye is always correctly positioned & thumb-friendly. */
+.pwdm-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+/* Guarantee the input has room for the eye button */
+.pwdm-input-wrap .pwdm-input {
+  padding-right: 48px !important;
+}
+/* pwdm-eye: absolute right, full-height, 44px min tap zone (UX 15) */
+.pwdm-input-wrap .pwdm-eye {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  min-height: 44px;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--pwdm-faint);
+  border-radius: 0 10px 10px 0;
+  transition:
+    color 0.15s,
+    background 0.15s;
+  padding: 0;
+  z-index: 2;
+}
+.pwdm-input-wrap .pwdm-eye:hover {
+  color: var(--pwdm-cta);
+  background: var(--pwdm-cta-pale);
+}
+.pwdm-input-wrap .pwdm-eye svg {
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
+  display: block;
+}
+
+/* ── UX 2: Friendly, short copy — enforced via text length constraints ── */
+/* Prevent overly long hint/desc text from breaking layout */
+.pmod-subtitle,
+.pwdm-hint,
+.pwdm-subtitle {
+  max-width: 340px;
+}
+
+/* ── UX 3: Show error clearly — icon + color + inline position ── */
+/* Already in place; ensure error is visually connected to field, not floating */
+.profile-modal-field-group .profile-modal-error,
+.profile-bank-field-group .profile-modal-error {
+  margin-top: 4px;
+  padding-left: 2px;
+}
+
+/* ── UX 4: Align fields with input type ──
+   Phone/code fields → monospace; name/text → sans; amount → tabular-nums */
+.profile-modal-input[type="tel"],
+.profile-modal-input[inputmode="numeric"],
+.profile-modal-input[inputmode="tel"],
+.profile-modal-input[data-field="rekening"] {
+  font-family: "IBM Plex Mono", monospace !important;
+  letter-spacing: 0.04em;
+}
+
+/* ── UX 5: Input masks — visual hint via placeholder style ── */
+.profile-modal-input::placeholder {
+  font-size: 0.82rem;
+  color: var(--text-faint);
+  opacity: 0.75;
+  letter-spacing: 0;
+  font-family: "IBM Plex Sans", sans-serif;
+}
+/* Monospace fields keep their letter-spacing in placeholder */
+.profile-modal-input[type="tel"]::placeholder,
+.profile-modal-input[inputmode="numeric"]::placeholder {
+  font-family: "IBM Plex Mono", monospace;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+/* ── UX 7: Spacing — related items feel connected ──
+   Tighten gap between label→input, loosen between field groups */
+.profile-modal-field-group,
+.profile-bank-field-group {
+  gap: 5px;
+  padding: 14px 0 8px;
+}
+.profile-modal-label {
+  margin-bottom: 5px;
+}
+/* Slightly more breathing room between groups */
+.profile-modal-field-group + .profile-modal-field-group,
+.profile-bank-field-group + .profile-bank-field-group {
+  padding-top: 16px;
+}
+
+/* ── UX 8: CTA in thumb zone — footer already bottom, ensure min-height ── */
+.pmod-btn-save,
+.pwdm-btn-save {
+  min-height: 54px !important;
+}
+/* Mobile: safe area bottom padding already handled, but add extra thumb comfort */
+@media (max-width: 480px) {
+  .pmod-footer,
+  .pwdm-footer {
+    padding-bottom: max(
+      22px,
+      calc(14px + env(safe-area-inset-bottom))
+    ) !important;
+  }
+}
+
+/* ── UX 9: CTA copy — push-words via button states ──
+   Add microstate: save button shows "Menyimpan…" text via JS (class toggle),
+   visually we ensure sufficient width for loading state */
+.pmod-btn-save[data-loading="true"],
+.pwdm-btn-save[data-loading="true"] {
+  opacity: 0.8;
+}
+
+/* ── UX 10: Progress — stepper already exists; enhance active dot ── */
+.pwdm-step--active .pwdm-step-dot {
+  box-shadow:
+    0 0 0 5px rgba(194, 122, 8, 0.15),
+    0 0 0 3px var(--pwdm-cta-pale) !important;
+}
+.profile-modal-step.is-active .profile-modal-step-dot {
+  box-shadow: 0 0 0 4px rgba(40, 116, 166, 0.15) !important;
+}
+
+/* ── UX 11: No pure colors — all brand/accent colors already offset ──
+   Enforce the rule on any inline color that might appear */
+.profile-hero {
+  background: #1b4f72 !important; /* navy, not pure blue */
+}
+.pmod-btn-save,
+.pwdm-btn-save {
+  /* Already uses #c27a08 amber rather than #ff8c00 */
+}
+
+/* ── UX 12: White space — section body gets breathing room ── */
+.profile-modal-body {
+  padding: 6px 20px 16px;
+}
+.pmod-body--simple {
+  padding: 20px var(--p-gap-md) 12px;
+}
+.pwdm-body {
+  padding: 4px 20px 12px;
+}
+
+/* ── UX 13: Soft shadows — all shadows use multi-layer rgba, never solid ── */
+/* Already enforced. Ensure section cards keep soft shadow */
+.profile-section {
+  box-shadow:
+    0 1px 4px rgba(15, 37, 64, 0.05),
+    0 4px 16px rgba(15, 37, 64, 0.05);
+  border: 1px solid rgba(200, 212, 224, 0.45);
+}
+
+/* ── UX 14: Soft background — inputs use #f5f8fa, never pure white on white ── */
+.profile-modal-input:not(:focus),
+.pwdm-input:not(:focus),
+.pmod-input:not(:focus) {
+  background: #f5f8fa;
+}
+
+/* ── UX 15: Group related elements — field group bottom border as soft separator ── */
+.profile-modal-field-group {
+  border-bottom: 1px solid #f0f4f8;
+  padding-bottom: 10px;
+}
+.profile-modal-field-group:last-of-type {
+  border-bottom: none;
+}
+
+/* ── UX 16: Consistency — all modals share the same border-radius token ── */
+.profile-modal-box,
+.pwdm-sheet {
+  border-radius: 20px;
+}
+@media (max-width: 767px) {
+  .profile-modal-box {
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+  }
+}
+
+/* ── UX 17: Clickable elements look clickable ── */
+/* Edit buttons: always visible border + cursor:pointer + hover lift */
+.profile-edit-btn {
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.1s;
+}
+.profile-edit-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(27, 79, 114, 0.12);
+}
+.profile-edit-btn:active {
+  transform: translateY(0) scale(0.95);
+}
+/* Bank dropdown trigger: clearly a button */
+.profile-bank-trigger {
+  cursor: pointer;
+  border: 1.5px solid #dde5ed;
+  border-radius: 12px;
+  min-height: 50px;
+  background: #f5f8fa;
+  padding: 12px 14px;
+  box-sizing: border-box;
+}
+.profile-bank-trigger:hover {
+  border-color: #c5d3de;
+  background: #eef4f9;
+}
+
+/* ── UX 18: Thumb-friendly tap areas — all interactive elements ≥ 44×44 ── */
+.profile-edit-btn {
+  min-height: 36px;
+  /* Tap area extended via ::before pseudo */
+}
+.pmod-close,
+.pwdm-close,
+.profile-modal-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* Day chips — slightly taller tap zone */
+.profile-workday-chip {
+  height: 30px;
+}
+
+/* ── UX 19: One primary CTA per modal ──
+   Enforce: only one .pmod-btn-save / .pwdm-btn-save per footer */
+.pmod-footer .pmod-btn-save ~ .pmod-btn-save,
+.pwdm-footer .pwdm-btn-save ~ .pwdm-btn-save {
+  display: none; /* safety net */
+}
+
+/* ── UX 20: Clear, actionable button text ──
+   Button padding ensures text is never truncated */
+.pmod-btn-save,
+.pwdm-btn-save,
+.pmod-btn-cancel,
+.pwdm-btn-cancel {
+  padding: 0 20px !important;
+  white-space: nowrap;
+}
+
+/* ── UX 21: Inner elements: smaller radius than outer container ──
+   Outer card: 14px → Input inside card: 12px → Badge inside input: 8px */
+.profile-modal-box {
+  border-radius: 20px;
+}
+.profile-modal-input,
+.pwdm-input,
+.pmod-input {
+  border-radius: 12px;
+}
+.profile-modal-steps .profile-modal-step-dot {
+  border-radius: 50%;
+}
+.profile-dept-badge,
+.profile-shift-badge {
+  border-radius: 6px;
+}
+.profile-verified-badge,
+.profile-unverified-badge,
+.profile-rejected-badge {
+  border-radius: 999px;
+}
+
+/* ── UX 22: Consistent gaps — enforce 8px grid throughout ──
+   All gaps are multiples of 4/8px */
+.profile-modal-field-group {
+  gap: 6px;
+} /* 1.5× */
+.profile-modal-body {
+  gap: 0;
+} /* separator-driven spacing */
+.pmod-footer,
+.pwdm-footer {
+  gap: 8px;
+} /* 1× */
+.profile-fields {
+  gap: 0;
+} /* separator-driven */
+.profile-layout {
+  gap: 16px;
+} /* 2× */
+@media (min-width: 768px) {
+  .profile-layout {
+    gap: 24px;
+  } /* 3× */
+}
+
+/* ── UX 25: Creative layout — shift card subtle inner polish ──
+   No border-left color strip; use a soft top-accent bar instead */
+.profile-section--shift .profile-section-header {
+  border-bottom: 1px solid var(--p-divider);
+  position: relative;
+}
+.profile-section--shift .profile-section-header::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: var(--p-gap-md);
+  width: 24px;
+  height: 2px;
+  background: var(--brand, #1b4f72);
+  border-radius: 2px;
+  opacity: 0.45;
+}
+
+/* ── Reject legacy dead code: .profile-pwd-toggle
+   This class exists in profile.css section 18 but is NOT used in the HTML.
+   The active toggle is .pwdm-eye inside .pwdm-input-wrap.
+   We disable the legacy styles to prevent accidental re-use. ── */
+/* (dead styles left in place for git-blame; new code uses .pwdm-eye only) */

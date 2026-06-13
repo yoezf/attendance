@@ -57,22 +57,12 @@
   const EYE_OPEN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
   const EYE_CLOSED = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
 
-  /* ── Fill eye icons on password toggles ──────────────────────────────────── */
-  document.querySelectorAll(".profile-pwd-toggle").forEach((btn) => {
-    btn.innerHTML = EYE_OPEN;
-    btn.addEventListener("click", () => {
-      const targetId = btn.dataset.target;
-      const input = document.getElementById(targetId);
-      if (!input) return;
-      const isPass = input.type === "password";
-      input.type = isPass ? "text" : "password";
-      btn.innerHTML = isPass ? EYE_CLOSED : EYE_OPEN;
-    });
-  });
-
-  /* ── Fill eye icons on pwdm modal toggles (scoped, no dual-class conflict) ── */
+  /* ── Eye toggle: unified handler for .pwdm-eye inside .pwdm-input-wrap ──
+     .profile-pwd-toggle is dead code (not present in HTML); removed.
+     All password fields use .pwdm-eye — do not add the old class again. ── */
   document.querySelectorAll(".pwdm-eye").forEach((btn) => {
     btn.innerHTML = EYE_OPEN;
+    btn.setAttribute("aria-pressed", "false");
     btn.addEventListener("click", () => {
       const targetId = btn.dataset.target;
       const input = document.getElementById(targetId);
@@ -80,6 +70,7 @@
       const isPass = input.type === "password";
       input.type = isPass ? "text" : "password";
       btn.innerHTML = isPass ? EYE_CLOSED : EYE_OPEN;
+      btn.setAttribute("aria-pressed", String(isPass));
     });
   });
 
@@ -393,6 +384,7 @@
        ran before all pwdm buttons were queryable (e.g. lazy-render scenarios) */
     pwdModal.querySelectorAll(".pwdm-eye").forEach((btn) => {
       btn.innerHTML = EYE_OPEN;
+      btn.setAttribute("aria-pressed", "false");
     });
     [pwdErrCurrent, pwdErrNew, pwdErrConfirm, pwdError].forEach((e) => {
       if (e) e.textContent = "";
@@ -685,6 +677,11 @@
   const bankSelectError = document.getElementById("bank-select-error");
   const bankDigitHint = document.getElementById("bank-digit-hint");
 
+  const bankTrigger = document.getElementById("bank-select-trigger");
+  let bankTriggerBadge = document.getElementById("bank-trigger-badge");
+  const bankTriggerText = document.getElementById("bank-trigger-text");
+  const bankDropdownPanel = document.getElementById("bank-dropdown-panel");
+
   const bankAccountInput = document.getElementById("bank-account-number");
   const bankAccountError = document.getElementById("bank-account-error");
   const bankConfirmInput = document.getElementById("bank-account-confirm");
@@ -692,6 +689,9 @@
   const bankAccountNameInput = document.getElementById("bank-account-name");
   const bankAccountNameError = document.getElementById(
     "bank-account-name-error",
+  );
+  const bankNameMismatchWarning = document.getElementById(
+    "bank-name-mismatch-warning",
   );
   const bankBranchInput = document.getElementById("bank-branch");
   const bankBranchError = document.getElementById("bank-branch-error");
@@ -744,6 +744,220 @@
       type: opt.dataset.type || "bank",
     };
   }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     CUSTOM BANK DROPDOWN — logo badge + name, grouped, click-to-open
+     Native <select> stays as the source of truth; this UI mirrors it.
+  ══════════════════════════════════════════════════════════════════════ */
+
+  /* Bangun panel dropdown sekali dari isi <select> asli (logo + nama,
+     dikelompokkan sesuai <optgroup>) */
+  function buildBankDropdown() {
+    if (!bankDropdownPanel) return;
+    bankDropdownPanel.innerHTML = "";
+
+    Array.from(bankSelect.children).forEach((node) => {
+      if (node.tagName === "OPTGROUP") {
+        const header = document.createElement("div");
+        header.className = "bank-group-header";
+        header.textContent = node.label;
+        bankDropdownPanel.appendChild(header);
+
+        Array.from(node.children).forEach((opt) =>
+          appendBankOption(opt, opt.value === bankSelect.value),
+        );
+      } else if (node.tagName === "OPTION" && node.value) {
+        /* options tanpa optgroup (jarang dipakai, tapi aman) */
+        appendBankOption(node, node.value === bankSelect.value);
+      }
+    });
+  }
+
+  /* Path dasar untuk file logo bank. profile.js adalah file statis
+     (tidak melalui Jinja), jadi pakai path /static/ langsung — sesuai
+     konvensi default Flask. Sesuaikan jika static folder di-mount di
+     path lain. */
+  function bankLogoUrl(filename) {
+    /* Nama file logo bisa berisi spasi (mis. "Bank Central Asia.svg") —
+       encode tiap segmen path agar valid sebagai URL. */
+    return "/static/img/banks/" + encodeURIComponent(filename);
+  }
+
+  /* Bangun elemen badge (logo asli ATAU monogram fallback) dari satu
+     <option>. Dipakai bersama oleh appendBankOption & syncBankTrigger
+     agar tampilan trigger dan item dropdown selalu konsisten. ────────
+     Konfigurasi per-logo dibaca dari data attribute pada <option>:
+       data-logo       → nama file di static/img/banks/ (opsional)
+       data-logo-bg     → "white" | "none"  (default: "white")
+       data-logo-pad    → "none" | "sm" | "md" | "lg"  (default: "md")
+     Jika data-logo tidak ada, atau file gagal dimuat, badge otomatis
+     fallback ke monogram warna (data-color + data-initials). ────────── */
+  function buildBankBadge(opt) {
+    const badge = document.createElement("span");
+    badge.setAttribute("aria-hidden", "true");
+
+    const logoFile = opt.dataset.logo || "";
+
+    if (logoFile) {
+      const bg = opt.dataset.logoBg || "white";
+      const pad = opt.dataset.logoPad || "md";
+      badge.className = `bank-badge has-logo bank-logo-bg-${bg} bank-logo-pad-${pad}`;
+
+      const img = document.createElement("img");
+      img.className = "bank-logo";
+      img.src = bankLogoUrl(logoFile);
+      img.alt =
+        ""; /* nama bank sudah ditampilkan sebagai teks di sebelah badge */
+      img.loading = "lazy";
+      /* Fallback ke monogram jika file logo gagal dimuat */
+      img.addEventListener("error", () => {
+        applyMonogram(badge, opt);
+      });
+      badge.appendChild(img);
+    } else {
+      applyMonogram(badge, opt);
+    }
+
+    return badge;
+  }
+
+  /* Terapkan tampilan monogram (warna brand + inisial) ke elemen badge —
+     dipakai sebagai default jika tidak ada data-logo, atau sebagai
+     fallback otomatis saat file logo gagal dimuat. */
+  function applyMonogram(badge, opt) {
+    badge.className = "bank-badge";
+    badge.innerHTML = "";
+    badge.style.background = opt.dataset.color || "#8dabbe";
+    badge.textContent = opt.dataset.initials || "?";
+  }
+
+  function appendBankOption(opt, isSelected) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bank-option" + (isSelected ? " is-selected" : "");
+    btn.setAttribute("role", "option");
+    btn.dataset.value = opt.value;
+    if (isSelected) btn.setAttribute("aria-selected", "true");
+
+    const badge = buildBankBadge(opt);
+
+    const name = document.createElement("span");
+    name.className = "bank-option-name";
+    name.textContent = opt.textContent.trim();
+
+    btn.appendChild(badge);
+    btn.appendChild(name);
+
+    btn.addEventListener("click", () => {
+      selectBankOption(opt.value);
+      closeBankDropdown();
+    });
+
+    bankDropdownPanel.appendChild(btn);
+  }
+
+  /* Set nilai pada <select> asli + trigger UI + jalankan onChange yang ada */
+  function selectBankOption(value) {
+    for (let i = 0; i < bankSelect.options.length; i++) {
+      if (bankSelect.options[i].value === value) {
+        bankSelect.selectedIndex = i;
+        break;
+      }
+    }
+    syncBankTrigger();
+    onBankSelectChange();
+  }
+
+  /* Update tampilan trigger (badge + nama) sesuai opsi terpilih saat ini */
+  function syncBankTrigger() {
+    if (!bankTrigger) return;
+    const opt = bankSelect.options[bankSelect.selectedIndex];
+    /* Teks placeholder diambil dari <option value=""> asli (sudah
+       di-translate oleh Jinja saat render HTML) — hindari hardcode
+       string di file JS statis yang tidak melalui i18n. */
+    const placeholderText = bankSelect.options[0]
+      ? bankSelect.options[0].textContent.trim()
+      : "— Pilih Bank —";
+
+    let newBadge;
+
+    if (!opt || !opt.value) {
+      newBadge = document.createElement("span");
+      newBadge.className = "bank-badge bank-badge--empty";
+      newBadge.textContent = "?";
+      newBadge.setAttribute("aria-hidden", "true");
+      bankTriggerText.textContent = placeholderText;
+      bankTrigger.classList.add("is-empty");
+    } else {
+      bankTrigger.classList.remove("is-empty");
+      newBadge = buildBankBadge(opt);
+      bankTriggerText.textContent = opt.textContent.trim();
+    }
+
+    newBadge.id = "bank-trigger-badge";
+    bankTriggerBadge.replaceWith(newBadge);
+    bankTriggerBadge = newBadge;
+
+    if (!opt || !opt.value) return;
+
+    /* Update tanda terpilih di panel */
+    bankDropdownPanel.querySelectorAll(".bank-option").forEach((el) => {
+      const match = el.dataset.value === opt.value;
+      el.classList.toggle("is-selected", match);
+      if (match) el.setAttribute("aria-selected", "true");
+      else el.removeAttribute("aria-selected");
+    });
+  }
+
+  function openBankDropdown() {
+    if (!bankDropdownPanel) return;
+    bankDropdownPanel.classList.add("is-open");
+    bankTrigger.setAttribute("aria-expanded", "true");
+    /* Scroll opsi terpilih ke tengah panel */
+    const selected = bankDropdownPanel.querySelector(
+      ".bank-option.is-selected",
+    );
+    if (selected) {
+      selected.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function closeBankDropdown() {
+    if (!bankDropdownPanel) return;
+    bankDropdownPanel.classList.remove("is-open");
+    bankTrigger.setAttribute("aria-expanded", "false");
+  }
+
+  if (bankTrigger) {
+    bankTrigger.addEventListener("click", () => {
+      const isOpen = bankDropdownPanel.classList.contains("is-open");
+      if (isOpen) closeBankDropdown();
+      else openBankDropdown();
+    });
+  }
+
+  /* Tutup dropdown saat klik di luar panel/trigger */
+  document.addEventListener("click", (e) => {
+    if (!bankDropdownPanel || !bankTrigger) return;
+    if (
+      !bankDropdownPanel.contains(e.target) &&
+      !bankTrigger.contains(e.target)
+    ) {
+      closeBankDropdown();
+    }
+  });
+
+  /* Tutup dropdown dengan Escape */
+  document.addEventListener("keydown", (e) => {
+    if (
+      e.key === "Escape" &&
+      bankDropdownPanel?.classList.contains("is-open")
+    ) {
+      closeBankDropdown();
+    }
+  });
+
+  if (bankSelect) buildBankDropdown();
 
   /* Tampilkan/sembunyikan input bank lainnya & update hint + label dinamis */
   function onBankSelectChange() {
@@ -902,6 +1116,8 @@
     bankNameCustom.value = "";
     bankNameCustom.style.display = "none";
     bankDigitHint.textContent = "";
+    if (bankNameMismatchWarning)
+      bankNameMismatchWarning.classList.remove("is-visible");
 
     /* Reset errors */
     [bankSelect, bankAccountInput, bankConfirmInput, bankBranchInput]
@@ -948,13 +1164,17 @@
     }
 
     onBankSelectChange(); /* update hint & button state */
+    syncBankTrigger(); /* sync custom dropdown badge + label */
+    closeBankDropdown();
+    checkBankNameMismatch(); /* cek nama pemilik vs nama karyawan */
     bankModalSave.disabled = true; /* selalu require konfirmasi ulang */
 
     bankModal.classList.add("is-open");
-    setTimeout(() => bankSelect.focus(), 80);
+    setTimeout(() => bankTrigger && bankTrigger.focus(), 80);
   }
 
   function closeBankModal() {
+    closeBankDropdown();
     smoothClose(bankModal);
   }
 
@@ -1023,8 +1243,39 @@
     bankAccountNameInput.addEventListener("input", () => {
       if (bankAccountNameError) clearError(bankAccountNameError);
       bankAccountNameInput.classList.remove("is-error");
+      checkBankNameMismatch();
       validateBankForm();
     });
+  }
+
+  /* ── Peringatan jika nama pemilik rekening ≠ nama karyawan ─────────────
+     Non-blocking: hanya peringatan visual, tidak mencegah submit. ────── */
+  function normalizeNameForCompare(str) {
+    return (str || "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "") /* hilangkan diakritik */
+      .replace(/[^a-z0-9\s]/g, "") /* hilangkan tanda baca */
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function checkBankNameMismatch() {
+    if (!bankNameMismatchWarning || !bankAccountNameInput || !btnEditBank)
+      return;
+
+    const employeeName = btnEditBank.dataset.employeeName || "";
+    const inputName = bankAccountNameInput.value || "";
+
+    const normEmployee = normalizeNameForCompare(employeeName);
+    const normInput = normalizeNameForCompare(inputName);
+
+    const showWarning =
+      normInput.length >= 2 &&
+      normEmployee.length > 0 &&
+      normInput !== normEmployee;
+
+    bankNameMismatchWarning.classList.toggle("is-visible", showWarning);
   }
 
   /* ── Simpan rekening bank ────────────────────────────────────────────── */

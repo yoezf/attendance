@@ -405,6 +405,7 @@ Indonesia{% endblock %} {% block head %}
             data-branch="{{ bank.bank_branch if bank and bank.bank_branch else '' }}"
             data-kcp="{{ bank.bank_kcp if bank and bank.bank_kcp else '' }}"
             data-type="{{ bank.account_type if bank and bank.account_type else 'bank' }}"
+            data-employee-name="{{ current_user.full_name }}"
           >
             <svg
               viewBox="0 0 24 24"
@@ -879,9 +880,7 @@ Indonesia{% endblock %} {% block head %}
         <span class="pwdm-title" id="pwd-modal-title"
           >{{ _('Ganti Kata Sandi') }}</span
         >
-        <span class="pwdm-subtitle"
-          >{{ _('Ikuti 3 langkah untuk memperbarui kata sandi') }}</span
-        >
+        <span class="pwdm-subtitle">{{ _('3 langkah cepat, selesai!') }}</span>
       </div>
       <button
         class="pwdm-close"
@@ -928,7 +927,7 @@ Indonesia{% endblock %} {% block head %}
           <span class="pwdm-label-step">1</span>
           {{ _('Kata Sandi Saat Ini') }}
         </label>
-        <p class="pwdm-hint">{{ _('Konfirmasi identitasmu dulu.') }}</p>
+        <p class="pwdm-hint">{{ _('Verifikasi dulu, ya.') }}</p>
         <div class="pwdm-input-wrap">
           <span class="pwdm-input-icon" aria-hidden="true">
             <svg
@@ -948,7 +947,7 @@ Indonesia{% endblock %} {% block head %}
             id="pwd-current"
             type="password"
             autocomplete="current-password"
-            placeholder="{{ _('Kata sandi aktif Anda') }}"
+            placeholder="{{ _('Kata sandi kamu sekarang') }}"
           />
           <button
             type="button"
@@ -976,7 +975,7 @@ Indonesia{% endblock %} {% block head %}
           {{ _('Kata Sandi Baru') }}
         </label>
         <p class="pwdm-hint">
-          {{ _('Min. 8 karakter — huruf besar, angka, dan simbol.') }}
+          {{ _('Min. 8 karakter, huruf besar, angka & simbol.') }}
         </p>
         <div class="pwdm-input-wrap">
           <span class="pwdm-input-icon" aria-hidden="true">
@@ -1052,7 +1051,7 @@ Indonesia{% endblock %} {% block head %}
           <span class="pwdm-label-step">3</span>
           {{ _('Ulangi Kata Sandi Baru') }}
         </label>
-        <p class="pwdm-hint">{{ _('Pastikan keduanya sama persis.') }}</p>
+        <p class="pwdm-hint">{{ _('Ketik ulang kata sandi barumu.') }}</p>
         <div class="pwdm-input-wrap">
           <span class="pwdm-input-icon" aria-hidden="true">
             <svg
@@ -1182,101 +1181,376 @@ Indonesia{% endblock %} {% block head %}
           >{{ _('Bank / E-Wallet') }}</label
         >
         <div class="profile-bank-select-wrap">
+          {# Custom dropdown trigger — shows logo badge + selected bank name #}
+          <button
+            type="button"
+            class="profile-modal-input profile-bank-trigger is-empty"
+            id="bank-select-trigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+          >
+            <span class="bank-badge bank-badge--empty" id="bank-trigger-badge"
+              >?</span
+            >
+            <span class="bank-trigger-text" id="bank-trigger-text"
+              >— {{ _('Pilih Bank') }} —</span
+            >
+            <svg
+              class="bank-trigger-chevron"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              width="16"
+              height="16"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {# Dropdown panel — populated/managed by JS, grouped sections #}
+          <div
+            class="bank-dropdown-panel"
+            id="bank-dropdown-panel"
+            role="listbox"
+            aria-labelledby="bank-select-trigger"
+          ></div>
+
+          {# Native select — kept as source of truth for validation/submit #}
           <select
-            class="profile-modal-input profile-bank-select"
+            class="profile-bank-select profile-bank-select--native"
             id="bank-select"
+            aria-hidden="true"
+            tabindex="-1"
           >
             <option value="">— {{ _('Pilih Bank') }} —</option>
             <optgroup label="{{ _('Bank Umum') }}">
-              <option value="BCA" data-digits="10" data-type="bank">
-                BCA — Bank Central Asia
+              <option
+                value="BCA"
+                data-digits="10"
+                data-type="bank"
+                data-color="#0066AE"
+                data-initials="BCA"
+                data-logo="Bank Central Asia.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
+                BCA
               </option>
-              <option value="BNI" data-digits="10" data-type="bank">
-                BNI — Bank Negara Indonesia
+              <option
+                value="BNI"
+                data-digits="10"
+                data-type="bank"
+                data-color="#F36F21"
+                data-initials="BNI"
+                data-logo="Bank Negara Indonesia.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
+                BNI
               </option>
-              <option value="BRI" data-digits="15" data-type="bank">
-                BRI — Bank Rakyat Indonesia
+              <option
+                value="BRI"
+                data-digits="15"
+                data-type="bank"
+                data-color="#00529C"
+                data-initials="BRI"
+                data-logo="BRI.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
+                BRI
               </option>
-              <option value="Mandiri" data-digits="13" data-type="bank">
-                Mandiri — Bank Mandiri
+              <option
+                value="Mandiri"
+                data-digits="13"
+                data-type="bank"
+                data-color="#003D79"
+                data-initials="MD"
+                data-logo="mandiri.jpg"
+                data-logo-bg="none"
+                data-logo-pad="none"
+              >
+                Mandiri
               </option>
-              <option value="BSI" data-digits="10" data-type="bank">
+              <option
+                value="BSI"
+                data-digits="10"
+                data-type="bank"
+                data-color="#00A39D"
+                data-initials="BSI"
+                data-logo="Bank Syariah Indonesia.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 BSI — Bank Syariah Indonesia
               </option>
-              <option value="CIMB Niaga" data-digits="13" data-type="bank">
+              <option
+                value="CIMB Niaga"
+                data-digits="13"
+                data-type="bank"
+                data-color="#7E2D40"
+                data-initials="CN"
+                data-logo="CimbNiaga.svg"
+                data-logo-bg="white"
+                data-logo-pad="sm"
+              >
                 CIMB Niaga
               </option>
-              <option value="Danamon" data-digits="10" data-type="bank">
+              <option
+                value="Danamon"
+                data-digits="10"
+                data-type="bank"
+                data-color="#FFD200"
+                data-initials="DN"
+                data-logo="Danamon.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Danamon
               </option>
-              <option value="Permata" data-digits="10" data-type="bank">
+              <option
+                value="Permata"
+                data-digits="10"
+                data-type="bank"
+                data-color="#8DC63F"
+                data-initials="PB"
+                data-logo="Permata Bank.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Permata Bank
               </option>
-              <option value="BTN" data-digits="13" data-type="bank">
+              <option
+                value="BTN"
+                data-digits="13"
+                data-type="bank"
+                data-color="#0A4595"
+                data-initials="BTN"
+                data-logo="BTN.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 BTN — Bank Tabungan Negara
               </option>
-              <option value="Maybank" data-digits="12" data-type="bank">
+              <option
+                value="Maybank"
+                data-digits="12"
+                data-type="bank"
+                data-color="#FFC72C"
+                data-initials="MB"
+                data-logo="Maybank.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Maybank Indonesia
               </option>
-              <option value="Panin" data-digits="15" data-type="bank">
+              <option
+                value="Panin"
+                data-digits="15"
+                data-type="bank"
+                data-color="#005BAC"
+                data-initials="PN"
+                data-logo="Panin Bank.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Panin Bank
               </option>
-              <option value="OCBC" data-digits="10" data-type="bank">
+              <option
+                value="OCBC"
+                data-digits="10"
+                data-type="bank"
+                data-color="#EE2722"
+                data-initials="OC"
+                data-logo="Ocbc.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 OCBC NISP
               </option>
-              <option value="UOB" data-digits="13" data-type="bank">
+              <option
+                value="UOB"
+                data-digits="13"
+                data-type="bank"
+                data-color="#0D2A5C"
+                data-initials="UOB"
+                data-logo="UOB.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 UOB Indonesia
               </option>
             </optgroup>
             <optgroup label="{{ _('Bank Digital') }}">
-              <option value="SeaBank" data-digits="12" data-type="bank">
+              <option
+                value="SeaBank"
+                data-digits="12"
+                data-type="bank"
+                data-color="#EE4D2D"
+                data-initials="SB"
+                data-logo="SeaBank.svg"
+                data-logo-bg="white"
+                data-logo-pad="sm"
+              >
                 SeaBank
               </option>
-              <option value="BNC" data-digits="10" data-type="bank">
+              <option
+                value="BNC"
+                data-digits="10"
+                data-type="bank"
+                data-color="#00A19A"
+                data-initials="BNC"
+                data-logo="Neo Commerce.png"
+                data-logo-bg="white"
+                data-logo-pad="sm"
+              >
                 BNC — Bank Neo Commerce
               </option>
-              <option value="Jenius/SMBC" data-digits="10" data-type="bank">
+              <option
+                value="Jenius/SMBC"
+                data-digits="10"
+                data-type="bank"
+                data-color="#5A2D82"
+                data-initials="JN"
+                data-logo="Smbc Sndonesia.png"
+                data-logo-bg="white"
+                data-logo-pad="sm"
+              >
                 Jenius / SMBC Indonesia
               </option>
-              <option value="Allo Bank" data-digits="10" data-type="bank">
+              <option
+                value="Allo Bank"
+                data-digits="10"
+                data-type="bank"
+                data-color="#E4002B"
+                data-initials="AB"
+                data-logo="Allo Bank.png"
+                data-logo-bg="white"
+                data-logo-pad="none"
+              >
                 Allo Bank
               </option>
-              <option value="Jago" data-digits="10" data-type="bank">
+              <option
+                value="Jago"
+                data-digits="10"
+                data-type="bank"
+                data-color="#FF6600"
+                data-initials="JG"
+                data-logo="Jago.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Bank Jago
               </option>
-              <option value="Blu BCA Digital" data-digits="16" data-type="bank">
+              <option
+                value="Blu BCA Digital"
+                data-digits="16"
+                data-type="bank"
+                data-color="#0072CE"
+                data-initials="blu"
+                data-logo="BCA Digital.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Blu — BCA Digital
               </option>
-              <option value="Motion Banking" data-digits="10" data-type="bank">
+              <option
+                value="Motion Banking"
+                data-digits="10"
+                data-type="bank"
+                data-color="#C8102E"
+                data-initials="MNC"
+                data-logo="Bank MNC Internasional.png"
+                data-logo-bg="white"
+                data-logo-pad="sm"
+              >
                 Motion Banking — MNC Bank
               </option>
-              <option value="Superbank" data-digits="10" data-type="bank">
+              <option
+                value="Superbank"
+                data-digits="10"
+                data-type="bank"
+                data-color="#6C2EB9"
+                data-initials="SP"
+                data-logo="Superbank.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 Superbank
               </option>
             </optgroup>
             <optgroup label="{{ _('E-Wallet') }}">
-              <option value="GoPay" data-digits="ewallet" data-type="ewallet">
+              <option
+                value="GoPay"
+                data-digits="ewallet"
+                data-type="ewallet"
+                data-color="#00AED6"
+                data-initials="GP"
+                data-logo="Gopay.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 GoPay
               </option>
-              <option value="OVO" data-digits="ewallet" data-type="ewallet">
+              <option
+                value="OVO"
+                data-digits="ewallet"
+                data-type="ewallet"
+                data-color="#4C3494"
+                data-initials="OVO"
+                data-logo="Ovo.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 OVO
               </option>
-              <option value="DANA" data-digits="ewallet" data-type="ewallet">
+              <option
+                value="DANA"
+                data-digits="ewallet"
+                data-type="ewallet"
+                data-color="#118EEA"
+                data-initials="DANA"
+                data-logo="Dana.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 DANA
               </option>
               <option
                 value="ShopeePay"
                 data-digits="ewallet"
                 data-type="ewallet"
+                data-color="#EE4D2D"
+                data-initials="SP"
+                data-logo="Shopeepay.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
               >
                 ShopeePay
               </option>
-              <option value="LinkAja" data-digits="ewallet" data-type="ewallet">
+              <option
+                value="LinkAja"
+                data-digits="ewallet"
+                data-type="ewallet"
+                data-color="#E4002B"
+                data-initials="LA"
+                data-logo="LinkAja.svg"
+                data-logo-bg="white"
+                data-logo-pad="md"
+              >
                 LinkAja
               </option>
             </optgroup>
             <optgroup label="{{ _('Lainnya') }}">
-              <option value="__other__" data-digits="other" data-type="bank">
+              <option
+                value="__other__"
+                data-digits="other"
+                data-type="bank"
+                data-color="#8DABBE"
+                data-initials="?"
+              >
                 {{ _('Bank Lainnya…') }}
               </option>
             </optgroup>
@@ -1359,6 +1633,33 @@ Indonesia{% endblock %} {% block head %}
           id="bank-account-name-error"
           role="alert"
         ></span>
+        {# ── Peringatan jika nama pemilik berbeda dari nama karyawan ── #}
+        <div
+          class="bank-name-mismatch-warning"
+          id="bank-name-mismatch-warning"
+          role="alert"
+          aria-live="polite"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            width="15"
+            height="15"
+            aria-hidden="true"
+          >
+            <path
+              d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+            />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span
+            >{{ _('Nama pemilik rekening berbeda dengan nama Anda. Pastikan
+            rekening ini benar sebelum disimpan.') }}</span
+          >
+        </div>
       </div>
 
       {# ── Kota Pembukaan Rekening ── #}

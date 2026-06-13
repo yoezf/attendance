@@ -438,20 +438,23 @@ kecil agar semua item muat #}
     Profile page overrides this block with its own topbar #} {% block
     mobile_topbar %} {% if current_user.is_authenticated %}
     <div class="mobile-topbar">
-      <span class="mobile-topbar-title">CC Indonesia</span>
-      <div
-        class="lang-switcher lang-switcher--mobile"
-        aria-label="{{ _('Pilih bahasa') }}"
-      >
-        {% set cur = get_locale() %} {% for code, label in LANGUAGES.items() %}
-        <a
-          href="{{ url_for('set_language', lang=code) }}"
-          class="lang-btn{{ ' active' if code == cur }}"
-          title="{{ label }}"
-          aria-current="{{ 'true' if code == cur else 'false' }}"
-          >{{ code|upper }}</a
+      <div class="mobile-topbar-inner">
+        <span class="mobile-topbar-title">CC Indonesia</span>
+        <div
+          class="lang-switcher lang-switcher--mobile"
+          aria-label="{{ _('Pilih bahasa') }}"
         >
-        {% endfor %}
+          {% set cur = get_locale() %} {% for code, label in LANGUAGES.items()
+          %}
+          <a
+            href="{{ url_for('set_language', lang=code) }}"
+            class="lang-btn{{ ' active' if code == cur }}"
+            title="{{ label }}"
+            aria-current="{{ 'true' if code == cur else 'false' }}"
+            >{{ code|upper }}</a
+          >
+          {% endfor %}
+        </div>
       </div>
     </div>
     {% endif %} {% endblock %}
@@ -755,6 +758,23 @@ kecil agar semua item muat #}
           <line x1="10" y1="14" x2="14" y2="14" />
         </svg>
         <span>{{ _('Departemen') }}</span>
+      </a>
+      <a
+        href="{{ url_for('manager.shift_master') }}"
+        class="{{ 'active' if request.endpoint == 'manager.shift_master' }}"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+        <span>{{ _('Konfigurasi Shift') }}</span>
       </a>
       <a href="{{ url_for('auth.logout') }}">
         <svg
